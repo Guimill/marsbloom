@@ -412,6 +412,29 @@ namespace MarsBloom
             }
         }
 
+        /// The picture of what a shop item gives: the next launcher, the tool, the suit, the drone, the rover...
+        /// (none for the launches: their show is the picture).
+        static Texture2D EquipmentPic(ItemDef d)
+        {
+            int lvl = Game.I.Level(d.id);
+            switch (d.id)
+            {
+                case "bubble_up": return Thumbs.Tool(ToolBelt.LauncherKey(Mathf.Min(lvl + 1, d.maxLevel)));
+                case "laser": return Thumbs.Tool("tool_laser");
+                case "vacuum_up": return Thumbs.Tool("tool_vacuum");
+                case "seedgun": return Thumbs.Tool("tool_seedgun");
+                case "excavator": return Thumbs.Tool("tool_icepick");
+                case "scanner": case "sonar": return Thumbs.ForSlot(ToolBelt.ScanTool);
+                case "drone": return Thumbs.Drone();
+                case "suit": case "jetpack": case "jet_tank": case "headlamp": return Thumbs.Suit(Suits.Worn);
+                case "rover_boost": return Thumbs.Machine(GameDB.Item(LunarRover.Id));
+                case "fertiliser": return Thumbs.Machine(GameDB.Item("tree"));
+                case "catalyst": return Thumbs.Machine(GameDB.Item("converter"));
+                case "camp": return Thumbs.Capsule(1);
+                default: return null;
+            }
+        }
+
         void ShopCard(Transform parent, ItemDef d, Color accent)
         {
             var card = Card(parent);
@@ -424,18 +447,28 @@ namespace MarsBloom
                 ItemKind.Comet => d.id == "ammonia_asteroid" ? $"Astéroïdes déviés : {lvl}" : $"Comètes déviées : {lvl}/{d.maxLevel}",
                 _ => $"Niveau {lvl}/{d.maxLevel}"
             };
+            // the picture of what you buy (the tool, the suit, the drone...), the text beside it
+            var pic = EquipmentPic(d);
+            float x0 = 20f;
+            if (pic)
+            {
+                var box = UI.Rect("Pic", card.transform);
+                box.Place(new Vector2(0f, 1f), new Vector2(14f, -14f), new Vector2(150f, 150f));
+                DeployView.Pic(box, pic, 4f);
+                x0 = 176f;
+            }
             var title = UI.Label(card.transform, $"<b>{d.name}</b>", 21, UI.Text, TextAnchor.UpperLeft);
-            title.rectTransform.Stretch(20, 160, 90, 12);
+            title.rectTransform.Stretch(x0, 160, 90, 12);
             var tag = UI.Label(card.transform, d.currency == Currency.Credits ? "MUSÉE" : "ONU", 13, accent, TextAnchor.UpperRight, FontStyle.Bold);
             tag.font = Codex.Mono;
             tag.rectTransform.Stretch(20, 160, 14, 14);
             var desc = UI.Label(card.transform, $"{d.desc}\n<size=15>{UI.Col(status, UI.Dim)}</size>", 16, new Color(1, 1, 1, 0.8f), TextAnchor.UpperLeft);
-            desc.rectTransform.Stretch(20, 56, 14, 46);
+            desc.rectTransform.Stretch(x0, 56, 14, 46);
 
             bool can = Game.I.CanBuy(d, out string reason);
             int price = Game.I.Price(d);
             var info = UI.Label(card.transform, Game.I.Maxed(d) ? "" : UI.Col(reason ?? "", UI.Red), 15, UI.Red, TextAnchor.LowerLeft);
-            info.rectTransform.Stretch(20, 12, 230, 160);
+            info.rectTransform.Stretch(x0, 12, 230, 160);
             var def = d;
             string label = Game.I.Maxed(d) ? "MAX" : $"{(d.kind == ItemKind.Nuke || d.kind == ItemKind.Comet ? "LANCER" : "Acheter")}  {price}";
             var b = UI.Button(card.transform, label, d.kind == ItemKind.Nuke ? UI.Red * 0.7f : d.kind == ItemKind.Comet ? UI.Blue * 0.7f : accent * 0.65f, () =>

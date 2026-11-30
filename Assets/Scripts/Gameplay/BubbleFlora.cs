@@ -60,7 +60,7 @@ namespace MarsBloom
 
         public static readonly Color[] LeafTints =
         {
-            new Color(0.78f, 0.93f, 1f), new Color(0.9f, 0.84f, 1f), new Color(0.82f, 1f, 0.92f), new Color(1f, 0.9f, 0.86f), new Color(0.95f, 0.97f, 1f),
+            new Color(0.78f, 0.93f, 1f), new Color(0.9f, 0.84f, 1f), new Color(1f, 0.86f, 0.95f), new Color(1f, 0.9f, 0.86f), new Color(0.95f, 0.97f, 1f),
         };
     }
 

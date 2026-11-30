@@ -45,6 +45,9 @@ namespace MarsBloom
         public static Texture2D Suit(SuitSpec s) => s == null ? null : Get("suit:" + s.id, new Vector3(0.55f, 0.18f, -1f), 1f,
             root => Toy.Astronaut(s, root, false));
 
+        /// The prospecting drone, for the shop.
+        public static Texture2D Drone() => Get("drone", ObjectView, 1f, root => Toy.Drone(root, new System.Collections.Generic.List<Transform>()));
+
         /// A closed delivery capsule (with its heat shield), for the order panel.
         public static Texture2D Capsule(int v) => Get("capsule:" + v, ObjectView, 1f, root => Toy.Capsule(v, root));
 

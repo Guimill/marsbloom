@@ -227,49 +227,367 @@ namespace MarsBloom
             go.transform.localRotation = Quaternion.Euler(3f, yaw, -2f);
         }
 
-        /// The seed gun's sprout: the same GMO plant, young. Three roots gripping the regolith, the red-brown
-        /// rootstock up to its orange graft tape, a pearly shoot with two cupped seed leaves, three stems each ending
-        /// in a calyx with a little bubble.
+        /// The seed gun's sprout: one of the fifteen GMO bubble plants (chosen by the plant's id), growing.
         static bool SculptBubbleSprout(Transform t, out Transform growth, out float h, out float r)
         {
             int seed = Mathf.Abs(VariantSeed);
-            h = 0.55f; r = 0.2f;
+            h = 0.6f; r = 0.25f;
             growth = Node(t, "Growth", Vector3.zero);
             var body = Node(growth, "Body", Vector3.zero, new Vector3(0f, (seed * 47) % 360, 0f));
-            var s = new Sdf(0.008f);
-            for (int i = 0; i < 3; i++)
-            {
-                var q = Quaternion.Euler(0f, i * 120f + 20f, 0f);
-                s.Path(RootBark, new[] { q * new Vector3(0f, 0.04f, 0.01f), q * new Vector3(0f, 0f, 0.05f), q * new Vector3(0f, -0.025f, 0.09f) }, 0.014f, 0.007f, 0.012f);
-            }
-            Vector3 tip0 = new Vector3(0.004f, 0.36f, 0f);
-            s.Path(BarkPearl, new[] { new Vector3(0f, -0.03f, 0f), new Vector3(0.012f, 0.14f, 0.005f), new Vector3(-0.008f, 0.28f, 0.01f), tip0 }, 0.02f, 0.012f);
-            for (int sd = -1; sd <= 1; sd += 2)
-                s.Ellipsoid(Calyx, new Vector3(sd * 0.05f, 0.17f, 0f), new Vector3(0.045f, 0.012f, 0.025f), new Vector3(0f, 0f, sd * -25f), 0.012f);
-            var at = new List<Vector3>();
-            var dir = new List<Vector3>();
-            var size = new List<float>();
-            for (int i = 0; i < 3; i++)
-            {
-                var q = Quaternion.Euler(0f, i * 120f + 40f, 0f);
-                Vector3 d = (q * Vector3.forward * (i == 0 ? 0.35f : 0.75f) + Vector3.up).normalized;
-                Vector3 tip = tip0 + d * (0.09f + 0.03f * i);
-                s.Path(BarkPearl, new[] { tip0, Vector3.Lerp(tip0, tip, 0.5f) + Vector3.up * 0.01f, tip }, 0.011f, 0.009f, 0.006f);
-                s.Rod(Calyx, tip - d * 0.01f, tip + d * 0.012f, 0.011f, 0.02f, 0.006f);
-                s.Torus(Calyx, tip + d * 0.016f, 0.02f, 0.0065f, Quaternion.FromToRotation(Vector3.up, d).eulerAngles, 0.004f);
-                at.Add(tip + d * 0.02f);
-                dir.Add(d);
-                size.Add(0.12f + 0.04f * i);
-            }
-            s.PaintCyl(RootBark, Vector3.zero, 0.15f, 0.14f);
-            s.PaintCyl(Orange, new Vector3(0f, 0.08f, 0f), 0.05f, 0.018f, new Vector3(8f, 0f, 5f));
-            s.Build("Sdf_BubbleSprout", body, "machine_sprout");
-            var foliage = body.gameObject.AddComponent<BubbleFoliage>();
-            foliage.at = at.ToArray();
-            foliage.dir = dir.ToArray();
-            foliage.size = size.ToArray();
-            foliage.releaseEvery = 14f;
+            BubblePlant(seed % PlantVariants, body, 14f, false);
             return true;
+        }
+
+        // ================================================================== the fifteen GMO bubble plants
+
+        /// How many kinds of bubble plant there are (the wild ones of the plain, the seed gun's).
+        public const int PlantVariants = 15;
+
+        static Material stemCoral, stemPeach, stemLilac, stemCream, podAmber;
+        static Material StemCoral => stemCoral ? stemCoral : (stemCoral = Matte(new Color(0.93f, 0.6f, 0.62f), 0.5f));
+        static Material StemPeach => stemPeach ? stemPeach : (stemPeach = Matte(new Color(0.97f, 0.78f, 0.62f), 0.5f));
+        static Material StemLilac => stemLilac ? stemLilac : (stemLilac = Matte(new Color(0.74f, 0.62f, 0.9f), 0.5f));
+        static Material StemCream => stemCream ? stemCream : (stemCream = Matte(new Color(0.95f, 0.9f, 0.8f), 0.45f));
+        static Material PodAmber => podAmber ? podAmber : (podAmber = Matte(new Color(0.98f, 0.7f, 0.35f), 0.6f));
+
+        /// Starts the fifteen plant sculptures in the background (at the beginning of the world's build: they are done
+        /// by the time the plants are placed). Returns the holder to destroy once they are finished.
+        public static GameObject PrewarmBubblePlants()
+        {
+            var holder = new GameObject("PlantPrewarm");
+            holder.SetActive(false);
+            for (int v = 0; v < PlantVariants; v++)
+                PlantSculpture(v, new List<(Vector3, Vector3, float)>()).BuildAsync("Sdf_BubblePlant" + v, holder.transform, "bubbleplant_v" + v);
+            return holder;
+        }
+
+        /// One of the fifteen GMO bubble plants: its sculpted body (one per kind, shared) and its bubbles. Origin on
+        /// the ground. `leavesNow`: make the bubbles at once (a wild plant); a machine (the seed gun's sprout) gets
+        /// them after its mesh merging.
+        public static Transform BubblePlant(int variant, Transform parent, float releaseEvery, bool leavesNow)
+        {
+            variant = ((variant % PlantVariants) + PlantVariants) % PlantVariants;
+            var root = new GameObject("BubblePlant" + variant).transform;
+            root.SetParent(parent, false);
+            var mounts = new List<(Vector3 p, Vector3 d, float size)>();
+            PlantSculpture(variant, mounts).BuildAsync("Sdf_BubblePlant" + variant, root, "bubbleplant_v" + variant);
+            var f = root.gameObject.AddComponent<BubbleFoliage>();
+            f.at = mounts.ConvertAll(x => x.p).ToArray();
+            f.dir = mounts.ConvertAll(x => x.d).ToArray();
+            f.size = mounts.ConvertAll(x => x.size).ToArray();
+            f.releaseEvery = releaseEvery;
+            if (leavesNow) f.AfterBake();
+            return root;
+        }
+
+        /// Point at u (0..1) along a polyline.
+        static Vector3 Along(IList<Vector3> pts, float u)
+        {
+            float k = Mathf.Clamp01(u) * (pts.Count - 1);
+            int i = Mathf.Min(pts.Count - 2, Mathf.FloorToInt(k));
+            return Vector3.Lerp(pts[i], pts[i + 1], k - i);
+        }
+
+        /// The sculpture of a bubble plant, and where its bubbles grow (no green anywhere: their leaves are the
+        /// bubbles). 0 young bubble tree, 1 tulip, 2 tuft, 3 fern, 4 puffball, 5 reeds, 6 coral, 7 cactus,
+        /// 8 mushroom, 9 weeping willow, 10 creeper, 11 lanterns, 12 bamboo, 13 star rosette, 14 spiral.
+        static Sdf PlantSculpture(int v, List<(Vector3 p, Vector3 d, float size)> mounts)
+        {
+            var rnd = new System.Random(101 + v * 31);
+            float R(float lo, float hi) => lo + (float)rnd.NextDouble() * (hi - lo);
+            void Bub(Vector3 p, Vector3 d, float size) => mounts.Add((p, d.normalized, size));
+            Vector3 Yaw(float deg, Vector3 x) => Quaternion.Euler(0f, deg, 0f) * x;
+            float cell = 0.008f;
+            // a calyx with its rolled lip at the end of a stem: where the film forms
+            void Cup(Sdf c, Vector3 tip, Vector3 d, float r, Material m)
+            {
+                d = d.normalized;
+                c.Rod(m, tip - d * r * 0.6f, tip + d * r * 0.5f, r * 0.55f, r, r * 0.4f);
+                c.Torus(m, tip + d * r * 0.6f, r * 0.95f, Mathf.Max(cell * 0.8f, r * 0.28f), Quaternion.FromToRotation(Vector3.up, d).eulerAngles, r * 0.3f);
+            }
+            Sdf s;
+            switch (v)
+            {
+                default:
+                case 0:     // the young bubble tree: rootstock, graft tape, pearly shoot, seed leaves, three calyxes
+                {
+                    s = new Sdf(cell = 0.008f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var q = Quaternion.Euler(0f, i * 120f + 20f, 0f);
+                        s.Path(RootBark, new[] { q * new Vector3(0f, 0.06f, 0.015f), q * new Vector3(0f, 0f, 0.075f), q * new Vector3(0f, -0.04f, 0.135f) }, 0.02f, 0.01f, 0.018f);
+                    }
+                    Vector3 top = new Vector3(0.006f, 0.54f, 0f);
+                    s.Path(BarkPearl, new[] { new Vector3(0f, -0.04f, 0f), new Vector3(0.018f, 0.21f, 0.008f), new Vector3(-0.012f, 0.42f, 0.015f), top }, 0.03f, 0.018f);
+                    for (int sd = -1; sd <= 1; sd += 2)
+                        s.Ellipsoid(Calyx, new Vector3(sd * 0.075f, 0.25f, 0f), new Vector3(0.068f, 0.018f, 0.038f), new Vector3(0f, 0f, sd * -25f), 0.018f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var q = Quaternion.Euler(0f, i * 120f + 40f, 0f);
+                        Vector3 d = (q * Vector3.forward * (i == 0 ? 0.35f : 0.75f) + Vector3.up).normalized;
+                        Vector3 tip = top + d * (0.13f + 0.045f * i);
+                        s.Path(BarkPearl, new[] { top, Vector3.Lerp(top, tip, 0.5f) + Vector3.up * 0.015f, tip }, 0.016f, 0.013f, 0.009f);
+                        Cup(s, tip, d, 0.024f, Calyx);
+                        Bub(tip + d * 0.03f, d, 0.18f + 0.06f * i);
+                    }
+                    s.PaintCyl(RootBark, Vector3.zero, 0.22f, 0.2f);
+                    s.PaintCyl(Orange, new Vector3(0f, 0.12f, 0f), 0.07f, 0.026f, new Vector3(8f, 0f, 5f));
+                    break;
+                }
+                case 1:     // tulip: three cupped lobes at the foot, a coral stem with a bud, one big bubble on top
+                {
+                    s = new Sdf(cell = 0.008f);
+                    for (int i = 0; i < 3; i++)
+                        s.Ellipsoid(Calyx, Yaw(i * 120f, new Vector3(0f, 0.03f, 0.06f)), new Vector3(0.035f, 0.014f, 0.065f), new Vector3(-20f, i * 120f, 0f), 0.02f);
+                    Vector3 t1 = new Vector3(0f, 0.68f, 0f);
+                    s.Path(StemCoral, new[] { new Vector3(0f, -0.02f, 0f), new Vector3(0.02f, 0.3f, 0.01f), new Vector3(-0.012f, 0.55f, 0f), t1 }, 0.018f, 0.012f, 0.02f);
+                    s.Ellipsoid(PodAmber, new Vector3(0.026f, 0.36f, 0.008f), new Vector3(0.013f, 0.022f, 0.013f), new Vector3(0f, 0f, -25f), 0.008f);
+                    Cup(s, t1, Vector3.up, 0.036f, Calyx);
+                    Bub(t1 + Vector3.up * 0.045f, Vector3.up, 0.32f);
+                    break;
+                }
+                case 2:     // tuft: nine lilac blades out of a root clump, a little bubble at each tip
+                {
+                    s = new Sdf(cell = 0.0085f);
+                    s.Ellipsoid(RootBark, new Vector3(0f, 0.005f, 0f), new Vector3(0.06f, 0.03f, 0.06f));
+                    for (int i = 0; i < 9; i++)
+                    {
+                        float a = i * 40f + R(-12f, 12f), hh = R(0.26f, 0.46f), lean = R(0.08f, 0.2f);
+                        Vector3 b0 = Yaw(a, new Vector3(0f, 0.01f, 0.02f)), b1 = Yaw(a, new Vector3(0f, hh * 0.55f, lean * 0.45f)), b2 = Yaw(a, new Vector3(0f, hh, lean));
+                        s.Path(StemLilac, new[] { b0, b1, b2 }, 0.011f, 0.0075f, 0.01f);
+                        Vector3 d = (b2 - b1).normalized;
+                        Bub(b2 + d * 0.01f, d, R(0.045f, 0.085f));
+                    }
+                    break;
+                }
+                case 3:     // fern: five arching peach fronds, bubble beads hanging under them; a fiddlehead still curled
+                {
+                    s = new Sdf(cell = 0.01f);
+                    s.Ellipsoid(RootBark, new Vector3(0f, 0.01f, 0f), new Vector3(0.06f, 0.035f, 0.06f));
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float a = i * 72f + R(-10f, 10f), reach = R(0.38f, 0.5f);
+                        Vector3[] fr = { new Vector3(0f, 0.02f, 0f), Yaw(a, new Vector3(0f, 0.24f, reach * 0.25f)), Yaw(a, new Vector3(0f, 0.36f, reach * 0.6f)),
+                                         Yaw(a, new Vector3(0f, 0.32f, reach * 0.88f)), Yaw(a, new Vector3(0f, 0.2f, reach)) };
+                        s.Path(StemPeach, fr, 0.016f, 0.008f, 0.012f);
+                        for (int k = 0; k < 5; k++)
+                        {
+                            Vector3 d = (Vector3.down * 0.8f + Yaw(a, Vector3.forward) * 0.4f).normalized;
+                            Bub(Along(fr, 0.35f + k * 0.15f) + d * 0.012f, d, Mathf.Lerp(0.09f, 0.045f, k / 4f));
+                        }
+                    }
+                    var curl = new List<Vector3> { new Vector3(0f, 0.02f, 0f), new Vector3(0f, 0.09f, 0.005f) };
+                    Vector3 cc = new Vector3(0f, 0.165f, 0.02f);
+                    for (int k = 0; k <= 8; k++)
+                    {
+                        float ang = (-90f + k * 40f) * Mathf.Deg2Rad, rr = Mathf.Lerp(0.035f, 0.013f, k / 8f);
+                        curl.Add(cc + new Vector3(0f, Mathf.Sin(ang) * rr, -Mathf.Cos(ang) * rr));
+                    }
+                    s.Path(StemPeach, curl, 0.012f, 0.008f, 0.01f);
+                    break;
+                }
+                case 4:     // puffball: a rosette at the foot, a cream stem, a head bristling with tiny bubbles
+                {
+                    s = new Sdf(cell = 0.008f);
+                    for (int i = 0; i < 4; i++)
+                        s.Ellipsoid(Calyx, Yaw(i * 90f + 45f, new Vector3(0f, 0.015f, 0.07f)), new Vector3(0.03f, 0.01f, 0.07f), new Vector3(-8f, i * 90f + 45f, 0f), 0.02f);
+                    Vector3 hd = new Vector3(0.01f, 0.55f, 0f);
+                    s.Path(StemCream, new[] { new Vector3(0f, -0.01f, 0f), new Vector3(0.025f, 0.3f, 0.008f), hd }, 0.012f, 0.009f, 0.015f);
+                    s.Ball(Calyx, hd, 0.026f, 0.01f);
+                    for (int k = 0; k < 18; k++)
+                    {
+                        float yy = 1f - 2f * (k + 0.5f) / 18f, rad = Mathf.Sqrt(1f - yy * yy), th = k * 2.39996f;
+                        Vector3 d = new Vector3(Mathf.Cos(th) * rad, yy, Mathf.Sin(th) * rad);
+                        if (d.y < -0.6f) continue;                       // not into the stem
+                        Bub(hd + d * 0.024f, d, R(0.05f, 0.065f));
+                    }
+                    break;
+                }
+                case 5:     // reeds: five tall cream stems ringed with amber nodes, a calyx and a bubble on each
+                {
+                    s = new Sdf(cell = 0.011f);
+                    s.Ellipsoid(RootBark, new Vector3(0f, 0.01f, 0f), new Vector3(0.08f, 0.04f, 0.08f));
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float a = i * 72f + R(-15f, 15f), hh = R(0.7f, 1.1f);
+                        Vector3 b0 = Yaw(a, new Vector3(0f, 0.01f, 0.035f)), top = Yaw(a, new Vector3(0f, hh, R(0.05f, 0.14f)));
+                        s.Rod(StemCream, b0, top, 0.014f, 0.01f, 0.012f);
+                        var up = Quaternion.FromToRotation(Vector3.up, top - b0).eulerAngles;
+                        for (float y = 0.18f; y < hh - 0.08f; y += 0.2f) s.Torus(PodAmber, Vector3.Lerp(b0, top, y / hh), 0.013f, 0.0095f, up, 0.006f);
+                        Vector3 d = (top - b0).normalized;
+                        Cup(s, top, d, 0.022f, Calyx);
+                        Bub(top + d * 0.025f, d, R(0.12f, 0.17f));
+                    }
+                    break;
+                }
+                case 6:     // coral: a coral-pink trunk forking twice, swollen joints, a calyx and bubble at each tip
+                {
+                    s = new Sdf(cell = 0.009f);
+                    Vector3 c0 = new Vector3(0f, 0.17f, 0f);
+                    s.Rod(StemCoral, new Vector3(0f, -0.02f, 0f), c0, 0.032f, 0.026f);
+                    s.Ball(StemCoral, c0, 0.034f, 0.02f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float a = i * 120f + R(-15f, 15f);
+                        Vector3 c1 = c0 + Yaw(a, new Vector3(0f, 0.13f, 0.1f));
+                        s.Rod(StemCoral, c0, c1, 0.024f, 0.018f, 0.015f);
+                        s.Ball(StemCoral, c1, 0.024f, 0.012f);
+                        for (int k = -1; k <= 1; k += 2)
+                        {
+                            Vector3 c2 = c1 + Yaw(a + k * 35f, new Vector3(0f, 0.12f, 0.06f));
+                            s.Rod(StemCoral, c1, c2, 0.017f, 0.012f, 0.01f);
+                            Vector3 d = (c2 - c1).normalized;
+                            Cup(s, c2, d, 0.018f, Calyx);
+                            Bub(c2 + d * 0.02f, d, R(0.08f, 0.12f));
+                        }
+                    }
+                    break;
+                }
+                case 7:     // cactus: a ribbed lavender column with two arms, amber areoles budding little bubbles
+                {
+                    s = new Sdf(cell = 0.009f);
+                    s.Rod(StemLilac, new Vector3(0f, -0.02f, 0f), new Vector3(0f, 0.5f, 0f), 0.07f, 0.06f);
+                    s.Ball(StemLilac, new Vector3(0f, 0.5f, 0f), 0.06f, 0.03f);
+                    for (int sd = -1; sd <= 1; sd += 2)
+                    {
+                        float lift = sd > 0 ? 0.06f : 0f;
+                        Vector3 a0 = new Vector3(sd * 0.05f, 0.24f + lift, 0f), a1 = new Vector3(sd * 0.15f, 0.27f + lift, 0f), a2 = new Vector3(sd * 0.16f, 0.4f + lift, 0f);
+                        s.Path(StemLilac, new[] { a0, a1, a2 }, 0.04f, 0.035f, 0.03f);
+                        s.Ball(StemLilac, a2, 0.035f, 0.015f);
+                        Bub(a2 + Vector3.up * 0.03f, Vector3.up, 0.1f);
+                    }
+                    for (int i = 0; i < 8; i++)
+                        s.CutRod(Yaw(i * 45f, new Vector3(0f, 0.05f, 0.074f)), Yaw(i * 45f, new Vector3(0f, 0.46f, 0.064f)), 0.012f, 0.012f, 0.006f, BarkFurrow);
+                    for (int i = 0; i < 10; i++)
+                    {
+                        float a = i * 45f + 22.5f, y = 0.1f + (i % 4) * 0.1f;
+                        Vector3 p = Yaw(a, new Vector3(0f, y, 0.068f - y * 0.02f));
+                        s.Ball(PodAmber, p, 0.011f, 0.004f);
+                        if (i % 3 == 0) Bub(p, Yaw(a, new Vector3(0f, 0.3f, 1f)), R(0.05f, 0.075f));
+                    }
+                    Bub(new Vector3(0f, 0.55f, 0f), Vector3.up, 0.14f);
+                    break;
+                }
+                case 8:     // mushroom: a pearly cap with coral gills, a ring on the stalk, dew bubbles under the rim, a baby
+                {
+                    s = new Sdf(cell = 0.008f);
+                    s.Ellipsoid(Calyx, new Vector3(0.01f, 0.33f, 0f), new Vector3(0.16f, 0.065f, 0.16f));
+                    s.CutBall(new Vector3(0.01f, 0.18f, 0f), 0.16f, 0.02f, StemCoral);
+                    s.Rod(StemCream, new Vector3(0f, -0.02f, 0f), new Vector3(0.01f, 0.31f, 0f), 0.034f, 0.026f, 0.02f);
+                    s.Torus(StemCream, new Vector3(0.005f, 0.2f, 0f), 0.03f, 0.009f, default, 0.006f);
+                    s.Rod(StemCream, new Vector3(0.13f, -0.01f, 0.08f), new Vector3(0.13f, 0.09f, 0.08f), 0.013f, 0.011f);
+                    s.Ellipsoid(Calyx, new Vector3(0.13f, 0.1f, 0.08f), new Vector3(0.05f, 0.025f, 0.05f), default, 0.01f);
+                    for (int i = 0; i < 7; i++)
+                        Bub(new Vector3(0.01f, 0.285f, 0f) + Yaw(i * 51.4f + R(-8f, 8f), new Vector3(0f, 0f, 0.125f)), Vector3.down, R(0.05f, 0.08f));
+                    break;
+                }
+                case 9:     // weeping willow: a short pearly trunk, seven lilac strands arching out and down, beaded
+                {
+                    s = new Sdf(cell = 0.01f);
+                    Vector3 kt = new Vector3(0f, 0.36f, 0f);
+                    s.Rod(BarkPearl, new Vector3(0f, -0.03f, 0f), kt, 0.045f, 0.03f);
+                    s.Ball(BarkPearl, kt, 0.04f, 0.02f);
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float a = i * (360f / 7f) + R(-10f, 10f), reach = R(0.26f, 0.36f);
+                        Vector3[] st = { kt, kt + Yaw(a, new Vector3(0f, 0.07f, reach * 0.35f)), kt + Yaw(a, new Vector3(0f, 0.04f, reach * 0.75f)),
+                                         kt + Yaw(a, new Vector3(0f, -0.12f, reach)), kt + Yaw(a, new Vector3(0f, -0.26f, reach * 1.04f)) };
+                        s.Path(StemLilac, st, 0.013f, 0.009f, 0.01f);
+                        Bub(st[4] + Vector3.down * 0.01f, Vector3.down, R(0.07f, 0.09f));
+                        Bub(Along(st, 0.62f), Vector3.down + Yaw(a, Vector3.forward) * 0.3f, 0.05f);
+                    }
+                    break;
+                }
+                case 10:    // creeper: five wavy coral runners along the ground, pearls of bubbles sitting on them
+                {
+                    s = new Sdf(cell = 0.01f);
+                    s.Ellipsoid(Calyx, new Vector3(0f, 0.035f, 0f), new Vector3(0.065f, 0.045f, 0.065f));
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float a = i * 72f + R(-12f, 12f), len = R(0.38f, 0.5f);
+                        var run = new List<Vector3>();
+                        for (int k = 0; k <= 6; k++)
+                        {
+                            float u = k / 6f;
+                            run.Add(Yaw(a + Mathf.Sin(u * 7f + i) * 14f, new Vector3(0f, 0.022f + 0.012f * Mathf.Sin(u * 9f), u * len)));
+                        }
+                        s.Path(StemCoral, run, 0.015f, 0.01f, 0.01f);
+                        for (int k = 2; k <= 6; k += 2) Bub(run[k] + Vector3.up * 0.012f, Vector3.up + Yaw(a, Vector3.forward) * 0.2f, R(0.05f, 0.09f));
+                    }
+                    break;
+                }
+                case 11:    // lanterns: a peach stem, three arching sprays each hanging a pearly bell with a bubble under it
+                {
+                    s = new Sdf(cell = 0.009f);
+                    Vector3 l0 = new Vector3(0f, -0.02f, 0f), l1 = new Vector3(0.02f, 0.3f, 0.01f), l2 = new Vector3(0f, 0.5f, 0f);
+                    s.Path(StemPeach, new[] { l0, l1, l2 }, 0.016f, 0.011f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float a = i * 120f + 30f;
+                        Vector3 from = Vector3.Lerp(l1, l2, 0.3f + i * 0.3f);
+                        Vector3[] arc = { from, from + Yaw(a, new Vector3(0f, 0.08f, 0.1f)), from + Yaw(a, new Vector3(0f, 0.06f, 0.19f)), from + Yaw(a, new Vector3(0f, -0.03f, 0.22f)) };
+                        s.Path(StemPeach, arc, 0.011f, 0.009f, 0.008f);
+                        Vector3 bell = arc[3] + Vector3.down * 0.035f;
+                        s.Ellipsoid(Calyx, bell, new Vector3(0.032f, 0.042f, 0.032f), default, 0.01f);
+                        s.CutBall(bell + Vector3.down * 0.045f, 0.03f, 0.008f, PodAmber);
+                        Bub(bell + Vector3.down * 0.035f, Vector3.down, R(0.09f, 0.12f));
+                    }
+                    break;
+                }
+                case 12:    // bamboo: three cream canes with their nodes, a bubble budding at each node, one on top
+                {
+                    s = new Sdf(cell = 0.011f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float a = i * 120f + 15f, hh = R(0.6f, 0.95f);
+                        Vector3 b0 = Yaw(a, new Vector3(0f, -0.02f, 0.04f)), top = Yaw(a, new Vector3(0f, hh, 0.07f));
+                        s.Rod(StemCream, b0, top, 0.02f, 0.017f);
+                        int node = 0;
+                        for (float y = 0.15f; y < hh; y += 0.15f, node++)
+                        {
+                            Vector3 p = Vector3.Lerp(b0, top, y / hh);
+                            s.Torus(StemCream, p, 0.019f, 0.0095f, default, 0.004f);
+                            Vector3 side = Yaw(a + (node % 2 == 0 ? 70f : -70f), Vector3.forward);
+                            Bub(p + side * 0.02f, side + Vector3.up * 0.6f, R(0.05f, 0.08f));
+                        }
+                        Bub(top + Vector3.up * 0.01f, Vector3.up, R(0.09f, 0.12f));
+                    }
+                    break;
+                }
+                case 13:    // star rosette: six lobes flat on the ground, tiny bubbles at their tips, a big one in the middle
+                {
+                    s = new Sdf(cell = 0.008f);
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float a = i * 60f;
+                        s.Ellipsoid(i % 2 == 0 ? Calyx : StemCoral, Yaw(a, new Vector3(0f, 0.02f, 0.1f)), new Vector3(0.045f, 0.013f, 0.11f), new Vector3(-10f, a, 0f), 0.02f);
+                        Bub(Yaw(a, new Vector3(0f, 0.035f, 0.2f)), Yaw(a, new Vector3(0f, 1f, 0.6f)), 0.045f);
+                    }
+                    Vector3 mid = new Vector3(0f, 0.09f, 0f);
+                    s.Rod(Calyx, new Vector3(0f, 0.01f, 0f), mid, 0.03f, 0.022f, 0.02f);
+                    Cup(s, mid, Vector3.up, 0.03f, Calyx);
+                    Bub(mid + Vector3.up * 0.035f, Vector3.up, 0.32f);
+                    break;
+                }
+                case 14:    // spiral: a lavender corkscrew climbing round its axis, bubbles along it growing towards the top
+                {
+                    s = new Sdf(cell = 0.008f);
+                    var sp = new List<Vector3>();
+                    for (int k = 0; k <= 30; k++)
+                    {
+                        float u = k / 30f, ang = u * 2.5f * 360f * Mathf.Deg2Rad, rr = Mathf.Lerp(0.03f, 0.075f, u);
+                        sp.Add(new Vector3(Mathf.Cos(ang) * rr, -0.02f + u * 0.7f, Mathf.Sin(ang) * rr));
+                    }
+                    s.Path(StemLilac, sp, 0.014f, 0.009f, 0.01f);
+                    for (int k = 6; k <= 30; k += 3)
+                    {
+                        Vector3 p = sp[k], outw = new Vector3(p.x, 0f, p.z).normalized;
+                        Bub(p + outw * 0.01f, outw + Vector3.up * 0.5f, Mathf.Lerp(0.045f, 0.12f, k / 30f));
+                    }
+                    break;
+                }
+            }
+            return s;
         }
 
         // ================================================================== the bubble wind turbine

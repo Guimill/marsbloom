@@ -4,10 +4,10 @@ using UnityEngine.UI;
 
 namespace MarsBloom
 {
-    /// Victory cinematic: the astronaut reads a breathable atmosphere on the visor, takes the helmet off, breathes
-    /// Mars' air for the first time and breathes it out in a soap bubble that drifts up into the sky. Up there, from
-    /// orbit, Mars is wrapped in one giant bubble that swells out of the base until it holds the whole planet; and
-    /// a bubble man floats up to the camera to say hello.
+    /// Victory cinematic: the astronaut reads a breathable atmosphere on the visor and takes the helmet off; a man
+    /// made of one blown soap bubble floats down out of the sky, lands in front of them and waves hello. A long breath
+    /// of Mars' air, breathed out in a soap bubble that drifts up into the sky (he waves it goodbye)... and from orbit,
+    /// Mars is wrapped in one giant bubble that swells out of the base until it holds the whole planet.
     public class EndingSequence : MonoBehaviour
     {
         public static bool Running { get; private set; }
@@ -39,8 +39,7 @@ namespace MarsBloom
         Canvas canvas;
         RawImage visor;
         Image fog, black;
-        Text hud, speechText;
-        RectTransform speech;
+        Text hud;
         Transform space, planet;
         Mesh planetSphere;
         Light sun;
@@ -52,6 +51,13 @@ namespace MarsBloom
         const float PlanetRadius = 40f;
         static readonly Vector3 SpaceOrigin = new Vector3(0f, -15000f, 0f);
         static readonly Color MarsRim = new Color(1f, 0.55f, 0.35f), LivingRim = new Color(0.55f, 0.85f, 1f);
+
+        // the bubble man: where he lands, which way he faces, his arrival, his waves, how far he leans back to look up
+        Transform man, waveArm;
+        Vector3 manGround;
+        Quaternion manFace;
+        float manT0 = -1f, waveT0 = -1f, waveEnd = -1f, manLookUp;
+        const float ManDrop = 3.4f;
 
         void Start() => StartCoroutine(Run());
 
@@ -84,6 +90,12 @@ namespace MarsBloom
             cam.SetPositionAndRotation(eye, look);
             gameCamera.fieldOfView = 70f;
             BuildSpace();                                     // ready and waiting far below the map
+            // the bubble man waits high in the sky, out of sight, 3.6 m in front of us
+            Vector3 flat = new Vector3(dir.x, 0f, dir.z).normalized;
+            manGround = b.Ground(spot.x + flat.x * 3.6f, spot.z + flat.z * 3.6f);
+            manFace = Quaternion.LookRotation(-flat, Vector3.up);
+            man = BuildBubbleMan(out waveArm);
+            ManTick();
 
             yield return FadeImage(black, Color.black, 1f, 0f, 1.6f);
 
@@ -93,9 +105,10 @@ namespace MarsBloom
                 "<color=#7CFF8A><b>AIR RESPIRABLE</b></color>", 0.035f);
             yield return Wait(1.4f, () => Drift(look, eye));
 
-            // ---- latches, pressure hiss, helmet off
+            // ---- latches, pressure hiss, helmet off... and someone floats down out of the sky
+            manT0 = Time.time;
             Sfx.Play(Sfx.Click, 0.8f, 0f);
-            yield return Wait(0.25f, () => Drift(look, eye));
+            yield return Wait(0.25f, () => { Drift(look, eye); ManTick(); });
             Sfx.Play(Sfx.Click, 0.8f, 0f);
             Sfx.Play(Sfx.Hiss, 0.7f, 0f);
             for (float t = 0f; t < 1.1f; t += Time.deltaTime)
@@ -103,6 +116,7 @@ namespace MarsBloom
                 fog.color = new Color(1f, 1f, 1f, 0.55f * Mathf.Sin(Mathf.Clamp01(t / 1.1f) * Mathf.PI));
                 hud.color = new Color(1f, 1f, 1f, Random.value < 0.5f ? 1f - t : 0.2f);
                 Drift(look, eye);
+                ManTick();
                 yield return null;
             }
             hud.text = "";
@@ -116,24 +130,44 @@ namespace MarsBloom
                 float dip = Mathf.Sin(k * Mathf.PI);
                 cam.SetPositionAndRotation(eye + Vector3.down * 0.06f * dip, look * Quaternion.Euler(10f * dip, 0f, -2f * dip));
                 fog.color = new Color(1f, 1f, 1f, 0.15f * (1f - k));
+                ManTick();
                 yield return null;
             }
             visor.enabled = false;
             fog.color = Color.clear;
+
+            // ---- eyes on him: he lands softly in front of us, and waves hello
+            Quaternion lookMan = Quaternion.LookRotation(manGround + Vector3.up * 1.0f - eye);
+            Quaternion from = cam.rotation;
+            for (float t = 0f; t < 1.3f; t += Time.deltaTime)
+            {
+                cam.SetPositionAndRotation(eye, Quaternion.Slerp(from, lookMan, Mathf.SmoothStep(0f, 1f, t / 1.3f)));
+                ManTick();
+                yield return null;
+            }
+            while (Time.time < manT0 + ManDrop + 0.5f) { Drift(lookMan, eye); ManTick(); yield return null; }
+            waveT0 = Time.time;
+            Sfx.Play(Sfx.Pop, 0.35f, 0.4f);
+            yield return Wait(2.9f, () => { Drift(lookMan, eye); ManTick(); });
+            waveEnd = Time.time;
+            yield return Wait(0.9f, () => { Drift(lookMan, eye); ManTick(); });
 
             // ---- a long breath of Martian air...
             Sfx.Play(Sfx.Inhale, 1f, 0f);
             for (float t = 0f; t < 2.4f; t += Time.deltaTime)
             {
                 float k = Mathf.SmoothStep(0f, 1f, t / 2.4f);
-                cam.SetPositionAndRotation(eye + Vector3.up * 0.07f * k, look * Quaternion.Euler(-7f * k, 0f, 0f));
+                cam.SetPositionAndRotation(eye + Vector3.up * 0.07f * k, lookMan * Quaternion.Euler(-4f * k, 0f, 0f));
                 gameCamera.fieldOfView = Mathf.Lerp(70f, 64f, k);
+                ManTick();
                 yield return null;
             }
-            yield return Wait(0.7f, null);
+            yield return Wait(0.5f, ManTick);
 
-            // ---- ...breathed out in a soap bubble, which swells in front of the face, lets go and drifts up
+            // ---- ...breathed out in a soap bubble, which swells in front of the face, lets go and drifts up; he looks
+            // up at it with us and waves it goodbye
             Sfx.Play(Sfx.Exhale, 0.9f, 0f);
+            Quaternion held = cam.rotation;
             Vector3 mouth = cam.position + cam.forward * 0.26f - cam.up * 0.1f;
             // (a fine sphere: right in front of the eyes, the coarse primitive's facets would show)
             var breath = Art.MeshObject("BreathBubble", null, SoapFilm.FineSphere, SoapFilm.Tinted(new Color(0.9f, 0.97f, 1f)), mouth, Vector3.one * 0.01f).transform;
@@ -145,27 +179,33 @@ namespace MarsBloom
                 float s = Mathf.Lerp(0.01f, 0.17f, k);                // radius
                 breath.localScale = new Vector3(s * (1f + wob), s * (1f - wob), s);
                 breath.position = mouth + cam.forward * s * 0.9f;
-                cam.SetPositionAndRotation(eye + Vector3.up * 0.07f * (1f - k), look * Quaternion.Euler(-7f * (1f - k), 0f, 0f));
+                cam.SetPositionAndRotation(eye + Vector3.up * 0.07f * (1f - k), held);
                 gameCamera.fieldOfView = Mathf.Lerp(64f, 66f, k);
+                ManTick();
                 yield return null;
             }
             Sfx.Play(Sfx.Pop, 0.25f, 0.2f);
             Vector3 drift = cam.forward * 0.35f + Vector3.up * 0.9f;
-            Quaternion from = cam.rotation;
+            from = cam.rotation;
+            waveT0 = Time.time;
+            waveEnd = -1f;
             for (float t = 0f; t < 3.4f; t += Time.deltaTime)
             {
-                float k = Mathf.SmoothStep(0f, 1f, t / 3.4f);
                 breath.position += drift * Time.deltaTime * (0.6f + t);
                 float wob = Mathf.Sin(t * 7f) * 0.05f;
                 breath.localScale = new Vector3(0.17f * (1f + wob), 0.17f * (1f - wob), 0.17f);
+                manLookUp = 16f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 1.6f));
                 // the eyes follow it up into the sky
                 var toBubble = Quaternion.LookRotation(breath.position - cam.position);
                 cam.rotation = Quaternion.Slerp(from, toBubble, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 2.2f)));
                 if (t > 2.4f) black.color = new Color(1f, 1f, 1f, Mathf.InverseLerp(2.4f, 3.4f, t));
+                ManTick();
                 yield return null;
             }
             black.color = Color.white;
             Destroy(breath.gameObject);
+            Destroy(man.gameObject);
+            man = null;
 
             // ---- from orbit: Mars, and the base's bubble swelling until it holds the whole planet
             gameCamera.enabled = false;
@@ -184,6 +224,7 @@ namespace MarsBloom
             shellMat.SetColor("_Tint", new Color(0.82f, 0.95f, 1f));
             shellMat.SetFloat("_BandScale", 0.012f);
             shellMat.SetFloat("_BandSpeed", 0.05f);
+            shellMat.SetFloat("_Specular", 0.45f);
             var shell = Art.MeshObject("GiantBubble", space, planetSphere, shellMat, basePoint - space.position, Vector3.one * 0.3f).transform;
             Art.NoShadows(shell.gameObject);
             Sfx.Play(Sfx.Inhale, 0.8f, 0f);
@@ -203,53 +244,15 @@ namespace MarsBloom
             }
             Destroy(beacon);
             Sfx.Play(Sfx.Fanfare, 0.55f, 0f);
-            yield return Wait(1.6f, () => { SpaceDrift(camHome, 22f); Breathe(shell, PlanetRadius * 1.13f); });
-
-            // ---- a bubble man floats in from the dark, right up to the camera, and says hello
-            var man = BubbleMan(out var waveArm);
-            Vector3 manFrom = space.position + new Vector3(60f, -12f, 30f), manTo = space.position + new Vector3(6.2f, -2.5f, -8f);
-            Sfx.Play(Sfx.Whoosh, 0.4f, 0f);
-            for (float t = 0f; t < 3.4f; t += Time.deltaTime)
+            // a last look at the planet in its bubble, drawing slowly away
+            for (float t = 0f; t < 4.5f; t += Time.deltaTime) { SpaceDrift(camHome, 22f + t * 3f); Breathe(shell, PlanetRadius * 1.13f); yield return null; }
+            for (float t = 0f; t < 1.8f; t += Time.deltaTime)
             {
-                float k = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 3.4f), 3f);
-                man.position = Vector3.Lerp(manFrom, manTo, k) + Vector3.up * Mathf.Sin(t * 2.2f) * 0.2f;
-                man.rotation = Quaternion.LookRotation(ToCamera(man)) * Quaternion.Euler(0f, 0f, Mathf.Sin(t * 1.7f) * 4f - 14f * (1f - k));
-                waveArm.localRotation = Quaternion.Euler(0f, 0f, -70f * (1f - k));
-                SpaceDrift(camHome, 22f);
+                SpaceDrift(camHome, 35.5f + t * 3f);
                 Breathe(shell, PlanetRadius * 1.13f);
+                black.color = new Color(0f, 0f, 0f, t / 1.8f);
                 yield return null;
             }
-            float wave = 0f;
-            System.Action alive = () =>
-            {
-                wave += Time.deltaTime;
-                man.position = manTo + Vector3.up * Mathf.Sin(Time.time * 2.2f) * 0.2f;
-                man.rotation = Quaternion.LookRotation(ToCamera(man)) * Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 1.7f) * 4f);
-                waveArm.localRotation = Quaternion.Euler(0f, 0f, 20f * Mathf.Clamp01(wave * 3f) + Mathf.Sin(wave * 9f) * 24f * Mathf.Clamp01(wave * 2f));
-                float wob = Mathf.Sin(Time.time * 4f) * 0.025f;
-                man.localScale = new Vector3(1f + wob, 1f - wob, 1f);
-                SpaceDrift(camHome, 22f);
-                Breathe(shell, PlanetRadius * 1.13f);
-                PlaceSpeech(man);
-            };
-            yield return Wait(0.6f, alive);
-            // "Bonjour !" in a speech bubble that blows up beside his head... and pops once it is said
-            speechText.text = "Bonjour !";
-            Sfx.Play(Sfx.Pop, 0.5f, 0.35f);
-            for (float t = 0f; t < 0.4f; t += Time.deltaTime)
-            {
-                float k = t / 0.4f;
-                speech.localScale = Vector3.one * (k < 0.7f ? Mathf.Lerp(0f, 1.12f, k / 0.7f) : Mathf.Lerp(1.12f, 1f, (k - 0.7f) / 0.3f));
-                alive();
-                yield return null;
-            }
-            speech.localScale = Vector3.one;
-            yield return Wait(3.6f, alive);
-            Sfx.Play(Sfx.Pop, 0.6f, 0.3f);
-            for (float t = 0f; t < 0.12f; t += Time.deltaTime) { speech.localScale = Vector3.one * (1f + t * 2.5f); alive(); yield return null; }
-            speech.gameObject.SetActive(false);
-            yield return Wait(1.8f, alive);
-            for (float t = 0f; t < 1.8f; t += Time.deltaTime) { alive(); black.color = new Color(0f, 0f, 0f, t / 1.8f); yield return null; }
             black.color = Color.black;
 
             d.endingSeen = true;
@@ -271,17 +274,6 @@ namespace MarsBloom
             UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
         }
 
-        Vector3 ToCamera(Transform t) => (spaceCam.transform.position - t.position).normalized;
-
-        /// Keeps the speech bubble over the bubble man's head.
-        void PlaceSpeech(Transform man)
-        {
-            Vector3 sp = spaceCam.WorldToScreenPoint(man.TransformPoint(new Vector3(0f, 6.35f, 0f)));
-            if (sp.z <= 0f) return;
-            if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)canvas.transform, sp, null, out var local))
-                speech.anchoredPosition = local;
-        }
-
         /// Scrolling end credits over black; Space / Enter / Escape / click speeds them up.
         IEnumerator Credits()
         {
@@ -290,7 +282,7 @@ namespace MarsBloom
                 $"<size=110><color=#{UI.Hex(UI.Orange)}><b>MARS BLOOM</b></color></size>\n\n\n" +
                 $"{H("Conception & direction")}\nToi\n\n" +
                 $"{H("Programmation & intégration")}\nCréé avec l'aide de Claude (Anthropic)\n\n" +
-                $"{H("Modèles 3D")}\nMachines, vaisseau, rovers, épaves et arbres à bulles modelés en code\nRoches et plantes : scans Poly Haven (CC0)\nArtefacts : Stable Fast 3D via ComfyUI · Powered by Stability AI\n\n" +
+                $"{H("Modèles 3D")}\nMachines, vaisseau, rovers, épaves, plantes et arbres à bulles modelés en code\nRoches : scans Poly Haven (CC0)\nArtefacts : Stable Fast 3D via ComfyUI · Powered by Stability AI\n\n" +
                 $"{H("Moteur")}\nUnity {Application.unityVersion} · Universal Render Pipeline · glTFast\n\n" +
                 $"{H("Sons")}\nSynthétisés en temps réel par le jeu\n\n" +
                 $"{H("L'homme bulle")}\nLui-même\n\n\n\n" +
@@ -327,14 +319,14 @@ namespace MarsBloom
         {
             float t = Time.time;
             spaceCam.transform.SetPositionAndRotation(home + new Vector3(Mathf.Sin(t * 0.21f) * 0.6f, Mathf.Sin(t * 0.17f) * 0.4f, -back),
-                Quaternion.LookRotation(planetCenter + new Vector3(10f, 0f, 0f) - (home + new Vector3(0f, 0f, -back))));
+                Quaternion.LookRotation(planetCenter + new Vector3(4f, 0f, 0f) - (home + new Vector3(0f, 0f, -back))));
             if (planet) planet.Rotate(0f, 1.2f * Time.deltaTime, 0f, Space.Self);
-            // the game's sun shines from where the planet is lit, so the bubbles' highlights agree with it (set after
+            // the game's sun shines from where the planet is lit, so the bubble's highlight agrees with it (set after
             // the day cycle has turned it this frame: coroutines resume after Update)
             if (sun)
             {
                 sun.transform.rotation = Quaternion.LookRotation(-((Vector3)SpaceLight).normalized);
-                sun.intensity = 0.55f;          // a soft glint on the films, not a blinding blob
+                sun.intensity = 0.55f;          // a soft glint on the film, not a blinding blob
             }
         }
 
@@ -342,6 +334,123 @@ namespace MarsBloom
         {
             float wob = Mathf.Sin(Time.time * 1.6f) * 0.006f;
             shell.localScale = new Vector3(r * (1f + wob), r * (1f - wob), r);
+        }
+
+        // ----------------------------------------------------------- the bubble man
+
+        /// Floating down, the landing, breathing, the waves; leaning back to look up at the breath bubble.
+        void ManTick()
+        {
+            if (!man) return;
+            float now = Time.time;
+            float a = manT0 < 0f ? 0f : Mathf.Clamp01((now - manT0) / ManDrop);
+            float ease = 1f - (1f - a) * (1f - a) * (1f - a);
+            float height = Mathf.Lerp(9f, 0f, ease);
+            float sway = (1f - a) * Mathf.Sin(now * 1.7f) * 0.3f;
+            // a soft squash when he touches down, then he breathes
+            float land = manT0 < 0f || a < 1f ? 0f : Mathf.Clamp01((now - manT0 - ManDrop) / 0.7f);
+            float squash = Mathf.Sin(land * Mathf.PI) * 0.07f * (1f - land * 0.5f);
+            float breathe = Mathf.Sin(now * 2.1f) * 0.012f;
+            man.position = manGround + Vector3.up * height + manFace * Vector3.right * sway;
+            man.rotation = manFace * Quaternion.Euler(-manLookUp, Mathf.Sin(now * 0.9f) * 4f, Mathf.Sin(now * 1.3f) * 2f + sway * 8f);
+            man.localScale = new Vector3(1f + squash * 0.6f + breathe, 1f - squash - breathe, 1f + squash * 0.6f + breathe);
+            // the wave: the right arm swings up, waves, and comes back down
+            float w = 0f;
+            if (waveT0 >= 0f)
+            {
+                float wt = now - waveT0;
+                float up = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(wt / 0.45f));
+                if (waveEnd >= 0f) up *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((now - waveEnd) / 0.6f));
+                w = up * (142f + Mathf.Sin(wt * 8.5f) * 22f);
+            }
+            waveArm.localRotation = Quaternion.Euler(0f, 0f, 8f + w);
+        }
+
+        /// The bubble man, blown in one piece like a soap bubble: a soft column of a body with no neck (wider at the hips,
+        /// rounded on top), stubby legs on round feet, stubby arms ending in round hands; a blue film with a white
+        /// outline. The right arm is its own piece, hinged at the shoulder, to wave; the left hand holds a little v1
+        /// bubble wand (the launcher every colonist started with). A cartoon face on the front of the body: two big
+        /// eyes looking at us, raised eyebrows, a wide smile. Origin between the feet, facing +Z.
+        Transform BuildBubbleMan(out Transform arm)
+        {
+            var root = new GameObject("BubbleMan").transform;
+            var film = new Material(Art.A.bubbleMaterial) { name = "BubbleManFilm" };
+            film.SetColor("_Tint", new Color(0.92f, 0.97f, 1f));
+            film.SetColor("_FillColor", new Color(0.42f, 0.6f, 1f, 0.3f));
+            film.SetFloat("_RimWhite", 0.72f);
+            film.SetFloat("_Specular", 0.55f);
+            film.SetFloat("_BandScale", 0.9f);
+            film.SetFloat("_BandSpeed", 0.1f);
+
+            // the body: two soft volumes melted into one column, the top leaning a touch forward
+            Vector3 uc = new Vector3(0f, 1.3f, 0.03f), ur = new Vector3(0.27f, 0.42f, 0.22f);
+            var s = new Sdf(0.012f);
+            s.Ellipsoid(film, new Vector3(0f, 0.74f, 0f), new Vector3(0.33f, 0.42f, 0.25f));
+            s.Ellipsoid(film, uc, ur, new Vector3(-3f, 0f, 0f), 0.2f);
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                s.Rod(film, new Vector3(sd * 0.13f, 0.42f, 0f), new Vector3(sd * 0.14f, 0.13f, 0.02f), 0.115f, 0.1f, 0.12f);
+                s.Ellipsoid(film, new Vector3(sd * 0.14f, 0.07f, 0.06f), new Vector3(0.11f, 0.07f, 0.14f), default, 0.06f);
+            }
+            // the left arm, stubby, its round hand holding the wand
+            s.Rod(film, new Vector3(-0.27f, 1.07f, 0f), new Vector3(-0.43f, 0.84f, 0.08f), 0.088f, 0.078f, 0.09f);
+            s.Ball(film, new Vector3(-0.455f, 0.78f, 0.1f), 0.078f, 0.04f);
+            s.Build("Sdf_BubbleMan", root, "ending_bubbleman2");
+
+            // the waving arm, hinged at the shoulder (its shoulder melts into the body's when it hangs)
+            arm = new GameObject("RightShoulder").transform;
+            arm.SetParent(root, false);
+            arm.localPosition = new Vector3(0.27f, 1.07f, 0f);
+            var a = new Sdf(0.01f);
+            a.Ball(film, Vector3.zero, 0.088f);
+            a.Rod(film, Vector3.zero, new Vector3(0.15f, -0.23f, 0.06f), 0.088f, 0.078f, 0.05f);
+            a.Ball(film, new Vector3(0.175f, -0.29f, 0.08f), 0.08f, 0.04f);
+            a.Build("Sdf_BubbleManArm", arm, "ending_bubbleman2_arm");
+
+            // the little v1 wand in the left hand: white stick, orange grip, bronze ring with its film
+            var wand = new GameObject("Wand").transform;
+            wand.SetParent(root, false);
+            wand.localPosition = new Vector3(-0.455f, 0.78f, 0.1f);
+            wand.localRotation = Quaternion.Euler(8f, 0f, 22f);
+            var w = new Sdf(0.004f);
+            w.Rod(Toy.White, new Vector3(0f, -0.1f, 0f), new Vector3(0f, 0.2f, 0f), 0.011f, 0.01f);
+            w.Rod(Toy.Orange, new Vector3(0f, -0.11f, 0f), new Vector3(0f, -0.02f, 0f), 0.016f, 0.016f, 0.004f);
+            w.Ball(Toy.Orange, new Vector3(0f, -0.115f, 0f), 0.017f, 0.004f);
+            w.Torus(Toy.Bronze, new Vector3(0f, 0.27f, 0f), 0.065f, 0.009f, new Vector3(90f, 0f, 0f), 0.004f);
+            w.Build("Sdf_BubbleManWand", wand, "ending_bubbleman2_wand");
+            var wf = Art.MeshObject("WandFilm", wand, SoapFilm.Sphere, SoapFilm.Tinted(new Color(0.9f, 0.96f, 1f)), new Vector3(0f, 0.27f, 0f), new Vector3(0.06f, 0.06f, 0.004f));
+            Art.NoShadows(wf);
+
+            // the face, on the front of the body
+            Vector3 OnBody(float x, float y, float lift)
+            {
+                float u = x / ur.x, v = (y - uc.y) / ur.y;
+                return new Vector3(x, y, uc.z + ur.z * Mathf.Sqrt(Mathf.Max(0f, 1f - u * u - v * v)) + lift);
+            }
+            var ink = Toy.Matte(new Color(0.07f, 0.08f, 0.14f), 0.85f);
+            var white = Toy.Matte(new Color(0.97f, 0.98f, 1f), 0.8f);
+            var glint = Toy.Glow(Color.white, 2f);
+            var f = new Sdf(0.004f);
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                Vector3 e = OnBody(sd * 0.085f, 1.47f, -0.004f);
+                var turn = new Vector3(0f, sd * 18f, 0f);
+                f.Ellipsoid(white, e, new Vector3(0.052f, 0.07f, 0.022f), turn);
+                f.Ellipsoid(ink, e + new Vector3(-sd * 0.012f, -0.008f, 0.016f), new Vector3(0.026f, 0.034f, 0.012f), turn);
+                f.Ball(glint, e + new Vector3(-sd * 0.012f + 0.009f, 0.004f, 0.026f), 0.008f);
+                f.Path(ink, new[] { OnBody(sd * 0.045f, 1.565f, 0.003f), OnBody(sd * 0.087f, 1.585f, 0.003f), OnBody(sd * 0.126f, 1.57f, 0.003f) }, 0.007f, 0.006f);
+            }
+            var smile = new System.Collections.Generic.List<Vector3>();
+            for (int k = 0; k <= 8; k++)
+            {
+                float x = -0.1f + k * 0.025f;
+                smile.Add(OnBody(x, 1.335f + 2.3f * x * x, 0.002f));
+            }
+            f.Path(ink, smile, 0.0095f, 0.0095f);
+            f.Build("Sdf_BubbleManFace", root, "ending_bubbleman2_face");
+
+            foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return root;
         }
 
         // ----------------------------------------------------------- space
@@ -420,66 +529,6 @@ namespace MarsBloom
             Art.SetLayer(space.gameObject, 0);
         }
 
-        /// A soap bubble (the bubble film shader) with its own tint.
-        static Transform BubbleSphere(string name, Transform parent, Vector3 pos, float diameter, Color tint)
-        {
-            var go = Art.Prim(PrimitiveType.Sphere, name, parent, Art.A.bubbleMaterial, Vector3.zero, Vector3.one * diameter);
-            go.transform.position = pos;
-            Art.NoShadows(go);
-            var mpb = new MaterialPropertyBlock();
-            mpb.SetColor("_Tint", tint);
-            go.GetComponent<MeshRenderer>().SetPropertyBlock(mpb);
-            return go.transform;
-        }
-
-        /// The bubble man: a round body and a big round head of soap film, arms and legs of smaller bubbles, two
-        /// dark eyes, a smile of beads, pink cheeks; the right arm hangs from a shoulder that waves.
-        Transform BubbleMan(out Transform waveArm)
-        {
-            var root = new GameObject("BubbleMan").transform;
-            root.SetParent(space, true);
-            Color skin = new Color(0.78f, 0.95f, 1f);
-            Transform B(Transform p, Vector3 at, Vector3 size, Color c)
-            {
-                var t = BubbleSphere("Bubble", p, Vector3.zero, 1f, c);
-                t.localPosition = at;
-                t.localScale = size;
-                return t;
-            }
-            B(root, new Vector3(0f, 2.6f, 0f), new Vector3(2.1f, 2.6f, 1.9f), skin);                   // body
-            B(root, new Vector3(0f, 4.75f, 0f), Vector3.one * 1.9f, skin);                              // head
-            for (int s = -1; s <= 1; s += 2)
-            {
-                for (int k = 0; k < 2; k++) B(root, new Vector3(s * 0.55f, 1.15f - k * 0.62f, 0f), Vector3.one * (0.78f - k * 0.08f), skin);   // legs
-                B(root, new Vector3(s * 0.62f, 0.2f, 0.18f), new Vector3(0.7f, 0.42f, 0.9f), skin);      // feet
-            }
-            // the left arm hangs, the right one waves
-            for (int k = 0; k < 3; k++) B(root, new Vector3(-1.25f - k * 0.22f, 3.35f - k * 0.55f, 0f), Vector3.one * (0.62f - k * 0.05f), skin);
-            B(root, new Vector3(-1.85f, 1.75f, 0.05f), Vector3.one * 0.6f, skin);
-            waveArm = new GameObject("Shoulder").transform;
-            waveArm.SetParent(root, false);
-            waveArm.localPosition = new Vector3(1.05f, 3.45f, 0f);
-            for (int k = 0; k < 3; k++) B(waveArm, new Vector3(0.35f + k * 0.3f, 0.3f + k * 0.42f, 0f), Vector3.one * (0.62f - k * 0.05f), skin);
-            B(waveArm, new Vector3(1.32f, 1.62f, 0f), Vector3.one * 0.66f, skin);                       // the waving hand
-            // eyes and smile: the only opaque bits, facing the camera (local +Z)
-            var ink = Art.Lit(new Color(0.06f, 0.07f, 0.1f), 0.9f, 0.2f);
-            for (int s = -1; s <= 1; s += 2)
-            {
-                var eye = Art.Prim(PrimitiveType.Sphere, "Eye", root, ink, new Vector3(s * 0.35f, 5.0f, 0.83f), new Vector3(0.32f, 0.44f, 0.14f));
-                Art.NoShadows(eye);
-                var glint = Art.Prim(PrimitiveType.Sphere, "Glint", root, Art.Emissive(Color.white, new Color(2f, 2f, 2f)), new Vector3(s * 0.35f + 0.06f, 5.1f, 0.9f), Vector3.one * 0.09f);
-                Art.NoShadows(glint);
-            }
-            // a wide smile of beads that touch: one line
-            for (int k = 0; k < 9; k++)
-            {
-                float x = -0.44f + k * 0.11f;
-                var bead = Art.Prim(PrimitiveType.Sphere, "Smile", root, ink, new Vector3(x, 4.4f + 0.95f * x * x, 0.88f - x * x * 0.3f), Vector3.one * 0.14f);
-                Art.NoShadows(bead);
-            }
-            return root;
-        }
-
         void Cleanup()
         {
             UI.MenuOpen = false;
@@ -512,61 +561,7 @@ namespace MarsBloom
             hud.rectTransform.sizeDelta = new Vector2(0f, 160f);
 
             fog = UI.Panel(root, "Fog", Color.clear); fog.sprite = null; fog.rectTransform.Stretch(); fog.raycastTarget = false;
-
-            // the bubble man's speech bubble: a real bubble, an oval with a blue rim, its tail two little round bubbles
-            // going down to his head
-            Color balloon = new Color(0.94f, 0.98f, 1f, 0.94f);
-            var oval = UI.Panel(root, "Speech", balloon);
-            oval.sprite = Disc;
-            oval.type = Image.Type.Simple;
-            speech = oval.rectTransform;
-            speech.anchorMin = speech.anchorMax = new Vector2(0.5f, 0.5f);
-            speech.pivot = new Vector2(0.5f, 0f);              // centred over his head
-            speech.sizeDelta = new Vector2(360f, 132f);
-            var rim = speech.gameObject.AddComponent<Outline>();
-            rim.effectColor = new Color(0.5f, 0.78f, 1f, 0.9f);
-            rim.effectDistance = new Vector2(3f, -3f);
-            for (int i = 0; i < 2; i++)
-            {
-                var dot = UI.Panel(speech, "Tail", balloon);
-                dot.sprite = Disc;
-                dot.type = Image.Type.Simple;
-                var dr = dot.rectTransform;
-                dr.anchorMin = dr.anchorMax = new Vector2(0.5f, 0f);
-                dr.sizeDelta = Vector2.one * (i == 0 ? 32f : 19f);
-                dr.anchoredPosition = i == 0 ? new Vector2(14f, -10f) : new Vector2(-2f, -36f);
-                var dotRim = dot.gameObject.AddComponent<Outline>();
-                dotRim.effectColor = rim.effectColor;
-                dotRim.effectDistance = new Vector2(2f, -2f);
-            }
-            speechText = UI.Label(speech, "", 46, new Color(0.1f, 0.16f, 0.32f), TextAnchor.MiddleCenter, FontStyle.Bold, false);
-            speechText.rectTransform.Stretch();
-            speech.localScale = Vector3.zero;
-
             black = UI.Panel(root, "Black", Color.clear); black.sprite = null; black.rectTransform.Stretch(); black.raycastTarget = false;
-        }
-
-        static Sprite disc;
-        /// A smooth-edged white disc (the speech bubble and its tail).
-        static Sprite Disc
-        {
-            get
-            {
-                if (disc) return disc;
-                const int n = 128;
-                var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-                var px = new Color[n * n];
-                for (int y = 0; y < n; y++)
-                    for (int x = 0; x < n; x++)
-                    {
-                        float d = new Vector2(x + 0.5f - n * 0.5f, y + 0.5f - n * 0.5f).magnitude;
-                        px[y * n + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(n * 0.5f - 1f - d));
-                    }
-                tex.SetPixels(px);
-                tex.Apply();
-                disc = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
-                return disc;
-            }
         }
 
         static IEnumerator Type(Text t, string s, float perChar)

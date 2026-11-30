@@ -330,12 +330,18 @@ namespace MarsBloom
             System.Threading.Tasks.Task<Raw> task;
             lock (queueLock)
             {
-                task = queue.ContinueWith(_ => Compute(), System.Threading.Tasks.TaskScheduler.Default);
-                queue = task;
+                // the same model already on its way (hundreds of plants of fifteen kinds): wait for that one
+                if (key == null || !inFlight.TryGetValue(key, out task))
+                {
+                    task = queue.ContinueWith(_ => Compute(), System.Threading.Tasks.TaskScheduler.Default);
+                    queue = task;
+                    if (key != null) inFlight[key] = task;
+                }
             }
             parent.gameObject.AddComponent<SdfAsync>().Begin(this, task, name, key, done);
         }
 
+        static readonly Dictionary<string, System.Threading.Tasks.Task<Raw>> inFlight = new Dictionary<string, System.Threading.Tasks.Task<Raw>>();
         static readonly object queueLock = new object();
         static System.Threading.Tasks.Task queue = System.Threading.Tasks.Task.CompletedTask;
         static readonly List<SdfAsync> pending = new List<SdfAsync>();
@@ -382,6 +388,7 @@ namespace MarsBloom
                     mesh.name = meshName;
                     if (key != null) cache[key] = (mesh, materials);
                 }
+                if (key != null) lock (queueLock) inFlight.Remove(key);
                 var go = Make(meshName, transform, mesh, materials);
                 done?.Invoke(go);
                 Destroy(this);

@@ -20,7 +20,7 @@ namespace MarsBloom
         Vector3 lastPos;
         float lastYaw;
         TrackBelt beltL, beltR;
-        enum Mode { Waiting, Driving, Parked, Following }
+        enum Mode { Waiting, Driving, Parked, Following, Riding }
         Mode mode = Mode.Waiting;
         float bob, antennaPulse;
 
@@ -281,6 +281,7 @@ namespace MarsBloom
             UpdateBubble(dt);
             AnimateAntenna(dt);
             if (!player || UI.Title) return;
+            if (Ride()) return;
             if (mode == Mode.Parked) { Idle(dt); return; }
             if (mode != Mode.Following) return;
             var w = World.I.Builder;
@@ -452,9 +453,48 @@ namespace MarsBloom
             transform.SetPositionAndRotation(p, q * Quaternion.Euler(pitch, 0f, roll));
         }
 
+        static bool boardedOnce;
+
+        /// In the lunar rover: PIP rides in his cradle on the right while the astronaut drives, and gets off with them.
+        bool Ride()
+        {
+            bool driving = LunarRover.Driving;
+            if (mode == Mode.Following && driving && Flat(LunarRover.I.transform.position - transform.position).magnitude < 60f)
+            {
+                mode = Mode.Riding;
+                var c = GetComponent<Collider>();
+                if (c) c.enabled = false;
+                Sfx.Play(Sfx.Beep, 0.4f, 0.1f);
+                if (!boardedOnce) { boardedOnce = true; Say("Je monte ! L'ONU m'a même installé un siège à mon nom."); }
+            }
+            if (mode != Mode.Riding) return false;
+            if (driving) return true;
+            // the astronaut got off: PIP rolls down on the other side
+            mode = Mode.Following;
+            var col = GetComponent<Collider>();
+            if (col) col.enabled = true;
+            if (LunarRover.I)
+            {
+                var r = LunarRover.I.transform;
+                Vector3 side = r.position + r.right * 2.2f - r.forward * 0.5f;
+                transform.position = PushOut(World.I.Builder.Ground(side.x, side.z));
+                transform.rotation = Quaternion.LookRotation(Flat(r.forward).normalized);
+            }
+            return false;
+        }
+
         /// Rolls the wheels by the distance actually travelled (works for driving, following and the ramp).
         void LateUpdate()
         {
+            if (mode == Mode.Riding)
+            {
+                // sitting on the deck of his cradle, carried along
+                var seat = LunarRover.I ? LunarRover.I.transform.Find("PipSeat") : null;
+                if (seat) transform.SetPositionAndRotation(seat.position, seat.rotation);
+                lastPos = transform.position;
+                lastYaw = transform.eulerAngles.y;
+                return;
+            }
             if (mode == Mode.Following || mode == Mode.Parked) FitToGround();
             Vector3 p = transform.position;
             float d = Vector3.Dot(p - lastPos, transform.forward);

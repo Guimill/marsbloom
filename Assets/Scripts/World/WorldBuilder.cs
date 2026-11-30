@@ -42,6 +42,7 @@ namespace MarsBloom
         {
             Current = this;
             Root = new GameObject("World").transform;
+            plantPrewarm = Toy.PrewarmBubblePlants();       // the fifteen bubble plants, sculpted meanwhile in the background
             BuildTerrain();
             ShipPos = Ground(Center.x, Center.z);
             SpawnPos = ShipPos + new Vector3(0f, 0.2f, -14f);
@@ -252,7 +253,7 @@ namespace MarsBloom
             td.SetHeights(0, 0, h);
 
             // texture layers: 0 dust, 1 rock, 2 green (painted later), 3 cliff (steep slopes)
-            td.terrainLayers = new[] { Art.A.dustLayer, SlopeLayer(Art.A.rockLayer), Art.A.greenLayer, CliffLayer() ?? SlopeLayer(Art.A.rockLayer) };
+            td.terrainLayers = new[] { Art.A.dustLayer, SlopeLayer(Art.A.rockLayer), FoamLayer(), CliffLayer() ?? SlopeLayer(Art.A.rockLayer) };
             td.alphamapResolution = AlphaRes;
             Steepness = new float[AlphaRes, AlphaRes];
             GreenNoise = new float[AlphaRes, AlphaRes];
@@ -415,39 +416,142 @@ namespace MarsBloom
             Lake = go.transform;
         }
 
+        GameObject plantPrewarm;
+
+        /// The plants that wake up as life spreads: the fifteen GMO bubble plants, no green one on this Mars. The
+        /// draws taken from the world's random stream are the same as when they were scanned plants (so nothing else
+        /// on the map moves); the kind of each plant and the little clumps round it come from their own stream.
         void BuildVegetation()
         {
             var parent = new GameObject("DormantVegetation").transform;
             parent.SetParent(Root);
-            var greens = new[]
-            {
-                Art.Lit(new Color(0.25f, 0.55f, 0.2f), 0.2f), Art.Lit(new Color(0.4f, 0.62f, 0.22f), 0.2f),
-                Art.Lit(new Color(0.18f, 0.42f, 0.25f), 0.25f), Art.Lit(new Color(0.55f, 0.6f, 0.25f), 0.2f),
-            };
+            Sdf.FinishPending();                            // (the sculptures started at the beginning of the build)
+            if (plantPrewarm) Object.Destroy(plantPrewarm);
+            bool scans = Lib && Lib.plants.Count > 0;
             for (int i = 0; i < 450; i++)
             {
                 float a = R(0f, Mathf.PI * 2f), d = Mathf.Sqrt((float)rng.NextDouble()) * 360f;
                 float x = Center.x + Mathf.Cos(a) * d, z = Center.z + Mathf.Sin(a) * d;
                 var n = Normal(x, z);
                 if (n.y < 0.9f) continue;
-                // realistic scanned plants (Poly Haven), one variant each; the green blobs are only a fallback
-                if (Lib && Lib.plants.Count > 0)
+                float size, threshold;
+                Quaternion rot;
+                if (scans)
                 {
-                    var plant = ModelFit.Spawn(Lib.plants[rng.Next(Lib.plants.Count)], parent, R(0.3f, 1.1f), true,
-                        Quaternion.Euler(R(-4f, 4f), R(0f, 360f), R(-4f, 4f)), 0.025f, true, true);
-                    plant.position = Ground(x, z);
-                    plant.gameObject.SetActive(false);
-                    Vegetation.Add((plant.gameObject, R(0.12f, 0.95f)));
-                    continue;
+                    rng.Next(Lib.plants.Count);
+                    size = R(0.3f, 1.1f);
+                    rot = Quaternion.Euler(R(-4f, 4f), R(0f, 360f), R(-4f, 4f));
+                    threshold = R(0.12f, 0.95f);
                 }
-                var shrub = Art.RockObject("Shrub", parent, rng.Next(0, 12), greens[rng.Next(greens.Length)], false);
-                float s = R(0.4f, 1.6f);
-                shrub.transform.position = Ground(x, z);
-                shrub.transform.localScale = new Vector3(s, s * R(0.6f, 1.2f), s);
-                shrub.transform.rotation = Quaternion.Euler(0f, R(0f, 360f), 0f);
-                shrub.SetActive(false);
-                Vegetation.Add((shrub, R(0.12f, 0.95f)));
+                else
+                {
+                    rng.Next(0, 12); rng.Next(4);
+                    size = Mathf.Lerp(0.3f, 1.1f, Mathf.InverseLerp(0.4f, 1.6f, R(0.4f, 1.6f)));
+                    R(0.6f, 1.2f);
+                    rot = Quaternion.Euler(0f, R(0f, 360f), 0f);
+                    threshold = R(0.12f, 0.95f);
+                }
+                var own = new System.Random(i * 7919 + 17);
+                int kind = own.Next(Toy.PlantVariants);
+                float scale = Mathf.Lerp(0.75f, 1.35f, Mathf.InverseLerp(0.3f, 1.1f, size));
+                Plant(parent, kind, Ground(x, z), rot, scale, threshold);
+                // a few of its kind round it
+                int extra = own.Next(0, 3);
+                for (int k = 0; k < extra; k++)
+                {
+                    float ca = (float)own.NextDouble() * Mathf.PI * 2f, cd = 0.5f + (float)own.NextDouble() * 1.1f;
+                    float cx = x + Mathf.Cos(ca) * cd, cz = z + Mathf.Sin(ca) * cd;
+                    float yaw = (float)own.NextDouble() * 360f, sc = scale * (0.55f + 0.35f * (float)own.NextDouble());
+                    if (Normal(cx, cz).y < 0.9f) continue;
+                    Plant(parent, kind, Ground(cx, cz), Quaternion.Euler(0f, yaw, 0f), sc, Mathf.Min(0.97f, threshold + 0.03f * (k + 1)));
+                }
             }
+        }
+
+        /// One dormant bubble plant, culled when it gets small on screen.
+        void Plant(Transform parent, int kind, Vector3 at, Quaternion rot, float scale, float threshold)
+        {
+            var plant = Toy.BubblePlant(kind, parent, 25f, true);
+            plant.SetPositionAndRotation(at + Vector3.down * 0.01f, rot);
+            plant.localScale = Vector3.one * scale;
+            var rends = plant.GetComponentsInChildren<Renderer>(true);
+            if (rends.Length > 0)
+            {
+                var lod = plant.gameObject.AddComponent<LODGroup>();
+                lod.SetLODs(new[] { new LOD(0.012f, rends) });
+                lod.RecalculateBounds();
+            }
+            plant.gameObject.SetActive(false);
+            Vegetation.Add((plant.gameObject, threshold));
+        }
+
+        static TerrainLayer foamLayer;
+
+        /// The bubble art direction's "mousse" in place of the green grass: as life spreads, the soap of the GMO plants
+        /// foams over the regolith in a carpet of little pearly bubbles. A tile made once in code: colour and normals.
+        static TerrainLayer FoamLayer()
+        {
+            if (foamLayer) return foamLayer;
+            const int N = 256;
+            var height = new float[N * N];
+            var col = new Color[N * N];
+            Color ground = new Color(0.5f, 0.35f, 0.33f);                  // damp regolith between the bubbles
+            for (int i = 0; i < col.Length; i++) col[i] = ground;
+            // soft pastel films, not white: in full sun anything brighter reads as snow
+            Color[] pastel = { new Color(0.7f, 0.6f, 0.76f), new Color(0.78f, 0.58f, 0.64f), new Color(0.8f, 0.64f, 0.54f),
+                               new Color(0.62f, 0.66f, 0.78f), new Color(0.76f, 0.7f, 0.64f) };
+            float S(float e0, float e1, float v) { float t = Mathf.Clamp01((v - e0) / (e1 - e0)); return t * t * (3f - 2f * t); }
+            var rnd = new System.Random(4242);
+            for (int b = 0; b < 300; b++)
+            {
+                float cx = (float)rnd.NextDouble() * N, cy = (float)rnd.NextDouble() * N;
+                float r = 2f + (float)System.Math.Pow(rnd.NextDouble(), 2.4) * 8f;
+                Color c = pastel[rnd.Next(pastel.Length)];
+                int r0 = Mathf.CeilToInt(r);
+                for (int dy = -r0; dy <= r0; dy++)
+                    for (int dx = -r0; dx <= r0; dx++)
+                    {
+                        float dd = Mathf.Sqrt(dx * dx + dy * dy) / r;
+                        if (dd > 1f) continue;
+                        int px = (((int)cx + dx) % N + N) % N, py = (((int)cy + dy) % N + N) % N;     // wrapped: the tile repeats
+                        int idx = py * N + px;
+                        float dome = Mathf.Sqrt(1f - dd * dd) * r;
+                        if (dome <= height[idx]) continue;                   // the nearer bubble wins
+                        height[idx] = dome;
+                        // a soap bubble seen from above: tinted in the middle, a bright film towards its rim, a glint
+                        float film = S(0.55f, 0.97f, dd);
+                        Color p = Color.Lerp(Color.Lerp(ground, c, 0.5f), Color.Lerp(c, Color.white, 0.15f), film);
+                        float gx = dx / r + 0.38f, gy = dy / r - 0.38f;
+                        p += Color.white * (0.12f * Mathf.Exp(-(gx * gx + gy * gy) * 40f));
+                        p.a = 1f;
+                        col[idx] = p;
+                    }
+            }
+            var nrm = new Color[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float hx = height[y * N + (x + 1) % N] - height[y * N + (x - 1 + N) % N];
+                    float hy = height[((y + 1) % N) * N + x] - height[((y - 1 + N) % N) * N + x];
+                    var v = new Vector3(-hx * 0.5f, -hy * 0.5f, 1f).normalized;
+                    nrm[y * N + x] = new Color(v.x * 0.5f + 0.5f, v.y * 0.5f + 0.5f, v.z * 0.5f + 0.5f, 1f);
+                }
+            var diff = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, name = "FoamMoss" };
+            diff.SetPixels(col);
+            diff.Apply(true);
+            var nor = new Texture2D(N, N, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, name = "FoamMossNormal" };
+            nor.SetPixels(nrm);
+            nor.Apply(true);
+            foamLayer = new TerrainLayer
+            {
+                diffuseTexture = diff,
+                normalMapTexture = nor,
+                normalScale = 0.6f,
+                tileSize = new Vector2(1.5f, 1.5f),
+                smoothness = 0.5f,
+                metallic = 0f,
+            };
+            return foamLayer;
         }
 
         // ------------------------------------------------------- dig sites

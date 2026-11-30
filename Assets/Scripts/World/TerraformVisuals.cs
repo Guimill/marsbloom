@@ -203,7 +203,7 @@ namespace MarsBloom
             if (Mathf.Abs(green - lastGreen) > 0.03f)
             {
                 lastGreen = green;
-                world.PaintTerrain(world.Terrain.terrainData, green);
+                world.PaintTerrain(world.Terrain.terrainData, green * 0.55f);     // the bubble foam spreads in patches, never everywhere
             }
 
             if (dust)

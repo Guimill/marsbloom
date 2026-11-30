@@ -43,14 +43,23 @@ namespace MarsBloom
                     Box(f, Orange, p, new Vector3(0.3f, 0.02f, 0.34f), 0.008f, new Vector3(-k * 40f, 0f, 0f));
                 }
             }
-            // seats (left: the driver's)
-            for (int k = -1; k <= 1; k += 2)
+            // the driver's seat (left)
             {
+                const int k = -1;
                 Pipes(f, Bronze, 0.018f, new Vector3(k * 0.32f, y, 0.1f), new Vector3(k * 0.32f, 0.76f, 0.1f), new Vector3(k * 0.32f, 0.76f, -0.3f), new Vector3(k * 0.32f, y, -0.3f));
                 Box(f, White, new Vector3(k * 0.32f, 0.79f, -0.08f), new Vector3(0.46f, 0.06f, 0.46f), 0.025f);
                 Box(f, White, new Vector3(k * 0.32f, 1.05f, -0.33f), new Vector3(0.46f, 0.5f, 0.06f), 0.025f, new Vector3(-10f, 0f, 0f));
                 Box(f, Orange, new Vector3(k * 0.32f, 1.05f, -0.30f), new Vector3(0.06f, 0.48f, 0.02f), 0.008f, new Vector3(-10f, 0f, 0f));
             }
+            // PIP's cradle on the right (he is too wide for a seat): a deck on two outriggers, a padded back with his
+            // name plate, a lap bar over his tracks, chocks in front of them
+            Box(f, Shade, new Vector3(0.5f, 0.66f, -0.08f), new Vector3(0.92f, 0.04f, 0.88f), 0.012f);
+            foreach (float z in new[] { 0.28f, -0.44f }) Pipe(f, Steel, new Vector3(0.6f, y, z), new Vector3(0.9f, 0.645f, z), 0.022f);
+            Box(f, White, new Vector3(0.5f, 0.98f, -0.54f), new Vector3(0.86f, 0.6f, 0.07f), 0.03f, new Vector3(-8f, 0f, 0f));
+            Box(f, Orange, new Vector3(0.5f, 0.98f, -0.505f), new Vector3(0.08f, 0.56f, 0.02f), 0.008f, new Vector3(-8f, 0f, 0f));
+            Plate(f, new Vector3(0.5f, 1.2f, -0.5f), new Vector2(0.24f, 0.06f), new Vector3(-8f, 180f, 0f));
+            Pipes(f, Orange, 0.022f, new Vector3(0.04f, 1.05f, -0.5f), new Vector3(0.04f, 1.06f, 0.36f), new Vector3(0.96f, 1.06f, 0.36f), new Vector3(0.96f, 1.05f, -0.5f));
+            foreach (float x in new[] { 0.22f, 0.78f }) Box(f, Orange, new Vector3(x, 0.7f, 0.33f), new Vector3(0.14f, 0.05f, 0.06f), 0.01f, new Vector3(-30f, 0f, 0f));
             // console with its screen, T-handle between the seats
             Pipe(f, Steel, new Vector3(0f, y, 0.45f), new Vector3(0f, 1.02f, 0.55f), 0.03f);
             Box(f, White, new Vector3(0f, 1.1f, 0.58f), new Vector3(0.5f, 0.3f, 0.08f), 0.03f, new Vector3(35f, 0f, 0f));
@@ -93,28 +102,62 @@ namespace MarsBloom
                 pivot.localPosition = w;
                 var wheel = new GameObject("Wheel").transform;
                 wheel.SetParent(pivot, false);
-                var ax = new Vector3(0f, 0f, 90f);
-                Hoop(wheel, Shade, Vector3.zero, 0.36f, 0.045f, ax);                              // the wire-mesh tyre
-                Hoop(wheel, Bronze, Vector3.zero, 0.29f, 0.02f, ax);
-                for (int k = 0; k < 18; k++)
-                {
-                    var q = Quaternion.Euler(k * 20f, 0f, 0f);
-                    Box(wheel, Bronze, q * new Vector3(0f, 0.395f, 0f), new Vector3(0.2f, 0.022f, 0.06f), 0.008f, q.eulerAngles + new Vector3(0f, 25f, 0f));
-                }
-                for (int k = 0; k < 6; k++)
-                {
-                    var q = Quaternion.Euler(k * 60f, 0f, 0f);
-                    Pipe(wheel, Steel, q * new Vector3(0f, 0.07f, 0f), q * new Vector3(0f, 0.29f, 0f), 0.012f, false);
-                }
-                Cyl(wheel, Orange, Vector3.zero, 0.08f, 0.18f, ax);
-                Ball(wheel, Bronze, new Vector3(s * 0.1f, 0f, 0f), 0.08f);
-                Bake(wheel);
+                // the sculpted wheel, built once and copied on all four (mirrored on the left: hub outwards)
+                var mesh = new GameObject("WheelMesh").transform;
+                mesh.SetParent(wheel, false);
+                if (s < 0f) mesh.localScale = new Vector3(-1f, 1f, 1f);
+                RoverWheelSculpture().BuildAsync("Sdf_RoverWheel", mesh, "rover_lrv_wheel");
                 wheels[i] = wheel;
                 if (i < 2) steer[i] = pivot;
             }
             seat = new GameObject("DriverSeat").transform;
             seat.SetParent(t, false);
             seat.localPosition = new Vector3(-0.32f, 0.82f, -0.08f);
+            var pip = new GameObject("PipSeat").transform;                 // where PIP rides (on his cradle's deck)
+            pip.SetParent(t, false);
+            pip.localPosition = new Vector3(0.5f, 0.68f, -0.06f);
+        }
+
+        /// The rover's wheel: a tyre of woven steel wire (its weave in rows of little dark holes) with titanium chevrons
+        /// riveted over half the tread, like the Apollo rover's; inside, a spun disc with its lightening holes, the
+        /// bronze hub, its bolts and the orange cap. Axis = X, hub on +X.
+        static Sdf RoverWheelSculpture()
+        {
+            var s = new Sdf(0.0065f);
+            var ax = new Vector3(0f, 0f, 90f);
+            const float R = 0.405f;
+            s.Cyl(Steel, Vector3.zero, R, 0.22f, 0.07f, ax);
+            s.Cyl(White, new Vector3(0.01f, 0f, 0f), 0.315f, 0.03f, 0.012f, ax, 0.02f);
+            // cuts: the tyre hollowed on both sides of the disc, the disc's lightening holes, the weave
+            s.CutCyl(new Vector3(-0.075f, 0f, 0f), 0.31f, 0.13f, 0.02f, ax, 0.015f, Shade);
+            s.CutCyl(new Vector3(0.085f, 0f, 0f), 0.31f, 0.13f, 0.02f, ax, 0.015f, Shade);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = (i * 60f + 30f) * Mathf.Deg2Rad;
+                s.CutCyl(new Vector3(0.01f, Mathf.Cos(a) * 0.2f, Mathf.Sin(a) * 0.2f), 0.055f, 0.08f, 0.01f, ax, 0.008f, Shade);
+            }
+            for (int i = 0; i < 48; i++)
+                for (int j = -1; j <= 1; j++)
+                {
+                    float a = (i * 7.5f + (j == 0 ? 3.75f : 0f)) * Mathf.Deg2Rad;
+                    s.CutBall(new Vector3(j * 0.06f, Mathf.Cos(a) * (R + 0.004f), Mathf.Sin(a) * (R + 0.004f)), 0.013f, 0.004f, Shade);
+                }
+            // re-added over the cuts: the chevrons (their V points the way the wheel rolls), the hub, its bolts, the cap
+            Vector3 P(float x, float ang) => new Vector3(x, Mathf.Cos(ang) * (R + 0.002f), Mathf.Sin(ang) * (R + 0.002f));
+            for (int i = 0; i < 18; i++)
+            {
+                float a = i * 20f * Mathf.Deg2Rad, ap = (i * 20f + 6f) * Mathf.Deg2Rad;
+                s.Rod(Bronze, P(-0.095f, a), P(0f, ap), 0.011f, 0.011f, 0.006f);
+                s.Rod(Bronze, P(0.095f, a), P(0f, ap), 0.011f, 0.011f, 0.006f);
+            }
+            s.Cyl(Bronze, new Vector3(0.05f, 0f, 0f), 0.085f, 0.15f, 0.03f, ax, 0.02f);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * 60f * Mathf.Deg2Rad;
+                s.Ball(Steel, new Vector3(0.126f, Mathf.Cos(a) * 0.058f, Mathf.Sin(a) * 0.058f), 0.011f, 0.003f);
+            }
+            s.Ball(Orange, new Vector3(0.13f, 0f, 0f), 0.045f, 0.01f);
+            return s;
         }
     }
 }

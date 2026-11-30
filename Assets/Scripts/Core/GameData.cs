@@ -186,7 +186,7 @@ namespace MarsBloom
                 effect = MachineEffect.AddHeat, rate = 0.004f, fuel = 0.003f, color = new Color(1f, 0.55f, 0.2f),
                 desc = "Livrée par l'ONU après la première mission. Brûle des ergols pour chauffer l'air ; sa chaudière à l'eau savonneuse souffle des bulles de vapeur." },
             new ItemDef { id = "sprout", name = "Pousse", kind = ItemKind.Placeable, currency = Currency.Subsidies, hidden = true,
-                effect = MachineEffect.ConvertCO2toO2, rate = 0.0005f, color = new Color(0.5f, 1f, 0.4f), desc = "Plantée au canon à graines : une jeune pousse d'arbre à bulles." },
+                effect = MachineEffect.ConvertCO2toO2, rate = 0.0005f, color = new Color(0.5f, 1f, 0.4f), desc = "Plantée au canon à graines : une plante à bulles OGM, l'une des quinze espèces." },
             new ItemDef { id = "converter", name = "Convertisseur CO₂/O₂", kind = ItemKind.Placeable, currency = Currency.Subsidies,
                 basePrice = 350, priceGrowth = 1.3f, effect = MachineEffect.ConvertCO2toO2, rate = 0.035f, fuel = 0.005f, color = new Color(0.3f, 0.85f, 1f),
                 desc = "Usine de craquage du CO₂. Rejette de l'O₂ pur.",

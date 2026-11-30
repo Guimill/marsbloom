@@ -8,6 +8,12 @@ Shader "MarsBloom/Bubble"
         // colour bands of the film per metre of height (a planet-sized bubble needs far fewer), and their slow drift
         _BandScale ("Band scale", Float) = 0.2
         _BandSpeed ("Band drift", Float) = 0
+        // the sun's glint on the film
+        _Specular ("Specular", Float) = 1
+        // the rim turning from rainbow to a white outline (0 = all rainbow)
+        _RimWhite ("Rim whiteness", Range(0, 1)) = 0
+        // a coloured film over the whole surface (a = how much it covers): a figure made of bubble, not just its rim
+        _FillColor ("Film fill (a = cover)", Color) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -32,6 +38,9 @@ Shader "MarsBloom/Bubble"
                 half _Intensity;
                 float _BandScale;
                 float _BandSpeed;
+                half _Specular;
+                half _RimWhite;
+                half4 _FillColor;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
@@ -55,13 +64,15 @@ Shader "MarsBloom/Bubble"
                 float f = 1.0 - saturate(dot(n, v));
                 float rim = pow(f, 2.2);
                 float3 irid = 0.5 + 0.5 * cos(6.28318 * (f * 1.7 + i.posWS.y * _BandScale + _Time.y * _BandSpeed + float3(0.0, 0.33, 0.67)));
-                float3 col = irid * rim * _Intensity * _Tint.rgb;
+                float3 col = lerp(irid, float3(1.0, 1.0, 1.0), _RimWhite) * rim * _Intensity * _Tint.rgb;
+                float fill = _FillColor.a * (1.0 - rim);
+                col += _FillColor.rgb * fill;
 
                 Light l = GetMainLight();
                 float3 hv = normalize(l.direction + v);
-                col += pow(saturate(dot(n, hv)), 150.0) * 5.0 * l.color;
+                col += pow(saturate(dot(n, hv)), 150.0) * 5.0 * l.color * _Specular;
 
-                float a = saturate(rim * 0.85 + 0.04) * _Tint.a;
+                float a = saturate(rim * 0.85 + 0.04 + fill) * _Tint.a;
                 return half4(col * _Tint.a, a);
             }
             ENDHLSL

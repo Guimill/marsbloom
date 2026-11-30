@@ -152,11 +152,10 @@ namespace MarsBloom
 
         /// The bubble launcher for the current "bubble_up" level: the two-shot pistol at first, then the rotary machine
         /// gun with 4 barrels (1+), 6 barrels (2+), 8 barrels and bigger tanks (4+).
-        public static string WandKeyForLevel()
-        {
-            int lvl = Game.I ? Game.I.Level("bubble_up") : 0;
-            return lvl >= 4 ? "tool_bubblegun3" : lvl >= 2 ? "tool_bubblegun2" : lvl >= 1 ? "tool_bubblegun1" : PistolKey;
-        }
+        public static string WandKeyForLevel() => LauncherKey(Game.I ? Game.I.Level("bubble_up") : 0);
+
+        /// The launcher's model at an upgrade level: the two-shot pistol, then the 4, 6 and 8-barrel guns.
+        public static string LauncherKey(int lvl) => lvl >= 4 ? "tool_bubblegun3" : lvl >= 2 ? "tool_bubblegun2" : lvl >= 1 ? "tool_bubblegun1" : PistolKey;
 
         void BuildWand()
         {
