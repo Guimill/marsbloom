@@ -3,11 +3,11 @@ using UnityEngine;
 
 namespace MarsBloom
 {
-    /// The ergols network, laid by hand: the player takes a cable at the inlet under the lander ([E]) or from a
-    /// machine already plugged in ([R]), walks it to another machine (32 m at most) and plugs it in ([E]).
-    /// A machine only runs once it is plugged into the network (the living ones, trees and sprouts, excepted);
+    /// The ergols network, laid by hand, always with [E]: the player takes a cable at the inlet under the lander or
+    /// from a machine already plugged in (a cable relay too), walks it to another machine (32 m at most) and plugs it
+    /// in. A machine only runs once it is plugged into the network (the living ones, trees and sprouts, excepted);
     /// the ergols then reach it down the cables, and it can feed other machines in turn. [E] held on a plugged
-    /// machine unplugs it (and whatever was fed through it stops). The cables are saved (CableLink); their
+    /// machine pulls its cable out (and whatever was fed through it stops); [R] lets go of the cable in hand. The cables are saved (CableLink); their
     /// path is worked out on the ground, round the lander's legs, rocks and machines, and each machine gets a
     /// socket where its cable comes in.
     public class FuelNetwork : MonoBehaviour

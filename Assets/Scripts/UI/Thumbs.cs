@@ -29,7 +29,10 @@ namespace MarsBloom
         /// How big each tool sits in its picture (1 = its bounding sphere fills it).
         static float ToolZoom(string key) => key == "tool_icepick" ? 1.28f : 1f;
 
-        public static Texture2D Tool(string toolKey) => Get("tool:" + toolKey, ToolView, ToolZoom(toolKey), root =>
+        /// The v1 wand is seen from the front (its ring face on); the other tools from the side.
+        static Vector3 ToolDir(string key) => key == ToolBelt.WandV1Key ? new Vector3(0.4f, 0.15f, -1f) : ToolView;
+
+        public static Texture2D Tool(string toolKey) => Get("tool:" + toolKey, ToolDir(toolKey), ToolZoom(toolKey), root =>
         {
             if (toolKey == "tool_scanner") Toy.ScannerTool(root);
             else Toy.Tool(toolKey, root, out _);
@@ -82,7 +85,7 @@ namespace MarsBloom
             float t0 = Time.realtimeSinceStartup;
             Batch(() =>
             {
-                foreach (var k in new[] { "tool_bubblepistol", "tool_bubblegun1", "tool_bubblegun2", "tool_bubblegun3", "tool_bubblebazooka", "tool_icepick", "tool_laser",
+                foreach (var k in new[] { "tool_bubblewand", "tool_bubblepistol", "tool_bubblegun1", "tool_bubblegun2", "tool_bubblegun3", "tool_bubblebazooka", "tool_icepick", "tool_laser",
                                           "tool_vacuum", "tool_seedgun", "tool_scanner" })
                     Tool(k);
                 foreach (var d in GameDB.Items)

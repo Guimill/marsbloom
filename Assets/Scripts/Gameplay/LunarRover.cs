@@ -53,6 +53,14 @@ namespace MarsBloom
             var col = go.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.78f, 0f);
             col.size = new Vector3(1.9f, 0.75f, 2.9f);
+            // tyre tracks behind the four wheels (the rear ones run in the front ones' ruts, a little darker)
+            var tracks = go.AddComponent<WheelTracks>();
+            tracks.wheels = r.wheels;
+            tracks.width = 0.2f;
+            tracks.step = 0.35f;
+            tracks.repeat = 0.3f;
+            tracks.maxPoints = 1100;
+            tracks.meshName = "RoverTracks";
             I = r;
             r.FitToGround();
             return r;
@@ -187,7 +195,7 @@ namespace MarsBloom
                 // the wheels roll, the front ones steer; dust behind when fast
                 foreach (var w in wheels) if (w) w.Rotate(Vector3.right, speed * dt / Toy.RoverWheelR * Mathf.Rad2Deg, Space.Self);
                 if (Mathf.Abs(speed) > 4f && Random.value < dt * Mathf.Abs(speed) * 1.5f)
-                    Juice.Dust(transform.position - transform.forward * 1.2f * Mathf.Sign(speed), Vector3.up, new Color(0.72f, 0.45f, 0.32f, 0.5f), 2, 2f);
+                    Juice.Dust(transform.position - transform.forward * 1.2f * Mathf.Sign(speed), Vector3.up, new Color(0.72f, 0.45f, 0.32f, 0.5f), 2, 2f, 1f, 0.05f);
             }
             foreach (var s in steer) if (s) s.localRotation = Quaternion.Euler(0f, steerAngle, 0f);
             if (motorSound)

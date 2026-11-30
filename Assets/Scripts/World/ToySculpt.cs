@@ -123,51 +123,121 @@ namespace MarsBloom
             var s = new Sdf(0.004f);
             const float R = 0.072f;
             // tube, rear venturi and front bell (both hollow, cut flat), the bell's bronze lip and its bolts
-            s.Rod(White, new Vector3(0f, 0f, -0.36f), new Vector3(0f, 0f, 0.34f), R, R);
-            s.Rod(Bronze, new Vector3(0f, 0f, -0.36f), new Vector3(0f, 0f, -0.5f), R * 0.85f, R * 1.25f, 0.02f);
-            s.Rod(Orange, new Vector3(0f, 0f, 0.32f), new Vector3(0f, 0f, 0.47f), R * 1.05f, R * 1.75f, 0.03f);
-            s.CutBox(new Vector3(0f, 0f, -0.62f), new Vector3(0.4f, 0.4f, 0.2f), 0f, default, 0.01f);
-            s.CutRod(new Vector3(0f, 0f, -0.3f), new Vector3(0f, 0f, -0.6f), R * 0.55f, R * 1.1f, 0.006f, Dark);
-            s.CutBox(new Vector3(0f, 0f, 0.62f), new Vector3(0.4f, 0.4f, 0.2f), 0f, default, 0.01f);
-            s.CutRod(new Vector3(0f, 0f, 0.3f), new Vector3(0f, 0f, 0.56f), R * 0.6f, R * 1.6f, 0.006f, Shade);
-            s.Torus(Bronze, new Vector3(0f, 0f, 0.515f), R * 1.62f, 0.011f, new Vector3(90f, 0f, 0f), 0.006f);
+            s.Rod(White, new Vector3(0f, 0f, -0.22f), new Vector3(0f, 0f, 0.2f), R, R);
+            s.Rod(Bronze, new Vector3(0f, 0f, -0.22f), new Vector3(0f, 0f, -0.33f), R * 0.85f, R * 1.25f, 0.02f);
+            s.Rod(Orange, new Vector3(0f, 0f, 0.19f), new Vector3(0f, 0f, 0.32f), R * 1.05f, R * 1.75f, 0.03f);
+            s.CutBox(new Vector3(0f, 0f, -0.45f), new Vector3(0.4f, 0.4f, 0.2f), 0f, default, 0.01f);
+            s.CutRod(new Vector3(0f, 0f, -0.17f), new Vector3(0f, 0f, -0.45f), R * 0.55f, R * 1.1f, 0.006f, Dark);
+            s.CutBox(new Vector3(0f, 0f, 0.47f), new Vector3(0.4f, 0.4f, 0.2f), 0f, default, 0.01f);
+            s.CutRod(new Vector3(0f, 0f, 0.17f), new Vector3(0f, 0f, 0.41f), R * 0.6f, R * 1.6f, 0.006f, Shade);
+            s.Torus(Bronze, new Vector3(0f, 0f, 0.365f), R * 1.62f, 0.011f, new Vector3(90f, 0f, 0f), 0.006f);
             for (int i = 0; i < 8; i++)
             {
                 float a = i * 45f * Mathf.Deg2Rad;
-                s.Ball(Steel, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * R * 1.62f + new Vector3(0f, 0f, 0.524f), 0.007f, 0.002f);
+                s.Ball(Steel, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * R * 1.62f + new Vector3(0f, 0f, 0.374f), 0.007f, 0.002f);
             }
-            foreach (float z in new[] { -0.26f, -0.02f, 0.22f }) s.PaintCyl(Orange, new Vector3(0f, 0f, z), R + 0.01f, 0.03f, new Vector3(90f, 0f, 0f));
+            foreach (float z in new[] { -0.16f, -0.01f, 0.13f }) s.PaintCyl(Orange, new Vector3(0f, 0f, z), R + 0.01f, 0.03f, new Vector3(90f, 0f, 0f));
             // rubber shoulder pad under the back, pistol grip and trigger, foregrip with finger grooves
-            s.Box(Rubber, new Vector3(0f, -0.07f, -0.26f), new Vector3(0.07f, 0.06f, 0.16f), 0.025f, default, 0.02f);
-            SdfGrip(s, Orange, -0.065f, -0.06f);
-            s.Rod(Rubber, new Vector3(0f, -0.065f, 0.14f), new Vector3(0f, -0.19f, 0.16f), 0.025f, 0.022f, 0.015f);
-            for (int i = 0; i < 3; i++) s.CutTorus(new Vector3(0f, -0.11f - i * 0.028f, 0.147f + i * 0.004f), 0.024f, 0.0045f, default, 0.002f, Dark);
+            s.Box(Rubber, new Vector3(0f, -0.07f, -0.15f), new Vector3(0.07f, 0.06f, 0.13f), 0.025f, default, 0.02f);
+            SdfGrip(s, Orange, -0.065f, -0.03f);
+            s.Rod(Rubber, new Vector3(0f, -0.065f, 0.09f), new Vector3(0f, -0.19f, 0.11f), 0.025f, 0.022f, 0.015f);
+            for (int i = 0; i < 3; i++) s.CutTorus(new Vector3(0f, -0.11f - i * 0.028f, 0.097f + i * 0.004f), 0.024f, 0.0045f, default, 0.002f, Dark);
             // reflex sight on the left, on its bronze bridge: dark housing, a lens at each end
-            Vector3 sc = new Vector3(-0.085f, 0.07f, 0f);
-            s.Box(Bronze, new Vector3(-0.05f, 0.055f, 0f), new Vector3(0.05f, 0.02f, 0.05f), 0.008f, default, 0.012f);
-            s.Box(Dark, sc, new Vector3(0.05f, 0.055f, 0.11f), 0.015f, default, 0.008f);
+            Vector3 sc = new Vector3(-0.085f, 0.07f, 0.01f);
+            s.Box(Bronze, new Vector3(-0.05f, 0.055f, 0.01f), new Vector3(0.05f, 0.02f, 0.045f), 0.008f, default, 0.012f);
+            s.Box(Dark, sc, new Vector3(0.05f, 0.055f, 0.09f), 0.015f, default, 0.008f);
             foreach (float e in new[] { -1f, 1f })
-                s.CutCyl(sc + new Vector3(0f, 0.005f, e * 0.058f), 0.017f, 0.02f, 0f, new Vector3(90f, 0f, 0f), 0.003f, Lens);
+                s.CutCyl(sc + new Vector3(0f, 0.005f, e * 0.048f), 0.017f, 0.02f, 0f, new Vector3(90f, 0f, 0f), 0.003f, Lens);
             // the air cartridge on its saddles under the left side: one oxygen band, three nitrogen bands, valve, hose
-            Vector3 c0 = new Vector3(-0.095f, -0.055f, -0.22f), c1 = new Vector3(-0.095f, -0.055f, 0.08f);
+            Vector3 c0 = new Vector3(-0.095f, -0.055f, -0.17f), c1 = new Vector3(-0.095f, -0.055f, 0.05f);
             s.Rod(White, c0, c1, 0.042f, 0.042f, 0.012f);
-            foreach (float z in new[] { -0.16f, 0.02f })
+            foreach (float z in new[] { -0.12f, 0.01f })
                 s.Box(Bronze, new Vector3(-0.065f, -0.045f, z), new Vector3(0.03f, 0.03f, 0.025f), 0.008f, default, 0.01f);
-            float[] bandZ = { -0.17f, -0.11f, -0.05f, 0.01f };
+            float[] bandZ = { -0.14f, -0.095f, -0.05f, -0.005f };
             for (int i = 0; i < 4; i++)
-                s.PaintCyl(Matte(i == 0 ? O2Blue : N2Violet, 0.5f), new Vector3(-0.095f, -0.055f, bandZ[i]), 0.052f, 0.022f, new Vector3(90f, 0f, 0f));
+                s.PaintCyl(Matte(i == 0 ? O2Blue : N2Violet, 0.5f), new Vector3(-0.095f, -0.055f, bandZ[i]), 0.052f, 0.02f, new Vector3(90f, 0f, 0f));
             Vector3 valve = c1 + new Vector3(0f, 0f, 0.054f);
             s.Cyl(Bronze, valve, 0.013f, 0.028f, 0.005f, new Vector3(90f, 0f, 0f), 0.006f);
             s.Torus(Steel, valve + new Vector3(0f, 0f, 0.018f), 0.017f, 0.0042f, new Vector3(90f, 0f, 0f), 0.003f);
-            s.Path(Rubber, Curve(valve + new Vector3(0f, 0.008f, 0.01f), new Vector3(-0.1f, -0.03f, 0.2f), new Vector3(-0.08f, -0.02f, 0.29f),
-                new Vector3(-0.05f, -0.01f, 0.33f), 8), 0.009f, 0.009f, 0.005f);
+            s.Path(Rubber, Curve(valve + new Vector3(0f, 0.008f, 0.01f), new Vector3(-0.1f, -0.03f, 0.14f), new Vector3(-0.08f, -0.02f, 0.19f),
+                new Vector3(-0.05f, -0.01f, 0.22f), 8), 0.009f, 0.009f, 0.005f);
             // ready light, a row of bolts and the emblem on the right side
-            s.Ball(Green, new Vector3(0.03f, 0.068f, -0.1f), 0.01f, 0.002f);
-            s.Ball(Glow(O2Blue, 3f), new Vector3(0.052f, 0.052f, -0.1f), 0.008f, 0.002f);
-            for (int i = 0; i < 6; i++) s.Ball(Steel, new Vector3(0.071f, 0.012f, -0.3f + i * 0.04f), 0.006f, 0.002f);
-            SdfEmblem(s, new Vector3(0.073f, 0.01f, 0.08f), 0.02f, Vector3.right);
+            s.Ball(Green, new Vector3(0.03f, 0.068f, -0.08f), 0.01f, 0.002f);
+            s.Ball(Glow(O2Blue, 3f), new Vector3(0.052f, 0.052f, -0.08f), 0.008f, 0.002f);
+            for (int i = 0; i < 6; i++) s.Ball(Steel, new Vector3(0.071f, 0.012f, -0.19f + i * 0.03f), 0.006f, 0.002f);
+            SdfEmblem(s, new Vector3(0.073f, 0.01f, 0.06f), 0.02f, Vector3.right);
             s.Build("Sdf_BubbleBazooka", t, "tool_bubblebazooka");
-            return new Vector3(0f, 0f, 0.47f);
+            return new Vector3(0f, 0f, 0.32f);
+        }
+
+        /// The launcher's first stage, the v1 bubble wand (the bubble wind turbine is this very wand grown giant): the
+        /// orange handle with its finger grooves, its bronze pommel and wrist loop, the little soap cartridge clipped on
+        /// its side (sight glass, pump button); the white telescopic stick, a bronze collar between its two sections and
+        /// a strip of grey tape where it was mended, the soap pipe running up it in two clips; at the top the white neck,
+        /// the bronze clamp with the emblem, the slingshot fork bracing the hollow bronze ring, the pores along the ring's
+        /// inner edge and two drips of soap hanging under it; the soap film in the ring. Stick along +Y, the ring in the
+        /// XY plane (its bubble grows towards +Z). Returns the ring's centre.
+        static Vector3 SdfBubbleWand(Transform t)
+        {
+            var s = new Sdf(0.003f);
+            const float R = 0.118f, tube = 0.0085f;
+            Vector3 rc = new Vector3(0f, 0.585f, 0f);
+            // ---- adds: the handle, its ferrule, the pommel and its wrist loop
+            s.Rod(Orange, new Vector3(0f, -0.1f, 0f), new Vector3(0f, 0.035f, 0f), 0.0185f, 0.0165f);
+            s.Cyl(Bronze, new Vector3(0f, 0.04f, 0f), 0.0172f, 0.012f, 0.003f, default, 0.003f);
+            s.Ball(Bronze, new Vector3(0f, -0.108f, 0f), 0.021f, 0.006f);
+            s.Torus(Bronze, new Vector3(0f, -0.138f, 0f), 0.013f, 0.0035f, new Vector3(0f, 0f, 90f), 0.002f);
+            // the soap cartridge clipped on the right of the handle, its pump button on top
+            Vector3 cart = new Vector3(0.031f, -0.035f, 0f);
+            s.Rod(White, cart + new Vector3(0f, -0.038f, 0f), cart + new Vector3(0f, 0.034f, 0f), 0.0125f, 0.0125f);
+            s.Box(Bronze, new Vector3(0.0165f, -0.012f, 0f), new Vector3(0.014f, 0.014f, 0.012f), 0.003f, default, 0.003f);
+            s.Box(Bronze, new Vector3(0.0165f, -0.058f, 0f), new Vector3(0.014f, 0.01f, 0.012f), 0.003f, default, 0.003f);
+            s.Cyl(Bronze, cart + new Vector3(0f, 0.043f, 0f), 0.007f, 0.01f, 0.002f, default, 0.003f);
+            // the telescopic stick: two white sections, the bronze collar between them; the neck
+            s.Rod(White, new Vector3(0f, 0.04f, 0f), new Vector3(0f, 0.27f, 0f), 0.0105f, 0.0105f);
+            s.Cyl(Bronze, new Vector3(0f, 0.27f, 0f), 0.0138f, 0.016f, 0.003f, default, 0.003f);
+            s.Rod(White, new Vector3(0f, 0.27f, 0f), new Vector3(0f, 0.445f, 0f), 0.009f, 0.0088f);
+            s.Rod(White, new Vector3(0f, 0.445f, 0f), new Vector3(0f, 0.472f, 0f), 0.0102f, 0.0094f, 0.004f);
+            // the grey tape where the stick was mended (a little proud of it)
+            var tape = Matte(new Color(0.56f, 0.57f, 0.6f), 0.3f);
+            s.Cyl(tape, new Vector3(0f, 0.16f, 0f), 0.0118f, 0.026f, 0.002f, new Vector3(0f, 0f, 4f), 0.002f);
+            // the clamp and the slingshot fork bracing the hollow ring
+            s.Box(Bronze, new Vector3(0f, 0.479f, 0f), new Vector3(0.032f, 0.017f, 0.021f), 0.004f, default, 0.004f);
+            float brace = 42f * Mathf.Deg2Rad;
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                Vector3 onRing = rc + new Vector3(sd * Mathf.Sin(brace), -Mathf.Cos(brace), 0f) * R;
+                s.Path(White, new[] { new Vector3(sd * 0.011f, 0.483f, 0f), new Vector3(sd * 0.036f, 0.499f, 0f), onRing }, 0.0058f, 0.0048f, 0.004f);
+            }
+            s.Torus(Bronze, rc, R, tube, new Vector3(90f, 0f, 0f), 0.004f);
+            // ---- cuts: the grip's finger grooves, the cartridge's sight glass (the soap's level), the ring's pores
+            for (int i = 0; i < 3; i++) s.CutTorus(new Vector3(0f, -0.072f + i * 0.03f, 0f), 0.0192f, 0.0036f, default, 0.002f, OrangeDeep);
+            s.CutBox(cart + new Vector3(0f, -0.004f, -0.0125f), new Vector3(0.006f, 0.04f, 0.007f), 0.002f, default, 0.002f, SapGloss);
+            for (int i = 0; i < 12; i++)          // on the film's side of the inner edge: dimples, not teeth
+            {
+                float a = (i + 0.5f) * 30f * Mathf.Deg2Rad;
+                s.CutBall(rc + new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f) * (R - tube + 0.0006f) + new Vector3(0f, 0f, 0.0042f), 0.0028f, 0.001f, SapGloss);
+            }
+            // ---- re-added over the cuts: the soap pipe from the cartridge up the stick to the ring, its two clips;
+            // two drips of soap hanging under the ring
+            s.Path(Bronze, new[] { cart + new Vector3(-0.004f, 0.044f, 0.006f), new Vector3(0.0125f, 0.075f, 0.0072f), new Vector3(0.0125f, 0.262f, 0.0072f),
+                                   new Vector3(0.011f, 0.285f, 0.0064f), new Vector3(0.011f, 0.44f, 0.0064f), new Vector3(0.016f, 0.474f, 0.008f) }, 0.0035f, 0.0035f, 0.002f);
+            foreach (float y in new[] { 0.14f, 0.36f })
+                s.Torus(Steel, new Vector3(0.0028f, y, 0.0016f), y < 0.27f ? 0.0142f : 0.0127f, 0.0025f, default, 0.0015f);
+            foreach (float a in new[] { 163f, 194f })
+            {
+                float ar = a * Mathf.Deg2Rad;
+                s.Ellipsoid(SapGloss, rc + new Vector3(Mathf.Sin(ar), Mathf.Cos(ar), 0f) * R + new Vector3(0f, -tube - 0.0035f, 0f),
+                    new Vector3(0.0036f, 0.0062f, 0.0036f), default, 0.003f);
+            }
+            // ---- paints: the cartridge's orange band, the emblem on the clamp (facing the one who holds it)
+            s.PaintCyl(Orange, cart + new Vector3(0f, 0.022f, 0f), 0.0145f, 0.008f);
+            SdfEmblem(s, new Vector3(0f, 0.479f, -0.0105f), 0.0072f, Vector3.back);
+            s.Build("Sdf_BubbleWand", t, "tool_bubblewand");
+            // the soap film in the ring
+            var film = Art.MeshObject("Film", t, SoapFilm.Sphere, SoapFilm.Tinted(new Color(0.88f, 0.96f, 1f)), rc, new Vector3(R - tube * 0.5f, R - tube * 0.5f, 0.0035f));
+            Art.NoShadows(film);
+            return rc;
         }
 
         /// The first stage of the bubble launcher: a chunky two-shot pistol. White frame with its orange band, two barrels
@@ -296,6 +366,9 @@ namespace MarsBloom
                     return true;
                 case "tool_bubblepistol":
                     tip = SdfBubblePistol(t);
+                    return true;
+                case "tool_bubblewand":
+                    tip = SdfBubbleWand(t);
                     return true;
             }
             return false;

@@ -25,6 +25,12 @@ namespace MarsBloom
         {
             I = this;
             Data = Ephemeral ? new SaveData() : Load() ?? new SaveData();
+            // a save from before the v1 bubble wand: the launcher levels it paid for keep their model (pistol, guns)
+            if (Data.launcherVersion < 1)
+            {
+                if (Level("bubble_up") > 0) SaveData.Add(Data.levels, "bubble_up", 1);
+                Data.launcherVersion = 1;
+            }
             // wreck contracts were removed (they gave the wrecks away): an old save drops the one it still holds
             Data.contracts.RemoveAll(c => c.type == ContractType.SearchWreck || c.currency == Currency.Credits);   // UN orders only
             // a save from before the UN flag mission: it already has its tools (the step list is shifted in Objectives)
@@ -395,7 +401,9 @@ namespace MarsBloom
                     CometSequence.Launch(d.id == "ammonia_asteroid");
                     break;
                 default:
-                    Notify($"{d.name} — niveau {Level(d.id)}", d.currency == Currency.Credits ? UI.Orange : UI.Blue);
+                    if (d.id == "bazooka")
+                        ShowBanner("BAZOOKA À BULLES", "Il est dans ta ceinture d'outils : maintiens le clic pour gonfler la bulle, relâche pour la lancer.", UI.Orange);
+                    else Notify($"{d.name} — niveau {Level(d.id)}", d.currency == Currency.Credits ? UI.Orange : UI.Blue);
                     break;
             }
             Changed?.Invoke();

@@ -3,32 +3,38 @@ using UnityEngine;
 
 namespace MarsBloom
 {
-    /// Tyre tracks behind PIP: one ribbon per wheel, laid on the ground (following it) with the tread pattern of
-    /// its tyres, pressed into the regolith like the boot prints (same shader), fading out after a few minutes.
+    /// Tyre tracks: one ribbon per wheel (PIP's two track belts, the rover's four wheels), laid on the ground
+    /// (following it) with the tread pattern of its tyres, pressed into the regolith like the boot prints (same
+    /// shader), fading out after a few minutes. `skip` stops the marks while the wheels do not touch the ground
+    /// (PIP riding in his cradle on the rover).
     public class WheelTracks : MonoBehaviour
     {
         public Transform[] wheels;
-        const float Step = 0.25f, Life = 200f, Fade = 50f;
         public float width = 0.085f;
-        const int MaxPts = 700;
+        public float step = 0.25f;               // metres between two points of a ribbon
+        public float repeat = 0.2f;              // metres of ground per tread pattern
+        public int maxPoints = 700;              // per ribbon
+        public string meshName = "PipTracks";
+        public System.Func<bool> skip;
+        const float Life = 200f, Fade = 50f, RebuildEvery = 0.12f;
 
         struct Pt { public Vector3 p, side; public float born, v; public bool start; }
-        readonly List<Pt>[] strips = { new List<Pt>(), new List<Pt>() };
-        readonly bool[] gap = new bool[2];
+        List<Pt>[] strips;
+        bool[] gap;
         Mesh mesh;
         bool multiply, dirty;
-        float timer;
+        float timer, rebuildCool;
         static Texture2D tex;
 
         void Start()
         {
-            var go = new GameObject("PipTracks");
-            mesh = new Mesh { name = "PipTracks" };
+            var go = new GameObject(meshName);
+            mesh = new Mesh { name = meshName };
             mesh.MarkDynamic();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
             if (!tex) tex = TreadTexture();
-            mr.sharedMaterial = Footprints.GroundMaterial(tex, "PipTracks", out multiply);
+            mr.sharedMaterial = Footprints.GroundMaterial(tex, meshName, out multiply);
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
         }
@@ -36,34 +42,44 @@ namespace MarsBloom
         void Update()
         {
             if (wheels == null || !World.I) return;
-            for (int i = 0; i < wheels.Length && i < strips.Length; i++)
+            if (strips == null || strips.Length != wheels.Length)
+            {
+                strips = new List<Pt>[wheels.Length];
+                for (int i = 0; i < strips.Length; i++) strips[i] = new List<Pt>();
+                gap = new bool[wheels.Length];
+            }
+            bool off = skip != null && skip();
+            for (int i = 0; i < wheels.Length; i++)
             {
                 var w = wheels[i];
                 if (!w) continue;
+                if (off) { gap[i] = true; continue; }       // a fresh ribbon when the wheels touch the ground again
                 var s = strips[i];
                 Vector3 c = w.position;
                 Vector3 last = s.Count > 0 ? s[s.Count - 1].p : new Vector3(1e9f, 0f, 0f);
                 float d = new Vector2(c.x - last.x, c.z - last.z).magnitude;
-                if (d < Step) continue;
+                if (d < step) continue;
                 // on the terrain only (not on the ramp or the cabin floor)
-                if (!Physics.Raycast(c + Vector3.up * 0.3f, Vector3.down, out var hit, 1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                if (!Physics.Raycast(c + Vector3.up * 0.3f, Vector3.down, out var hit, 1.2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                     || !(hit.collider is TerrainCollider)) { gap[i] = true; continue; }
                 // a new ribbon after a gap (off the terrain, a jump, a catch-up teleport)
-                bool start = s.Count == 0 || d > 1.2f || gap[i];
+                bool start = s.Count == 0 || d > step * 5f || gap[i];
                 gap[i] = false;
                 Vector3 dir = s.Count > 0 && !start ? (hit.point - s[s.Count - 1].p) : transform.forward;
                 dir = Vector3.ProjectOnPlane(dir, hit.normal);
                 if (dir.sqrMagnitude < 1e-6f) dir = transform.forward;
                 Vector3 side = Vector3.Cross(hit.normal, dir.normalized).normalized * (width * 0.5f);
-                float v = start || s.Count == 0 ? 0f : s[s.Count - 1].v + d / 0.2f;
+                float v = start || s.Count == 0 ? 0f : s[s.Count - 1].v + d / repeat;
                 s.Add(new Pt { p = hit.point + hit.normal * 0.025f, side = side, born = Time.time, v = v, start = start });
-                if (s.Count > MaxPts) s.RemoveAt(0);
+                if (s.Count > maxPoints) s.RemoveAt(0);
                 dirty = true;
             }
             timer -= Time.deltaTime;
-            if (timer <= 0f || dirty)
+            rebuildCool -= Time.deltaTime;
+            if (timer <= 0f || (dirty && rebuildCool <= 0f))
             {
                 timer = 0.5f;
+                rebuildCool = RebuildEvery;
                 dirty = false;
                 foreach (var s in strips) s.RemoveAll(x => Time.time - x.born > Life);
                 Rebuild();
@@ -94,6 +110,7 @@ namespace MarsBloom
                     tri.Add(k); tri.Add(k + 3); tri.Add(k + 2);
                 }
             mesh.Clear();
+            mesh.indexFormat = v.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
             mesh.SetVertices(v);
             mesh.SetUVs(0, uv);
             mesh.SetColors(col);
@@ -110,7 +127,7 @@ namespace MarsBloom
 
         Color Tint(float a) => multiply ? new Color(0.55f, 0.45f, 0.4f, a) : new Color(0.22f, 0.12f, 0.08f, a);
 
-        /// The tyre's tread (32×32, repeats along the track): chevron blocks pressed in, soft edges.
+        /// The tyre's tread (32x32, repeats along the track): chevron blocks pressed in, soft edges.
         static Texture2D TreadTexture()
         {
             const int W = 32, H = 32;

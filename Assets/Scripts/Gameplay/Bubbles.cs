@@ -73,8 +73,15 @@ namespace MarsBloom
                 b.life += dt;
                 b.vel += (Wind - b.vel) * (0.6f * dt);
                 b.vel.y += (0.35f - b.vel.y * 0.4f) * dt;
-                Vector3 p = b.t.position + b.vel * dt;
+                Vector3 prev = b.t.position, p = prev + b.vel * dt;
                 b.t.position = p;
+                // into something solid (the lander, a machine, a rock): it bursts there (the ground is tested below)
+                if (b.life > 0.08f && Physics.Linecast(prev, p + b.vel.normalized * (b.size * 0.4f), out var solid, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    && !(solid.collider is TerrainCollider))
+                {
+                    Pop(i, b);
+                    continue;
+                }
 
                 float wob = Mathf.Sin(b.life * 9f + b.seed) * 0.06f;
                 float grow = Mathf.Min(1f, b.life * 6f);

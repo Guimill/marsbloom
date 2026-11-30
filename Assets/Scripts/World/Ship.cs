@@ -11,6 +11,14 @@ namespace MarsBloom
         void Interact();
     }
 
+    /// Optional: a target where a quick [E] does one thing and [E] held (HoldToUse) another. A plugged machine: a quick
+    /// press takes a cable from it, held it pulls its own cable out.
+    public interface ITapInteractable
+    {
+        bool CanTap { get; }
+        void Tap();
+    }
+
     /// Optional second action on the same target, on [R] (e.g. PIP: talk on E, order / refuel on R).
     public interface ISecondaryInteractable
     {
@@ -196,10 +204,19 @@ namespace MarsBloom
             // ---- floor, belly, ceiling, nose
             var floor = Art.Prim(PrimitiveType.Cylinder, "Floor", root, Art.A.floorMaterial, new Vector3(0f, FloorY - 0.1f, 0f), new Vector3(Radius * 2f + 0.3f, 0.1f, Radius * 2f + 0.3f));
             AddConvex(floor);
-            Art.Prim(PrimitiveType.Cylinder, "Belly", root, hullDark, new Vector3(0f, FloorY - 0.55f, 0f), new Vector3(Radius * 2f + 0.2f, 0.35f, Radius * 2f + 0.2f));
-            Art.Prim(PrimitiveType.Cylinder, "GoldFoil", root, gold, new Vector3(0f, FloorY - 1.05f, 0f), new Vector3(Radius * 2f - 0.6f, 0.2f, Radius * 2f - 0.6f));
+            AddConvex(Art.Prim(PrimitiveType.Cylinder, "Belly", root, hullDark, new Vector3(0f, FloorY - 0.55f, 0f), new Vector3(Radius * 2f + 0.2f, 0.35f, Radius * 2f + 0.2f)));
+            AddConvex(Art.Prim(PrimitiveType.Cylinder, "GoldFoil", root, gold, new Vector3(0f, FloorY - 1.05f, 0f), new Vector3(Radius * 2f - 0.6f, 0.2f, Radius * 2f - 0.6f)));
             Art.Prim(PrimitiveType.Cylinder, "Ceiling", root, inner, new Vector3(0f, CeilingY + 0.05f, 0f), new Vector3(Radius * 2f + 0.2f, 0.05f, Radius * 2f + 0.2f));
             Art.Prim(PrimitiveType.Sphere, "Nose", root, hull, new Vector3(0f, CeilingY, 0f), new Vector3(Radius * 2f + 0.4f, 4.2f, Radius * 2f + 0.4f));
+            // the nose's collider: its upper half only (the lower half is inside the cabin, above the ceiling's reach)
+            var noseCol = new GameObject("NoseCollider").transform;
+            noseCol.SetParent(root, false);
+            noseCol.localPosition = new Vector3(0f, CeilingY, 0f);
+            noseCol.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            noseCol.localScale = new Vector3(Radius + 0.2f, Radius + 0.2f, 2.1f);
+            var nmc = noseCol.gameObject.AddComponent<MeshCollider>();
+            nmc.sharedMesh = SoapFilm.Dome;
+            nmc.convex = true;
             Art.Prim(PrimitiveType.Cylinder, "Antenna", root, dark, new Vector3(1.2f, CeilingY + 3f, 0.5f), new Vector3(0.08f, 1.6f, 0.08f));
             Art.Prim(PrimitiveType.Sphere, "AntennaTip", root, Art.Emissive(Color.red, new Color(4f, 0.3f, 0.2f)), new Vector3(1.2f, CeilingY + 4.6f, 0.5f), Vector3.one * 0.25f);
 
@@ -281,7 +298,7 @@ namespace MarsBloom
             // ---- main engine under the belly
             Art.Prim(PrimitiveType.Cylinder, "EngineMount", root, hullDark, new Vector3(0f, 1.25f, 0f), new Vector3(2.2f, 0.15f, 2.2f));
             Art.Prim(PrimitiveType.Cylinder, "EngineThroat", root, dark, new Vector3(0f, 1.0f, 0f), new Vector3(0.9f, 0.2f, 0.9f));
-            Art.Prim(PrimitiveType.Cylinder, "EngineBell", root, dark, new Vector3(0f, 0.72f, 0f), new Vector3(1.7f, 0.12f, 1.7f));
+            AddConvex(Art.Prim(PrimitiveType.Cylinder, "EngineBell", root, dark, new Vector3(0f, 0.72f, 0f), new Vector3(1.7f, 0.12f, 1.7f)));
             Art.Prim(PrimitiveType.Cylinder, "EngineGlow", root, Art.Emissive(new Color(1f, 0.5f, 0.2f), new Color(1.5f, 0.5f, 0.15f)),
                 new Vector3(0f, 0.6f, 0f), new Vector3(1.3f, 0.01f, 1.3f));
 
@@ -298,16 +315,16 @@ namespace MarsBloom
                 Vector3 braceRoot = outDir * (Radius - 0.9f) + Vector3.up * (FloorY - 1.2f);   // under the gold foil
                 Vector3 knee = Vector3.Lerp(hip, ankle, 0.55f);
 
-                Art.Prim(PrimitiveType.Cube, "LegMount", root, hullDark, hip + outDir * 0.15f, new Vector3(0.75f, 0.7f, 0.6f), false, q);
-                Art.Prim(PrimitiveType.Sphere, "HipJoint", root, dark, hip + outDir * 0.35f, Vector3.one * 0.42f);
-                Strut("Leg", root, dark, hip + outDir * 0.35f, ankle, 0.17f);
-                Strut("Shock", root, gold, hip + outDir * 0.35f, Vector3.Lerp(hip, ankle, 0.42f), 0.24f);     // piston sleeve
-                Strut("Brace", root, dark, braceRoot, knee, 0.09f);
-                Art.Prim(PrimitiveType.Sphere, "KneeJoint", root, dark, knee, Vector3.one * 0.24f);
-                Art.Prim(PrimitiveType.Sphere, "BraceJoint", root, dark, braceRoot, Vector3.one * 0.22f);
-                Art.Prim(PrimitiveType.Sphere, "AnkleJoint", root, gold, ankle, Vector3.one * 0.34f);
-                Strut("FootStem", root, dark, ankle, outDir * FootR + Vector3.up * 0.2f, 0.12f);
-                Art.Prim(PrimitiveType.Cylinder, "Foot", root, gold, outDir * FootR + Vector3.up * 0.12f, new Vector3(1.3f, 0.09f, 1.3f));
+                Art.Prim(PrimitiveType.Cube, "LegMount", root, hullDark, hip + outDir * 0.15f, new Vector3(0.75f, 0.7f, 0.6f), true, q);
+                Art.Prim(PrimitiveType.Sphere, "HipJoint", root, dark, hip + outDir * 0.35f, Vector3.one * 0.42f, true);
+                StrutCollider(Strut("Leg", root, dark, hip + outDir * 0.35f, ankle, 0.17f));
+                StrutCollider(Strut("Shock", root, gold, hip + outDir * 0.35f, Vector3.Lerp(hip, ankle, 0.42f), 0.24f));     // piston sleeve
+                StrutCollider(Strut("Brace", root, dark, braceRoot, knee, 0.09f));
+                Art.Prim(PrimitiveType.Sphere, "KneeJoint", root, dark, knee, Vector3.one * 0.24f, true);
+                Art.Prim(PrimitiveType.Sphere, "BraceJoint", root, dark, braceRoot, Vector3.one * 0.22f, true);
+                Art.Prim(PrimitiveType.Sphere, "AnkleJoint", root, gold, ankle, Vector3.one * 0.34f, true);
+                StrutCollider(Strut("FootStem", root, dark, ankle, outDir * FootR + Vector3.up * 0.2f, 0.12f));
+                AddConvex(Art.Prim(PrimitiveType.Cylinder, "Foot", root, gold, outDir * FootR + Vector3.up * 0.12f, new Vector3(1.3f, 0.09f, 1.3f)));
                 Art.Prim(PrimitiveType.Cylinder, "FootRim", root, dark, outDir * FootR + Vector3.up * 0.05f, new Vector3(1.4f, 0.04f, 1.4f));
             }
 
@@ -319,21 +336,21 @@ namespace MarsBloom
             {
                 int s = k == 0 ? -1 : 1;
                 var side = Quaternion.Euler(0f, s * 90f, 0f);
-                Art.Prim(PrimitiveType.Cube, "SolarCollar", root, hullDark, new Vector3(s * (Radius + 0.25f), hingeY, 0f), new Vector3(0.35f, 0.75f, 0.9f));
+                Art.Prim(PrimitiveType.Cube, "SolarCollar", root, hullDark, new Vector3(s * (Radius + 0.25f), hingeY, 0f), new Vector3(0.35f, 0.75f, 0.9f), true);
                 Art.Prim(PrimitiveType.Cylinder, "SolarPin", root, dark, new Vector3(s * (Radius + 0.42f), hingeY, 0f), new Vector3(0.22f, 0.5f, 0.22f), false,
                     Quaternion.Euler(90f, 0f, 0f));
                 var hinge = new GameObject(s < 0 ? "SolarHingeL" : "SolarHingeR").transform;
                 hinge.SetParent(root, false);
                 hinge.localPosition = new Vector3(s * (Radius + 0.42f), hingeY, 0f);
                 // arm: from the pin to the elbow; past the elbow the spine (tilting with the panel) carries it
-                Art.Prim(PrimitiveType.Cube, "SolarArm", hinge, dark, new Vector3(s * 1.3f, 0f, 0f), new Vector3(2.6f, 0.2f, 0.22f));
-                Art.Prim(PrimitiveType.Cube, "SolarElbow", hinge, gold, new Vector3(s * 2.55f, 0f, 0f), new Vector3(0.35f, 0.3f, 0.35f));
+                Art.Prim(PrimitiveType.Cube, "SolarArm", hinge, dark, new Vector3(s * 1.3f, 0f, 0f), new Vector3(2.6f, 0.2f, 0.22f), true);
+                Art.Prim(PrimitiveType.Cube, "SolarElbow", hinge, gold, new Vector3(s * 2.55f, 0f, 0f), new Vector3(0.35f, 0.3f, 0.35f), true);
                 // panel tilted around its inner edge (sitting on the arm), not around its centre
                 var tilt = new GameObject("SolarTilt").transform;
                 tilt.SetParent(hinge, false);
                 tilt.localPosition = new Vector3(s * 2.55f, 0.12f, 0f);
                 tilt.localRotation = Quaternion.Euler(0f, 0f, s * 8f);
-                Art.Prim(PrimitiveType.Cube, "SolarFrame", tilt, dark, new Vector3(s * 2.35f, 0f, 0f), new Vector3(4.7f, 0.1f, 3.15f));
+                Art.Prim(PrimitiveType.Cube, "SolarFrame", tilt, dark, new Vector3(s * 2.35f, 0f, 0f), new Vector3(4.7f, 0.1f, 3.15f), true);
                 Art.Prim(PrimitiveType.Cube, "SolarPanel", tilt, panel, new Vector3(s * 2.35f, 0.04f, 0f), new Vector3(4.5f, 0.06f, 3f));
                 for (int c = 1; c < 3; c++)
                     Art.Prim(PrimitiveType.Cube, "SolarRib", tilt, dark, new Vector3(s * (0.1f + c * 1.5f), 0.075f, 0f), new Vector3(0.05f, 0.02f, 3f));
@@ -441,6 +458,15 @@ namespace MarsBloom
             Vector3 d = b - a;
             return Art.Prim(PrimitiveType.Cylinder, name, parent, m, (a + b) * 0.5f, new Vector3(radius * 2f, d.magnitude * 0.5f, radius * 2f),
                 false, Quaternion.FromToRotation(Vector3.up, d));
+        }
+
+        /// A capsule along a strut (the cylinder Strut made: its axis is local Y, 2 units long, radius 0.5).
+        static void StrutCollider(GameObject strut)
+        {
+            var c = strut.AddComponent<CapsuleCollider>();
+            c.direction = 1;
+            c.radius = 0.5f;
+            c.height = 2f;
         }
 
         static void AddConvex(GameObject go)

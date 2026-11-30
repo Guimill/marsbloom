@@ -233,6 +233,18 @@ namespace MarsBloom
         /// Sprinting on the ground this frame (for the breathing on the visor).
         public bool Sprinting { get; private set; }
 
+        /// Dev: walks without the keyboard (x = strafe, y = forward) and holds a heading (NaN: the mouse's), for the
+        /// measurements driven from the editor; DevTrace, when not null, records every frame of the walk.
+        public static Vector2 DevMove;
+        public static float DevYaw = float.NaN;
+        public static System.Collections.Generic.List<string> DevTrace;
+        string devHit = "";
+
+        void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (DevTrace != null && !(hit.collider is TerrainCollider)) devHit = hit.collider.name + "@" + hit.normal.y.ToString("0.00");
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -250,6 +262,7 @@ namespace MarsBloom
                 yaw += mx * Settings.Sensitivity;
                 pitch = Mathf.Clamp(pitch - my * Settings.Sensitivity, -85f, 85f);
             }
+            if (!float.IsNaN(DevYaw)) yaw = DevYaw;
             transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             head.localRotation = Quaternion.Euler(pitch, 0f, 0f);
 
@@ -257,7 +270,8 @@ namespace MarsBloom
             bool sprint = false;
             if (input && !Vehicle)
             {
-                move = Vector3.ClampMagnitude(transform.right * Input.GetAxisRaw("Horizontal") + transform.forward * Input.GetAxisRaw("Vertical"), 1f);
+                move = Vector3.ClampMagnitude(transform.right * (Input.GetAxisRaw("Horizontal") + DevMove.x)
+                                              + transform.forward * (Input.GetAxisRaw("Vertical") + DevMove.y), 1f);
                 sprint = Input.GetKey(KeyCode.LeftShift);
             }
             Sprinting = sprint && move.sqrMagnitude > 0.1f;
@@ -293,10 +307,13 @@ namespace MarsBloom
                     off.y = 0f;
                     if (off.magnitude > HoseLength)
                     {
-                        Vector3 back = sock + off.normalized * HoseLength;
-                        back.y = transform.position.y;
-                        cc.enabled = false; transform.position = back; cc.enabled = true;
-                        vel.x = vel.z = 0f;
+                        // held at the hose's length: it slides round the socket instead of being yanked back (no jolt)
+                        Vector3 hn = off.normalized, back = sock + hn * HoseLength;
+                        Vector3 pull = back - transform.position;
+                        pull.y = 0f;
+                        cc.Move(pull);
+                        float outward = vel.x * hn.x + vel.z * hn.z;
+                        if (outward > 0f) { vel.x -= hn.x * outward; vel.z -= hn.z * outward; }
                         if (hoseWarn <= 0f) { hoseWarn = 6f; Game.I.Notify("Le tuyau d'ergols te retient : débranche-toi à la prise [E] pour partir.", UI.Orange); }
                     }
                     float take = Mathf.Min(Mathf.Min(MaxFuel - Fuel, dt * Plugged.rate), Game.I.Data.hydrogen);
@@ -383,10 +400,13 @@ namespace MarsBloom
                 d.y = 0f;
                 if (d.magnitude > StartLeash)
                 {
-                    Vector3 back = c + d.normalized * StartLeash;
-                    back.y = Mathf.Max(transform.position.y, World.I.Builder.Ground(back.x, back.z).y + 0.05f);
-                    cc.enabled = false; transform.position = back; cc.enabled = true;
-                    vel.x = vel.z = 0f;
+                    // a soft wall: the commander slides along it (no teleport, no jolt)
+                    Vector3 ln = d.normalized, back = c + ln * StartLeash;
+                    Vector3 pull = back - transform.position;
+                    pull.y = 0f;
+                    cc.Move(pull);
+                    float outward = vel.x * ln.x + vel.z * ln.z;
+                    if (outward > 0f) { vel.x -= ln.x * outward; vel.z -= ln.z * outward; }
                     if (leashWarn <= 0f)
                     {
                         leashWarn = 8f;
@@ -407,6 +427,14 @@ namespace MarsBloom
             }
             bool inside = ShipInterior.I && ShipInterior.I.Inside;
             if (!Vehicle && !inside && p.y < World.I.Builder.Terrain.SampleHeight(p) - 30f) Teleport(spawn);
+
+            if (DevTrace != null && DevTrace.Count < 4000)
+            {
+                var tp = transform.position;
+                DevTrace.Add($"{Time.time:0.000} {tp.x:0.00} {tp.z:0.00} {tp.y - World.I.Builder.Terrain.SampleHeight(tp) - World.I.Builder.Terrain.transform.position.y:0.000} "
+                             + $"{(cc.isGrounded ? 1 : 0)} {new Vector2(cc.velocity.x, cc.velocity.z).magnitude:0.00} {cc.velocity.y:0.00} {devHit}");
+                devHit = "";
+            }
 
             saveTimer -= dt;
             if (saveTimer <= 0f)

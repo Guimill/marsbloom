@@ -84,8 +84,11 @@ namespace MarsBloom
         {
             // ---------------- MUSÉE (crédits) : outils
             new ItemDef { id = "bubble_up", name = "Lanceur de bulles+", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
-                basePrice = 40, priceGrowth = 2.2f, maxLevel = 5, color = new Color(0.6f, 0.9f, 1f),
-                desc = "Le pistolet à deux coups devient mitrailleuse rotative (4, puis 6, puis 8 canons) : cadence plus rapide, bulles plus grosses, plus d'O₂ et de N₂. Le bazooka en profite aussi." },
+                basePrice = 40, priceGrowth = 2.2f, maxLevel = 6, color = new Color(0.6f, 0.9f, 1f),
+                desc = "La baguette v1 du départ devient pistolet à deux coups, puis mitrailleuse rotative (4, puis 6, puis 8 canons) : cadence plus rapide, bulles plus grosses, plus d'O₂ et de N₂. Le bazooka en profite aussi." },
+            new ItemDef { id = "bazooka", name = "Bazooka à bulles", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
+                basePrice = 150, maxLevel = 1, color = new Color(1f, 0.62f, 0.3f),
+                desc = "Le grand frère du lanceur, à l'épaule. Maintiens la détente : la bulle gonfle dans le pavillon comme une bulle soufflée avec la bouche ; relâche pour lancer une bulle géante chargée d'O₂ et de N₂. Gonflée trop longtemps, elle t'éclate au nez !" },
             new ItemDef { id = "algae", name = "Bassin d'algues", kind = ItemKind.Placeable, currency = Currency.Credits,
                 basePrice = 120, effect = MachineEffect.ConvertCO2toO2, rate = 0.008f, color = new Color(0.3f, 0.9f, 0.4f),
                 desc = "Des cyanobactéries en bassin. Convertit le CO₂ en O₂." },
@@ -361,6 +364,7 @@ namespace MarsBloom
         public bool cablesIntro;         // the "machines must be plugged in" notice was shown
         // 1: the "plug the steam engine in" step was added; 2: the "plant the UN flag" first step was added.
         // A new game starts at the current version (saves always store the field, so they keep their own).
+        public int launcherVersion;            // 1: the launcher starts as the v1 wand (older saves: their paid levels move up one)
         public int objectivesVersion = 4;      // 4: the alien storyline (obelisks, sanctuary) was removed
         public bool flagPlanted;
         public int orbitProbes = 3;                          // orbital scanner launches left (refilled by each dust storm)

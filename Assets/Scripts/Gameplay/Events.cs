@@ -81,50 +81,27 @@ namespace MarsBloom
             Running = true;
             string pole = north ? "Nord" : "Sud";
             Game.I.ShowBanner("OGIVE LANCÉE", $"Impact sur la calotte du pôle {pole} dans 10 secondes. Regarde vers le {(north ? "nord" : "sud")} !", UI.Red);
-            for (Countdown = 10f; Countdown > 0f; Countdown -= Time.deltaTime) yield return null;
-            Countdown = 0f;
-
             Vector3 dir = north ? Vector3.forward : Vector3.back;
-            Vector3 cam = Camera.main ? Camera.main.transform.position : World.I.Builder.ShipPos;
-            Vector3 ground = new Vector3(cam.x, World.I.Builder.ShipPos.y - 20f, cam.z) + dir * 2600f;
-
-            var fireball = Art.Prim(PrimitiveType.Sphere, "Fireball", transform, Art.A.glowMaterial, Vector3.zero, Vector3.one);
-            fireball.transform.position = ground;
-            var stem = Art.Prim(PrimitiveType.Cylinder, "Stem", transform, Art.A.glowMaterial, Vector3.zero, Vector3.one);
-            var mpb = new MaterialPropertyBlock();
-            var stemMpb = new MaterialPropertyBlock();
-            Art.NoShadows(gameObject);
-
-            Sfx.Play(Sfx.Boom, 1f, 0f);
-            TerraformVisuals.I.Flash(dir);
-
-            const float dur = 14f;
-            for (float t = 0f; t < dur; t += Time.deltaTime)
+            Vector3 ground = Vector3.zero;
+            bool diving = false;
+            for (Countdown = 10f; Countdown > 0f; Countdown -= Time.deltaTime)
             {
-                float k = t / dur;
-                float grow = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 4f), 3f);
-                float rise = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 1f) / 8f));
-                float r = Mathf.Lerp(30f, 420f, grow);
-                fireball.transform.position = ground + Vector3.up * Mathf.Lerp(r * 0.5f, 900f, rise);
-                fireball.transform.localScale = new Vector3(r * (1f + rise * 1.2f), r * (1f - rise * 0.35f), r * (1f + rise * 1.2f));
-                stem.transform.position = ground + Vector3.up * Mathf.Lerp(0f, 450f, rise);
-                stem.transform.localScale = new Vector3(Mathf.Lerp(20f, 160f, rise), Mathf.Lerp(1f, 450f, rise), Mathf.Lerp(20f, 160f, rise));
-
-                Color hot = Color.Lerp(new Color(40f, 30f, 18f), new Color(3f, 1.2f, 0.4f), Mathf.Clamp01(t / 3f));
-                Color c = Color.Lerp(hot, new Color(0.25f, 0.12f, 0.08f), Mathf.Clamp01((t - 5f) / 9f)) * (1f - k * k);
-                mpb.SetColor("_Color", c);
-                fireball.GetComponent<Renderer>().SetPropertyBlock(mpb);
-                stemMpb.SetColor("_Color", c * 0.5f);
-                stem.GetComponent<Renderer>().SetPropertyBlock(stemMpb);
-
-                if (t >= 7.5f && t - Time.deltaTime < 7.5f)   // shockwave arrives
+                // the last six seconds: the warhead dives out of the sky towards the pole, burning, trailing smoke
+                if (!diving && Countdown <= 6f)
                 {
-                    CameraFx.I?.Shake(1.2f, 2.5f);
-                    Sfx.Play(Sfx.Thud, 1f, 0f);
-                    Sfx.Play(Sfx.Boom, 0.6f, 0f);
+                    diving = true;
+                    ground = Target(dir);
+                    Vector3 side = Vector3.Cross(Vector3.up, dir);
+                    Blast.Dive(ground + Vector3.up * 2600f + dir * 700f + side * 500f, ground, Countdown);
                 }
                 yield return null;
             }
+            Countdown = 0f;
+            if (!diving) ground = Target(dir);
+
+            // the blast: the flash, the fireball, the mushroom cloud; the blast wave reaches the base 7,5 s later
+            Blast.Far(ground, Blast.Kind.Nuke, 7.5f);
+            yield return new WaitForSeconds(14f);
 
             Game.I.ShowBanner($"Calotte du pôle {pole} vaporisée",
                 "Vapeur d'eau et CO₂ libérés : l'effet de serre s'emballe. La température monte.", UI.Orange);
@@ -140,6 +117,13 @@ namespace MarsBloom
             Running = false;
             Game.I.Save();
             Destroy(gameObject);
+        }
+
+        /// Where the warhead strikes: the cap, out on the horizon in that direction (as seen from the player).
+        static Vector3 Target(Vector3 dir)
+        {
+            Vector3 cam = Camera.main ? Camera.main.transform.position : World.I.Builder.ShipPos;
+            return new Vector3(cam.x, World.I.Builder.ShipPos.y - 20f, cam.z) + dir * 2600f;
         }
     }
 
@@ -181,6 +165,9 @@ namespace MarsBloom
             var tail2 = Art.Prim(PrimitiveType.Cylinder, "IonTail", transform, Art.A.glowMaterial, Vector3.zero, Vector3.one);
             var trail = Art.Particles("Trail", transform, Vector3.zero, new Color(0.7f, 0.9f, 1f, 0.5f), 35f, 45f, 4f, 5f, 0f);
             var tm = trail.main; tm.maxParticles = 250;
+            // the smoke it leaves hanging in the sky: steam and dust boiled off the ice
+            float lit = 0.3f + 0.7f * (EventDirector.I ? EventDirector.I.Daylight : 1f);
+            var smoke = Blast.Trail(transform, 70f * k0, asteroid ? new Color(0.6f * lit, 0.54f * lit, 0.5f * lit, 0.75f) : new Color(0.82f * lit, 0.86f * lit, 0.9f * lit, 0.7f), 40f, false);
             Art.NoShadows(gameObject);
             var mpb = new MaterialPropertyBlock();
             void Tint(GameObject g, Color c) { mpb.SetColor("_Color", c); g.GetComponent<Renderer>().SetPropertyBlock(mpb); }
@@ -213,23 +200,10 @@ namespace MarsBloom
 
             Destroy(head); Destroy(coma); Destroy(tail); Destroy(tail2);
             var em = trail.emission; em.rateOverTime = 0f;
-            TerraformVisuals.I.Flash(dir);
-            var flash = Art.Prim(PrimitiveType.Sphere, "ImpactFlash", transform, Art.A.glowMaterial, Vector3.zero, Vector3.one);
-            flash.transform.position = impact;
-            Art.NoShadows(flash);
-            for (float t = 0f; t < 7f; t += Time.deltaTime)
-            {
-                float r = Mathf.Lerp(40f, 700f * (asteroid ? 0.55f : 1f), 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 3f), 3f));
-                flash.transform.localScale = new Vector3(r * 1.6f, r, r * 1.6f);
-                Tint(flash, Color.Lerp(new Color(30f, 40f, 50f), new Color(0.4f, 0.7f, 1f), Mathf.Clamp01(t / 2f)) * (1f - t / 7f));
-                if (t >= 3f && t - Time.deltaTime < 3f)
-                {
-                    Sfx.Play(Sfx.Boom, 1f, 0f);
-                    CameraFx.I?.Shake(asteroid ? 0.5f : 0.9f, asteroid ? 1.4f : 2.2f);
-                }
-                yield return null;
-            }
-            Destroy(flash);
+            var sem = smoke.emission; sem.enabled = false;
+            // the impact: flash, fireball, ejecta, a towering plume of steam and dust; the blast wave 3,5 s later
+            Blast.Far(impact, asteroid ? Blast.Kind.Asteroid : Blast.Kind.Comet, 3.5f);
+            yield return new WaitForSeconds(7f);
             Game.I.ShowBanner(asteroid ? "IMPACT DE L'ASTÉROÏDE" : "IMPACT DE LA COMÈTE",
                 asteroid ? "La glace d'ammoniac fond et se décompose : de l'azote rejoint l'atmosphère." : "L'ammoniac se décompose : des tonnes d'azote rejoignent l'atmosphère.", UI.Blue);
             Sfx.Play(Sfx.Fanfare, 0.6f);

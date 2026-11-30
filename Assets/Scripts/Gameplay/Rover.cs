@@ -158,6 +158,7 @@ namespace MarsBloom
             if (!tracks) tracks = gameObject.AddComponent<WheelTracks>();
             if (tl && tr) { tracks.wheels = new[] { tl, tr }; tracks.width = 0.13f; }
             else tracks.wheels = wheels.ConvertAll(x => x.t).ToArray();
+            tracks.skip = () => mode == Mode.Riding;          // carried in his cradle: his tracks do not touch the ground
         }
 
         static Transform FindDeep(Transform t, string name)

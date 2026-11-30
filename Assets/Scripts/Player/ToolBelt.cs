@@ -150,23 +150,29 @@ namespace MarsBloom
 
         string wandKey;
 
-        /// The bubble launcher for the current "bubble_up" level: the two-shot pistol at first, then the rotary machine
-        /// gun with 4 barrels (1+), 6 barrels (2+), 8 barrels and bigger tanks (4+).
+        /// The bubble launcher for the current "bubble_up" level: the v1 wand at first, the two-shot pistol (1), then the
+        /// rotary machine gun with 4 barrels (2+), 6 barrels (3+), 8 barrels and bigger tanks (5+).
         public static string WandKeyForLevel() => LauncherKey(Game.I ? Game.I.Level("bubble_up") : 0);
 
-        /// The launcher's model at an upgrade level: the two-shot pistol, then the 4, 6 and 8-barrel guns.
-        public static string LauncherKey(int lvl) => lvl >= 4 ? "tool_bubblegun3" : lvl >= 2 ? "tool_bubblegun2" : lvl >= 1 ? "tool_bubblegun1" : PistolKey;
+        /// The launcher's model at an upgrade level: the v1 wand, the two-shot pistol, then the 4, 6 and 8-barrel guns.
+        public static string LauncherKey(int lvl) =>
+            lvl >= 5 ? "tool_bubblegun3" : lvl >= 3 ? "tool_bubblegun2" : lvl >= 2 ? "tool_bubblegun1" : lvl >= 1 ? PistolKey : WandV1Key;
+
+        /// The guns' power for a launcher level: the v1 wand came before the pistol, which still fires at gun level 0.
+        public static int GunLevel(int lvl) => Mathf.Max(0, lvl - 1);
 
         void BuildWand()
         {
             if (wand) Destroy(wand.gameObject);
             wandKey = WandKeyForLevel();
-            bool pistol = wandKey == PistolKey;
-            wand = new GameObject(pistol ? "BubblePistol" : "BubbleCannon").transform;
+            bool pistol = wandKey == PistolKey, v1 = wandKey == WandV1Key;
+            wand = new GameObject(v1 ? "BubbleWand" : pistol ? "BubblePistol" : "BubbleCannon").transform;
             wand.SetParent(viewRoot, false);
-            wand.localPosition = pistol ? PistolHome : GunHome;
-            wand.localRotation = pistol ? PistolHomeRot : GunHomeRot;
-            Toy.Tool(wandKey, wand, out wandMouth);
+            wand.localPosition = v1 ? WandV1Home : pistol ? PistolHome : GunHome;
+            wand.localRotation = v1 ? Quaternion.identity : pistol ? PistolHomeRot : GunHomeRot;
+            wandModel = wandFilm = wandDome = wandBubble = null;
+            if (v1) BuildWandV1();
+            else Toy.Tool(wandKey, wand, out wandMouth);
             barrels = muzzleTop = muzzleBottom = null;
             foreach (var tr in wand.GetComponentsInChildren<Transform>(true))
             {
@@ -514,7 +520,7 @@ namespace MarsBloom
             Slots.Add(Mining);
             Slots.Add(Vacuum);
             if (HasScanner) Slots.Add(ScanTool);
-            Slots.Add(BubbleBazooka);
+            if (Game.I.Level("bazooka") > 0) Slots.Add(BubbleBazooka);        // bought from the museum
             if (Game.I.Level("seedgun") > 0) Slots.Add(SeedGun);
             int idx = Slots.IndexOf(prev);
             Selected = idx >= 0 ? idx : Mathf.Clamp(Selected, 0, Slots.Count - 1);
@@ -631,7 +637,9 @@ namespace MarsBloom
         void FireBubbles()
         {
             int lvl = Game.I.Level("bubble_up");
-            if (wandKey == PistolKey) { FirePistol(lvl); return; }
+            if (wandKey == WandV1Key) { FireWandV1(); return; }
+            if (wandKey == PistolKey) { FirePistol(GunLevel(lvl)); return; }
+            lvl = GunLevel(lvl);
             bool trigger = Input.GetMouseButton(0) || DevHoldFire;
             if (trigger && spin <= 0.01f) Sfx.Play(Sfx.Charge, 0.22f, 0.1f);
             spin = Mathf.MoveTowards(spin, trigger ? 1f : 0f, Time.deltaTime * (trigger ? 2.6f : 1.1f));
@@ -706,6 +714,109 @@ namespace MarsBloom
             Sfx.Play(Sfx.Clink, 0.08f, 0.2f);
         }
 
+        // ---------------------------------------------------------- the v1 bubble wand (the launcher's first stage)
+
+        // The bubble launcher as the UN first shipped it: a wand (the bubble wind turbines are this very wand grown giant).
+        // Hold the trigger and the wand cuts through the air: the film in its ring bulges, a big bubble swells out of it,
+        // pinches off and floats away with the O2 and N2 blown into it, then the film forms again. Let go early and the
+        // bubble leaves smaller (barely begun, the film just relaxes and keeps its gas for the next one).
+        public const string WandV1Key = "tool_bubblewand";
+        static readonly Vector3 WandV1Home = new Vector3(0.34f, -0.36f, 0.48f);
+        static readonly Quaternion WandV1ModelRot = Quaternion.LookRotation(new Vector3(0.151f, -0.583f, 0.798f), new Vector3(-0.201f, 0.773f, 0.602f));
+        const float WandFilmR = 0.114f, WandBubbleR = 0.21f, WandBlowTime = 1.05f, WandRestTime = 0.3f;
+        Transform wandModel, wandFilm, wandDome, wandBubble;
+        Vector3 wandRing;                  // the ring's centre, local to wandModel (+Z: where the bubble grows)
+        float wandProgress, wandRest, wandO2, wandN2;
+
+        /// Gas the wand blows per second of waving (Pa/s): a little less than the pistol it becomes.
+        public static float WandO2PerSec => CannonO2PerSec(0) * 0.85f;
+
+        void BuildWandV1()
+        {
+            wandModel = new GameObject("Model").transform;
+            wandModel.SetParent(wand, false);
+            wandModel.localRotation = WandV1ModelRot;
+            Toy.Tool(WandV1Key, wandModel, out wandRing);
+            wandMouth = wandModel.localRotation * wandRing;
+            wandFilm = wandModel.Find("Film");
+            var mat = SoapFilm.Tinted(new Color(0.88f, 0.96f, 1f));
+            wandDome = Art.MeshObject("Dome", wandModel, SoapFilm.Dome, mat, wandRing, Vector3.one * 0.001f).transform;
+            wandBubble = Art.MeshObject("Bubble", wandModel, SoapFilm.FineSphere, mat, wandRing, Vector3.one * 0.001f).transform;
+            wandDome.gameObject.SetActive(false);
+            wandBubble.gameObject.SetActive(false);
+            wandProgress = wandRest = 0f;
+        }
+
+        void FireWandV1()
+        {
+            float dt = Time.deltaTime, time = Time.time;
+            bool trigger = Input.GetMouseButton(0) || DevHoldFire;
+            if (gunLoop) gunLoop.volume = 0f;
+            if (!wandModel) return;
+            if (wandRest > 0f) wandRest -= dt;
+            else if (trigger)
+            {
+                if (wandProgress <= 0.001f) Sfx.Play(Sfx.Whoosh, 0.1f, 0.25f);
+                wandProgress += dt / WandBlowTime;
+                wandO2 += WandO2PerSec * dt;
+                wandN2 += WandO2PerSec * 3.7f * dt;
+                if (wandProgress >= 1f) ReleaseWandBubble();
+            }
+            else if (wandProgress > 0.35f) ReleaseWandBubble();
+            else wandProgress = Mathf.MoveTowards(wandProgress, 0f, dt * 1.5f);
+            // the arm: the wand sweeps forward and to the left while it blows, flicks back at the release
+            float push = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(wandProgress));
+            wandKick = Mathf.MoveTowards(wandKick, 0f, dt * 5f);
+            float breathe = Mathf.Sin(time * 1.4f) * 0.004f;
+            wand.localPosition = WandV1Home + new Vector3(-0.05f * push, 0.025f * push + breathe, 0.07f * push - 0.03f * wandKick);
+            wand.localRotation = Quaternion.Euler(-12f * push + 8f * wandKick, -10f * push, 6f * Mathf.Sin(push * Mathf.PI));
+            PoseWandFilm(time);
+        }
+
+        /// The film in the ring for the blow's progress: it bulges into a dome (first quarter), then the bubble swells out
+        /// of it (the dome left as its neck); after a release the film closes again from the rim.
+        void PoseWandFilm(float time)
+        {
+            float wob = Mathf.Sin(time * 7f) * 0.03f + Mathf.Sin(time * 11f) * 0.015f;
+            if (wandRest > 0f)
+            {
+                float k = Mathf.Lerp(0.2f, 1f, 1f - wandRest / WandRestTime);
+                if (wandFilm) wandFilm.localScale = new Vector3(WandFilmR * k, WandFilmR * k, 0.0035f);
+                wandDome.gameObject.SetActive(false);
+                wandBubble.gameObject.SetActive(false);
+                return;
+            }
+            float p = wandProgress;
+            if (wandFilm) wandFilm.localScale = new Vector3(WandFilmR, WandFilmR, 0.0035f);
+            float h = WandFilmR * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(p / 0.25f));
+            wandDome.gameObject.SetActive(h > 0.004f);
+            wandDome.localPosition = wandRing;
+            wandDome.localScale = new Vector3(WandFilmR * (1f + wob * 0.3f), WandFilmR * (1f - wob * 0.3f), Mathf.Max(0.002f, h * (1f + wob)));
+            float g = Mathf.Clamp01((p - 0.18f) / 0.82f);
+            float rho = WandBubbleR * Mathf.Pow(Mathf.SmoothStep(0f, 1f, g), 0.85f);
+            wandBubble.gameObject.SetActive(rho > 0.006f);
+            wandBubble.localPosition = wandRing + Vector3.forward * (WandFilmR * 0.62f + rho * 0.92f);
+            wandBubble.localScale = new Vector3(rho * (1f + wob), rho * (1f - wob), rho * (1f + 0.08f * g));
+        }
+
+        /// The bubble pinches off and floats away with the gas blown into it (it bursts on what it meets, like the
+        /// turbines' giants).
+        void ReleaseWandBubble()
+        {
+            float rho = wandBubble ? wandBubble.localScale.x : 0f;
+            if (rho > 0.02f && Bubbles.I)
+            {
+                Vector3 fwd = cam.transform.forward;
+                Bubbles.I.Launch(wandBubble.position, fwd * Random.Range(2.4f, 3.2f) + Vector3.up * Random.Range(0.3f, 0.6f), 2f * rho, wandO2, wandN2,
+                    Random.Range(5f, 7.5f), Random.Range(0.08f, 0.16f), 0.35f, null, true);
+                wandO2 = wandN2 = 0f;
+                Sfx.Play(Sfx.Whoosh, 0.16f, 0.2f);
+            }
+            wandProgress = 0f;
+            wandRest = WandRestTime;
+            wandKick = 1f;
+        }
+
         /// Another tool in hand, a menu open, at the wheel: the barrels run down and the motor falls silent.
         void CannonIdle()
         {
@@ -724,7 +835,7 @@ namespace MarsBloom
         Vector3 bazookaBell;
         float bazookaHeld, bazookaBlown, bazookaOver, bazookaCool, bazookaKick;
         bool bazookaBlowing;
-        static readonly Vector3 BazookaHome = new Vector3(0.25f, -0.23f, 0.66f);
+        static readonly Vector3 BazookaHome = new Vector3(0.27f, -0.25f, 0.56f);
         static readonly Quaternion BazookaHomeRot = Quaternion.Euler(-2f, -4f, 0f);
 
         /// Seconds of blowing (at level 0) for the biggest bubble; the launcher's upgrades blow faster.
@@ -747,7 +858,7 @@ namespace MarsBloom
 
         void FireBazooka()
         {
-            int lvl = Game.I.Level("bubble_up");
+            int lvl = GunLevel(Game.I.Level("bubble_up"));
             float dt = Time.deltaTime;
             bool trigger = Input.GetMouseButton(0) || DevHoldFire;
             bazookaCool = Mathf.Max(0f, bazookaCool - dt);
@@ -813,6 +924,11 @@ namespace MarsBloom
 
         // ------------------------------------------------------ interaction
 
+        const float TapTime = 0.25f;           // a press shorter than this is a quick press
+        float eHeld;
+        bool eSpent;
+        object eTarget;
+
         void Interaction()
         {
             Target = null;
@@ -820,13 +936,26 @@ namespace MarsBloom
             if (Physics.Raycast(ray, out var hit, 4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 Target = hit.collider.GetComponentInParent<IInteractable>();
 
-            if (Target == null) { HoldProgress = 0f; return; }
+            if (Target == null) { HoldProgress = 0f; eHeld = 0f; eTarget = null; return; }
+            if (!ReferenceEquals(Target, eTarget)) { eTarget = Target; eHeld = 0f; eSpent = Input.GetKey(KeyCode.E); }   // (a key already down does nothing to a new target)
+            var tap = Target as ITapInteractable;
+            bool tappable = tap != null && tap.CanTap;
             if (Target.HoldToUse)
             {
-                if (Input.GetKey(KeyCode.E))
+                bool down = Input.GetKey(KeyCode.E);
+                if (!down)
                 {
-                    HoldProgress += Time.deltaTime / Target.HoldDuration;
-                    if (Random.value < Time.deltaTime * 6f)
+                    // a quick press on a target that also has a held action
+                    if (Input.GetKeyUp(KeyCode.E) && !eSpent && tappable && eHeld > 0f && eHeld < TapTime + 0.2f) tap.Tap();
+                    eSpent = false;
+                    eHeld = 0f;
+                    HoldProgress = 0f;
+                }
+                else if (!eSpent)
+                {
+                    eHeld += Time.deltaTime;
+                    HoldProgress = Mathf.Max(0f, eHeld - (tappable ? TapTime : 0f)) / Target.HoldDuration;    // (after a moment if a quick press does something else)
+                    if (HoldProgress > 0f && Random.value < Time.deltaTime * 6f)
                     {
                         Sfx.Play(Sfx.Dig, 0.5f, 0.3f);
                         if (Target is DigSite)
@@ -836,11 +965,21 @@ namespace MarsBloom
                             Juice.Shake(0.015f, 0.08f);
                         }
                     }
-                    if (HoldProgress >= 1f) { HoldProgress = 0f; Target.Interact(); }
+                    if (HoldProgress >= 1f)
+                    {
+                        HoldProgress = 0f;
+                        eHeld = 0f;
+                        if (tappable) eSpent = true;           // released afterwards, it is not a quick press
+                        Target.Interact();
+                    }
                 }
-                else HoldProgress = 0f;
             }
-            else if (Input.GetKeyDown(KeyCode.E)) Target.Interact();
+            else
+            {
+                HoldProgress = 0f;
+                if (!Input.GetKey(KeyCode.E)) { eSpent = false; eHeld = 0f; }
+                if (Input.GetKeyDown(KeyCode.E)) { if (tappable) tap.Tap(); else Target.Interact(); }
+            }
             if (Target is ISecondaryInteractable second && Input.GetKeyDown(KeyCode.R)) second.Secondary();
         }
 

@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,6 +14,8 @@ namespace MarsBloom
     {
         public static OrbitalScan I;
         public static bool Active => I && I.active;
+        /// The frame [Échap] closed it (that key press must not open the pause menu as well).
+        public static int ClosedFrame = -1;
         public const int MaxProbes = 5;
 
         enum Kind { Ice, Nitrogen, Artifact }
@@ -25,7 +28,9 @@ namespace MarsBloom
         // ---- the planet, far from the world (only the orbit camera sees it)
         static readonly Vector3 Origin = new Vector3(0f, -12000f, 0f);
         const float Radius = 16f;
-        const float CamDist = 66f;      // the whole globe in view, with a margin
+        const float CamDist = 75f;      // the whole globe in view, clear of the panels: a round planet
+        const float ShiftY = 0.15f;     // the globe sits a little above the middle of the screen (the signal traces below it)
+        float shake;
 
         bool active;
         Camera cam;
@@ -130,7 +135,7 @@ namespace MarsBloom
 
             // the three signal traces, bottom centre
             var graph = Codex.Frame(root, "Signals");
-            graph.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(980f, 230f));
+            graph.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 48f), new Vector2(980f, 230f));
             var head = Codex.TsoLine(graph.transform, "SPECTROMÈTRE ─── SIGNAUX SOUS LE RÉTICULE", 15);
             head.rectTransform.Place(new Vector2(0f, 1f), new Vector2(16f, -8f), new Vector2(900f, 22f));
             const float rowH = 56f, barW = 8f;
@@ -191,8 +196,23 @@ namespace MarsBloom
             Say(Game.I.Data.orbitProbes > 0 ? "LIAISON ÉTABLIE. BALAYAGE EN COURS." : "AUCUNE SONDE : RECHARGE À LA PROCHAINE TEMPÊTE.");
         }
 
+        /// Lifts the picture (an off-centre projection: the camera still looks straight at the planet, so the point
+        /// under the reticle stays the one facing it) and puts the reticle on the globe's centre.
+        void Frame()
+        {
+            cam.ResetProjectionMatrix();
+            var p = cam.projectionMatrix;
+            p.m12 = -ShiftY;
+            cam.projectionMatrix = p;
+            float h = ((RectTransform)canvas.transform).rect.height;
+            float y = h * 0.5f * ShiftY;
+            reticle.anchoredPosition = new Vector2(0f, y);
+            readout.rectTransform.anchoredPosition = new Vector2(0f, y - 60f);
+        }
+
         void End()
         {
+            ClosedFrame = Time.frameCount;
             active = false;
             cam.enabled = false;
             canvas.SetActive(false);
@@ -217,6 +237,10 @@ namespace MarsBloom
             float dt = Time.unscaledDeltaTime;
             if (UI.Paused) return;
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace)) { End(); return; }
+            Frame();
+            // a launch shakes the view a little
+            shake = Mathf.Max(0f, shake - dt);
+            cam.transform.localPosition = new Vector3(0f, 0f, -CamDist) + (shake > 0f ? Random.insideUnitSphere * 0.35f * shake : Vector3.zero);
 
             // turning the planet: keys (ZQSD / WASD / arrows) or the right mouse button, with a little inertia
             Vector2 input = Vector2.zero;
@@ -333,7 +357,8 @@ namespace MarsBloom
             g.Save();
         }
 
-        /// The mark a launch leaves on the globe: a flash, then a small dark crater rimmed in the deposit's colour.
+        /// The mark a launch leaves on the globe: a small dark crater rimmed in the deposit's colour (and, at the launch,
+        /// the blast).
         void Scar(int i, bool flash)
         {
             var dp = deposits[i];
@@ -344,23 +369,91 @@ namespace MarsBloom
             var hole = Art.Prim(PrimitiveType.Cylinder, "Scar", markers, Art.Lit(new Color(0.12f, 0.07f, 0.05f), 0.1f), at + dp.dir * 0.01f, new Vector3(0.55f, 0.02f, 0.55f), false, rot);
             Destroy(rim.GetComponent<Collider>());
             Destroy(hole.GetComponent<Collider>());
-            if (flash)
-            {
-                var f = Art.Prim(PrimitiveType.Sphere, "Flash", markers, Art.Emissive(c, c * 6f), at, Vector3.one * 2.2f);
-                Destroy(f.GetComponent<Collider>());
-                f.AddComponent<Fade>();
-            }
+            if (flash) StartCoroutine(GlobeBlast(i));
         }
 
-        class Fade : MonoBehaviour
+        /// A launch seen from orbit (Mars is small: it shows). A white flash, a shock ring racing over the ground, sparks
+        /// thrown out and falling back, a ring of dust, then a plume of smoke climbing and spreading, which the planet
+        /// carries round as it turns.
+        IEnumerator GlobeBlast(int i)
         {
-            float t;
-            void Update()
+            var dp = deposits[i];
+            Color c = KindColor[(int)dp.kind];
+            Color hot = Color.Lerp(c, new Color(1f, 0.8f, 0.5f), 0.55f);
+            var holder = new GameObject("Blast").transform;
+            holder.SetParent(markers, false);
+            holder.localPosition = dp.dir * Radius;
+            holder.localRotation = Quaternion.FromToRotation(Vector3.up, dp.dir);
+            var flash = Art.Prim(PrimitiveType.Sphere, "Flash", holder, Art.A.glowMaterial, Vector3.zero, Vector3.one * 0.4f);
+            var fr = flash.GetComponent<Renderer>();
+            var mpb = new MaterialPropertyBlock();
+            var ringMat = new Material(Art.A.glowMaterial);
+            ringMat.SetFloat("_Rim", 1f);
+            var ring = Art.MeshObject("ShockRing", holder, SoapFilm.FineSphere, ringMat, Vector3.zero, Vector3.one * 0.1f);
+            // the particles live in the globe's frame: they turn with it
+            var fire = Blast.Emitter("Fire", holder, Blast.Fire, 80, 0f, true);
+            Blast.Fade(fire, Blast.FireFade);
+            Blast.Grow(fire, Blast.Curve(0f, 0.6f, 0.3f, 1.2f, 1f, 1.6f));
+            Blast.Drag(fire, 1.2f);
+            var smoke = Blast.Emitter("Smoke", holder, Blast.Smoke, 160, 0f, true);
+            Blast.Fade(smoke, Blast.SmokeFade);
+            Blast.Grow(smoke, Blast.Curve(0f, 0.5f, 0.25f, 1f, 1f, 2.3f));
+            Blast.Drag(smoke, 0.6f);
+            var sparks = Blast.Emitter("Sparks", holder, Blast.Fire, 80, 0f, true);
+            Blast.Fade(sparks, Blast.Grad(new[] { new Color(1f, 0.9f, 0.6f), new Color(1f, 0.4f, 0.1f) }, new[] { 0f, 1f }, new[] { 1f, 0f }, new[] { 0.5f, 1f }));
+            var pull = sparks.forceOverLifetime;
+            pull.enabled = true;
+            pull.space = ParticleSystemSimulationSpace.Local;
+            pull.x = 0f; pull.y = -9f; pull.z = 0f;
+            var dust = Blast.Emitter("DustRing", holder, Blast.Smoke, 60, 0f, true);
+            Blast.Fade(dust, Blast.SmokeFade);
+            Blast.Grow(dust, Blast.Curve(0f, 0.6f, 1f, 1.6f));
+            Blast.Drag(dust, 0.8f);
+
+            for (int k = 0; k < 18; k++)
+                Blast.Puff1(fire, Random.insideUnitSphere * 0.3f + Vector3.up * 0.15f, Random.onUnitSphere * 0.7f + Vector3.up * Random.Range(0.6f, 1.4f),
+                    Random.Range(1.4f, 2.4f), Random.Range(1.2f, 2.2f), hot);
+            for (int k = 0; k < 36; k++)
             {
-                t += Time.unscaledDeltaTime;
-                transform.localScale = Vector3.one * Mathf.Lerp(2.2f, 0.1f, t / 0.8f);
-                if (t > 0.8f) Destroy(gameObject);
+                Vector3 d = Random.onUnitSphere;
+                d.y = Mathf.Abs(d.y) * 0.8f + 0.25f;
+                Blast.Puff1(sparks, Vector3.up * 0.1f, d.normalized * Random.Range(2.5f, 5.5f), Random.Range(0.08f, 0.18f), Random.Range(0.7f, 1.3f), Color.white);
             }
+            for (int k = 0; k < 44; k++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f);
+                var o = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Blast.Puff1(dust, o * Random.Range(0.2f, 0.5f) + Vector3.up * 0.06f, o * Random.Range(1.6f, 2.6f) + Vector3.up * Random.Range(0f, 0.15f),
+                    Random.Range(0.9f, 1.6f), Random.Range(2.6f, 3.8f), new Color(0.8f, 0.63f, 0.5f, 0.75f));
+            }
+            shake = 0.6f;
+            float acc = 0f;
+            Color dark = new Color(0.68f, 0.6f, 0.54f, 0.88f);              // a light dust-and-smoke plume over the red ground
+            for (float t = 0f; t < 3.2f; t += Time.deltaTime)
+            {
+                float f = Mathf.Clamp01(t / 0.25f);
+                flash.transform.localScale = Vector3.one * Mathf.Lerp(0.4f, 3.6f, 1f - (1f - f) * (1f - f));
+                mpb.SetColor("_Color", new Color(hot.r, hot.g, hot.b) * 9f * Mathf.Exp(-t * 3f));
+                fr.SetPropertyBlock(mpb);
+                float rk = Mathf.Clamp01(t / 2.2f);
+                float rr = Mathf.Lerp(0.2f, 4.2f, 1f - Mathf.Pow(1f - rk, 2.5f));
+                ring.transform.localScale = new Vector3(rr, rr * 0.12f, rr);
+                ringMat.SetColor("_Color", new Color(1f, 0.92f, 0.8f) * 3.2f * (1f - rk));
+                // the plume: smoke climbing out of the crater, lit by the fire at first
+                acc += Time.deltaTime;
+                while (t < 2.8f && acc > 1f / 20f)
+                {
+                    acc -= 1f / 20f;
+                    Color sc = Color.Lerp(new Color(0.95f, 0.6f, 0.32f, 0.9f), dark, Mathf.Clamp01(t / 1.2f));
+                    Blast.Puff1(smoke, new Vector3(Random.Range(-0.25f, 0.25f), Random.Range(0.1f, 0.4f), Random.Range(-0.25f, 0.25f)),
+                        Vector3.up * Random.Range(0.7f, 1.4f) + Random.insideUnitSphere * 0.3f, Random.Range(1.2f, 2.2f), Random.Range(7f, 10f), sc);
+                }
+                yield return null;
+            }
+            Destroy(flash);
+            Destroy(ring);
+            Destroy(ringMat, 0.1f);
+            Destroy(holder.gameObject, 10f);
         }
     }
 }

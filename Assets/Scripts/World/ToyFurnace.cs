@@ -43,7 +43,7 @@ namespace MarsBloom
             Lamp(t, new Vector3(1.2f, 1.3f, -0.3f), 0.1f, Glow(new Color(0.35f, 1f, 0.45f), 2.6f));
             Turn(t, White, new Vector3(1.05f, 1.3f, 0.15f), new[] { V(0f, 0f), V(0.16f, 0f), V(0.16f, 0f), V(0.16f, 0.05f), V(0.11f, 0.12f), V(0.1f, 1.2f), V(0.13f, 1.24f), V(0.13f, 1.32f), V(0f, 1.32f) }, default, 1f, 24);
             foreach (float y in new[] { 1.7f, 2.2f }) Hoop(t, Orange, new Vector3(1.05f, y, 0.15f), 0.105f, 0.018f);
-            Art.Particles("N2", t, new Vector3(1.05f, 2.7f, 0.15f), new Color(0.85f, 0.9f, 1f, 0.4f), 9f, 0.6f, 1.2f, 3f, -0.05f);
+            SoapFilm.Plume("N2", t, new Vector3(1.05f, 2.7f, 0.15f), new Color(0.85f, 0.9f, 1f, 0.4f), 9f, 0.6f, 1.2f, 3f, -0.05f);
             Art.Particles("Heat", t, new Vector3(1.05f, 0.85f, -0.6f), new Color(1f, 0.55f, 0.2f, 0.35f), 4f, 0.15f, 0.3f, 0.8f, -0.1f);
             // feed hopper at -X, full of red regolith; a chute into the drum
             Turn(t, Bronze, new Vector3(-0.95f, 1.35f, 0f), new[] { V(0.08f, 0f), V(0.1f, 0f), V(0.42f, 0.5f), V(0.44f, 0.55f), V(0.4f, 0.55f), V(0.08f, 0.04f) }, default, 1f, 24);

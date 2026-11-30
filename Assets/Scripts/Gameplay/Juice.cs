@@ -146,9 +146,10 @@ namespace MarsBloom
             Emit(I.chips, pos, normal + Vector3.up * 0.5f, count, speed, 0.9f, new Color(0.7f, 0.9f, 1f, 0.9f));
         }
 
-        public static void Dust(Vector3 pos, Vector3 normal, Color color, int count = 5, float speed = 0.8f, float sizeMul = 1f)
+        /// `visor`: how much of it lands on the helmet's visor when close (the rover's own wheels: hardly any).
+        public static void Dust(Vector3 pos, Vector3 normal, Color color, int count = 5, float speed = 0.8f, float sizeMul = 1f, float visor = 1f)
         {
-            HelmetView.Kick(pos, count);     // close enough, it lands on the visor
+            HelmetView.Kick(pos, count * visor);     // close enough, it lands on the visor
             Emit(I.dust, pos, normal + Vector3.up * 0.4f, count, speed, 0.7f, color, sizeMul);
         }
 

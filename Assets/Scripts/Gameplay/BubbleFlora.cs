@@ -58,6 +58,77 @@ namespace MarsBloom
             return m;
         }
 
+        /// A machine's plume of steam or gas, blown as soap bubbles (the bubble art direction): little bubbles rise from
+        /// the vent, swell, wobble and drift, and pop in a spray of droplets. Takes the arguments of the smoke puff it
+        /// replaces (Art.Particles): its colour tints the film, its puff size sets the bubbles' size. A ParticleSystem,
+        /// so a machine switches it off with its other effects when it stops.
+        public static ParticleSystem Plume(string name, Transform parent, Vector3 localPos, Color color, float rate, float size, float speed,
+            float lifetime, float gravity = -0.05f)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            float r = Mathf.Clamp(size * 0.16f, 0.045f, 0.15f);                 // the puff's size -> the bubbles' radius
+            main.startSize = new ParticleSystem.MinMaxCurve(r * 0.55f, r * 1.25f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(Mathf.Max(0.35f, speed * 0.55f), Mathf.Max(0.6f, speed));
+            main.startLifetime = new ParticleSystem.MinMaxCurve(Mathf.Max(2f, lifetime * 0.8f), Mathf.Max(2.6f, lifetime * 1.3f));
+            main.gravityModifier = -0.02f;                                     // the warm gas inside lifts them
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 120;
+            var em = ps.emission;
+            em.rateOverTime = Mathf.Clamp(rate * 0.8f, 2f, 8f);
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 16f;
+            shape.radius = 0.07f;
+            // blown (they swell in the first instant), then wobbling up; at the end of their life they pop
+            var sz = ps.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.25f), new Keyframe(0.1f, 1f), new Keyframe(0.96f, 1.06f), new Keyframe(1f, 0f)));
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = 0.3f;
+            noise.frequency = 0.55f;
+            noise.scrollSpeed = 0.25f;
+            var rend = go.GetComponent<ParticleSystemRenderer>();
+            rend.renderMode = ParticleSystemRenderMode.Mesh;
+            rend.mesh = Sphere;
+            rend.sharedMaterial = Tinted(new Color(Mathf.Lerp(1f, color.r, 0.55f), Mathf.Lerp(1f, color.g, 0.55f), Mathf.Lerp(1f, color.b, 0.55f)));
+            rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rend.receiveShadows = false;
+            // the pop: a little spray of droplets where each one bursts
+            var popGo = new GameObject("Pop");
+            popGo.transform.SetParent(go.transform, false);
+            var pop = popGo.AddComponent<ParticleSystem>();
+            pop.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var pm = pop.main;
+            pm.playOnAwake = false;
+            pm.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.32f);
+            pm.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.1f);
+            pm.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.028f);
+            pm.startColor = new Color(0.9f, 0.97f, 1f, 0.85f);
+            pm.simulationSpace = ParticleSystemSimulationSpace.World;
+            pm.gravityModifier = 0.25f;
+            pm.maxParticles = 160;
+            var pe = pop.emission;
+            pe.rateOverTime = 0f;
+            pe.SetBursts(new[] { new ParticleSystem.Burst(0f, 5) });
+            var psh = pop.shape;
+            psh.shapeType = ParticleSystemShapeType.Sphere;
+            psh.radius = r * 0.8f;
+            var prend = popGo.GetComponent<ParticleSystemRenderer>();
+            prend.sharedMaterial = Art.A.particleMaterial;
+            prend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var subs = ps.subEmitters;
+            subs.enabled = true;
+            subs.AddSubEmitter(pop, ParticleSystemSubEmitterType.Death, ParticleSystemSubEmitterProperties.InheritNothing);
+            ps.Play();
+            return ps;
+        }
+
         public static readonly Color[] LeafTints =
         {
             new Color(0.78f, 0.93f, 1f), new Color(0.9f, 0.84f, 1f), new Color(1f, 0.86f, 0.95f), new Color(1f, 0.9f, 0.86f), new Color(0.95f, 0.97f, 1f),

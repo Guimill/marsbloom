@@ -1505,7 +1505,7 @@ namespace MarsBloom
                         Ball(t, algae, new Vector3(Mathf.Cos(a) * rr, 1.185f, Mathf.Sin(a) * rr), new Vector3(0.14f, 0.04f, 0.14f) * (0.7f + (float)rnd.NextDouble() * 0.6f));
                     }
                     Ball(t, Glass, new Vector3(0f, 1.2f, 0f), new Vector3(1.8f, 0.9f, 1.8f));
-                    Art.Particles("Bubbles", t, new Vector3(0f, 1.2f, 0f), new Color(0.7f, 1f, 0.8f, 0.6f), 8f, 0.07f, 0.6f, 2f, -0.03f);
+                    SoapFilm.Plume("Bubbles", t, new Vector3(0f, 1.2f, 0f), new Color(0.7f, 1f, 0.8f, 0.6f), 8f, 0.07f, 0.6f, 2f, -0.03f);
                     // dome ribs meeting at the crown fitting; grow-light ring hung under them
                     for (int i = 0; i < 4; i++)
                     {
@@ -1572,7 +1572,7 @@ namespace MarsBloom
                     Hatch(t, new Vector3(0f, 1.0f, 0.245f), new Vector2(0.24f, 0.4f), new Vector3(0f, 180f, 0f));
                     Lamp(t, new Vector3(0f, 1.92f, 0f), 0.12f);
                     Plate(t, At(1.105f, 0f, 0.13f), new Vector2(0.3f, 0.09f), Face(0f));
-                    Art.Particles("Gas", t, new Vector3(0, 2.0f, 0), new Color(0.85f, 0.95f, 0.85f, 0.35f), 4f, 0.35f, 0.4f, 3f, -0.02f);
+                    SoapFilm.Plume("Gas", t, new Vector3(0, 2.0f, 0), new Color(0.85f, 0.95f, 0.85f, 0.35f), 4f, 0.35f, 0.4f, 3f, -0.02f);
                     var culture = Glow(new Color(0.45f, 0.95f, 0.6f), 1.6f);
                     var colonyBlob = Matte(new Color(0.75f, 1f, 0.75f), 0.6f);
                     var brnd = new System.Random(11);
@@ -1660,7 +1660,7 @@ namespace MarsBloom
                     // brine drain to a floor gully
                     Hose(t, Rubber, 0.035f, new Vector3(0.75f, 0.4f, 0.3f), new Vector3(1.0f, 0.06f, 0.5f), 0.04f);
                     Cyl(t, Dark, new Vector3(1.0f, 0.03f, 0.5f), 0.08f, 0.06f);
-                    Art.Particles("Steam", t, new Vector3(0f, 1.7f, 0.36f), new Color(1f, 1f, 1f, 0.35f), 5f, 0.35f, 0.6f, 2.5f, -0.04f);
+                    SoapFilm.Plume("Steam", t, new Vector3(0f, 1.7f, 0.36f), new Color(1f, 1f, 1f, 0.35f), 5f, 0.35f, 0.6f, 2.5f, -0.04f);
                     h = 2.3f; r = 0.9f;
                     return true;
                 }
@@ -1786,7 +1786,7 @@ namespace MarsBloom
                         Turn(t, Bronze, new Vector3(s * 0.4f, 2.5f, 0.3f), new[] { V(0f, 0f), V(0.09f, 0f), V(0.09f, 0f), V(0.09f, 0.5f), V(0.13f, 0.58f), V(0.14f, 0.66f),
                             V(0.11f, 0.66f), V(0.11f, 0.66f), V(0.07f, 0.6f), V(0f, 0.6f) }, default, 1f, 24);
                         Cyl(t, o2, new Vector3(s * 0.4f, 2.8f, 0.3f), 0.094f, 0.06f);
-                        Art.Particles("O2", t, new Vector3(s * 0.4f, 3.2f, 0.3f), new Color(0.75f, 0.92f, 1f, 0.45f), 8f, 0.6f, 1.4f, 3f, -0.05f);
+                        SoapFilm.Plume("O2", t, new Vector3(s * 0.4f, 3.2f, 0.3f), new Color(0.75f, 0.92f, 1f, 0.45f), 8f, 0.6f, 1.4f, 3f, -0.05f);
                     }
                     h = 3.3f; r = 1.7f;
                     return true;
@@ -1905,7 +1905,7 @@ namespace MarsBloom
                     Art.MeshObject("HeatedFlight", auger, HelixMesh(0.055f, 0.15f, 0.2f, 0.17f, 3.6f, 0.03f), Glow(new Color(1f, 0.5f, 0.15f), 3f), Vector3.zero, Vector3.one);
                     Cone(auger, Steel, new Vector3(0f, 0.12f, 0f), 0.1f, 0.25f, new Vector3(180f, 0f, 0f));
                     spinner = auger;
-                    Art.Particles("Frost", t, new Vector3(0.55f, 0.2f, -1.05f), new Color(0.85f, 0.95f, 1f, 0.5f), 6f, 0.4f, 0.5f, 2f, -0.02f);
+                    SoapFilm.Plume("Frost", t, new Vector3(0.55f, 0.2f, -1.05f), new Color(0.85f, 0.95f, 1f, 0.5f), 6f, 0.4f, 0.5f, 2f, -0.02f);
                     h = 2.8f; r = 1.05f;
                     return true;
                 }
@@ -1941,7 +1941,7 @@ namespace MarsBloom
                         Vector3 c = q * new Vector3(0f, 2.36f, 0.25f);
                         Turn(t, Bronze, c, new[] { V(0f, 0f), V(0.08f, 0f), V(0.08f, 0f), V(0.08f, 0.22f), V(0.13f, 0.3f), V(0.16f, 0.34f), V(0.16f, 0.36f), V(0.12f, 0.36f), V(0.12f, 0.36f), V(0f, 0.33f) }, default, 1f, 24);
                         Hoop(t, Orange, c + Vector3.up * 0.14f, 0.085f, 0.015f);
-                        Art.Particles("Vapour", t, c + Vector3.up * 0.45f, new Color(0.95f, 0.97f, 1f, 0.45f), 8f, 0.9f, 1.5f, 3.5f, -0.06f);
+                        SoapFilm.Plume("Vapour", t, c + Vector3.up * 0.45f, new Color(0.95f, 0.97f, 1f, 0.45f), 8f, 0.9f, 1.5f, 3.5f, -0.06f);
                     }
                     Lamp(t, new Vector3(0f, 2.52f, -0.1f), 0.13f);
                     h = 2.8f; r = 1f;
@@ -2006,8 +2006,8 @@ namespace MarsBloom
                     Turn(t, Bronze, new Vector3(0.2f, 1.4f, 0.45f), new[] { V(0f, 0f), V(0.14f, 0f), V(0.14f, 0f), V(0.14f, 0.9f), V(0.17f, 0.95f), V(0.17f, 1f), V(0.12f, 1f), V(0.12f, 1f), V(0f, 0.95f) }, default, 1f, 24);
                     Hoop(t, Orange, new Vector3(0.2f, 2.05f, 0.45f), 0.145f, 0.025f);
                     var gas = new Color(1f, 0.7f, 0.75f, 0.4f);
-                    Art.Particles("Gas", t, new Vector3(-0.6f, 3.3f, 0.3f), gas, 7f, 0.8f, 1.2f, 3.5f, -0.05f);
-                    Art.Particles("Gas", t, new Vector3(0.2f, 2.5f, 0.45f), gas, 5f, 0.6f, 1f, 3f, -0.05f);
+                    SoapFilm.Plume("Gas", t, new Vector3(-0.6f, 3.3f, 0.3f), gas, 7f, 0.8f, 1.2f, 3.5f, -0.05f);
+                    SoapFilm.Plume("Gas", t, new Vector3(0.2f, 2.5f, 0.45f), gas, 5f, 0.6f, 1f, 3f, -0.05f);
                     h = 3.4f; r = 1.6f;
                     return true;
                 }
@@ -2113,7 +2113,7 @@ namespace MarsBloom
                     Panel(t, new Vector3(1.25f, 0.72f, -0.83f), new Vector2(0.3f, 0.2f));
                     Vent(t, new Vector3(1.25f, 0.38f, -0.83f), new Vector2(0.3f, 0.12f), 3);
                     Lamp(t, new Vector3(1.25f, 0.98f, -0.65f), 0.1f);
-                    Art.Particles("N2", t, new Vector3(0, 3.35f, -0.5f), new Color(0.8f, 0.92f, 1f, 0.4f), 9f, 0.7f, 1.3f, 3f, -0.05f);
+                    SoapFilm.Plume("N2", t, new Vector3(0, 3.35f, -0.5f), new Color(0.8f, 0.92f, 1f, 0.4f), 9f, 0.7f, 1.3f, 3f, -0.05f);
                     // sphere legs with feet, rivet rows, emblem / plate
                     for (int s = -1; s <= 1; s += 2)
                     {
@@ -2194,7 +2194,7 @@ namespace MarsBloom
                     Ball(wheel, Bronze, Vector3.zero, new Vector3(0.18f, 0.14f, 0.18f));
                     Ball(wheel, Orange, new Vector3(0f, 0f, 0.3f), new Vector3(0.07f, 0.1f, 0.07f));   // counterweight knob, shows the spin
                     spinner = wheel;
-                    Art.Particles("Steam", t, new Vector3(-0.8f, 2.7f, 0), new Color(1f, 1f, 1f, 0.45f), 10f, 0.7f, 1.4f, 3f, -0.06f);
+                    SoapFilm.Plume("Steam", t, new Vector3(-0.8f, 2.7f, 0), new Color(1f, 1f, 1f, 0.45f), 10f, 0.7f, 1.4f, 3f, -0.06f);
                     // firebox with a glowing slit, under the boiler
                     Box(t, Dark, new Vector3(-0.3f, 0.45f, -0.45f), new Vector3(0.5f, 0.3f, 0.25f), 0.05f);
                     Box(t, Amber, new Vector3(-0.3f, 0.47f, -0.578f), new Vector3(0.34f, 0.04f, 0.01f), 0.01f);
@@ -2265,7 +2265,7 @@ namespace MarsBloom
                     Box(t, White, new Vector3(0f, 0.75f, -1.45f), new Vector3(0.9f, 0.7f, 0.4f), 0.12f);
                     Panel(t, new Vector3(0f, 0.85f, -1.66f), new Vector2(0.55f, 0.3f), new Vector3(-12f, 0f, 0f));
                     Vent(t, new Vector3(0f, 0.5f, -1.66f), new Vector2(0.6f, 0.12f), 3);
-                    Art.Particles("N2", t, new Vector3(0f, 4.3f, 0f), new Color(1f, 0.95f, 0.85f, 0.35f), 10f, 0.9f, 1.6f, 3.5f, -0.04f);
+                    SoapFilm.Plume("N2", t, new Vector3(0f, 4.3f, 0f), new Color(1f, 0.95f, 0.85f, 0.35f), 10f, 0.9f, 1.6f, 3.5f, -0.04f);
                     var lgo = new GameObject("Glow");
                     lgo.transform.SetParent(t, false);
                     lgo.transform.localPosition = Vector3.up * 2.5f;

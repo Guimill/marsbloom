@@ -3,7 +3,7 @@
 namespace MarsBloom
 {
     /// A placed terraforming machine: produces/converts gas every frame.
-    public class Machine : MonoBehaviour, IInteractable, ISecondaryInteractable
+    public class Machine : MonoBehaviour, IInteractable, ISecondaryInteractable, ITapInteractable
     {
         public ItemDef def;
         public PlacedMachine record;
@@ -64,7 +64,7 @@ namespace MarsBloom
             if (Living || Wind) return "";
             if (FuelNetwork.Carrying >= 0) return "  ·  " + FuelNetwork.PlugPrompt(this);
             if (OnNetwork)
-                return "  ·  " + UI.Col("branchée", UI.Green) + "  ·  [R] tirer un câble" + (CanUnplug ? "  ·  [E maintenu] débrancher" : "");
+                return "  ·  " + UI.Col("branchée", UI.Green) + "  ·  [E] prendre un câble" + (CanUnplug ? "  ·  [E maintenu] débrancher" : "");
             if (FuelNetwork.HasFeed(this)) return "  ·  " + UI.Col("À L'ARRÊT : la machine qui l'alimente n'est plus branchée", UI.Red);
             return "  ·  " + UI.Col("NON BRANCHÉE : prends un câble à la prise d'ergols, à l'arrière du vaisseau", UI.Red);
         }
@@ -149,14 +149,15 @@ namespace MarsBloom
             if (FuelNetwork.HasFeed(this)) FuelNetwork.Unplug(this);
         }
 
-        /// [R]: take a cable from this machine (it must be plugged in), or let go of the one in hand.
+        /// A quick [E] on a plugged machine (a cable relay too): takes a cable from it, to plug another machine.
+        public bool CanTap => !Living && !Wind && FuelNetwork.Carrying < 0 && FuelNetwork.CanTakeFrom(this);
+        public void Tap() => FuelNetwork.TakeCable(record.uid);
+
+        /// [R]: lets go of the cable in hand (cables are taken and plugged with [E]).
         public void Secondary()
         {
             if (Living) return;
-            if (FuelNetwork.Carrying >= 0) { FuelNetwork.DropCable(); return; }
-            if (Wind) return;                                   // no cable comes out of a wind turbine
-            if (FuelNetwork.CanTakeFrom(this)) FuelNetwork.TakeCable(record.uid);
-            else Game.I.Notify("Branche d'abord cette machine au réseau : elle pourra ensuite en alimenter d'autres.", UI.Orange);
+            if (FuelNetwork.Carrying >= 0) FuelNetwork.DropCable();
         }
 
         GameObject warning;
@@ -265,7 +266,7 @@ namespace MarsBloom
                     Art.Prim(PrimitiveType.Cylinder, "Tank", t, Art.Emissive(new Color(0.2f, 0.6f, 0.25f), new Color(0.3f, 1.4f, 0.4f)),
                         new Vector3(0, 0.75f, 0), new Vector3(1.3f, 0.5f, 1.3f));
                     Art.Prim(PrimitiveType.Cylinder, "Rim", t, metal, new Vector3(0, 1.27f, 0), new Vector3(1.4f, 0.04f, 1.4f));
-                    Art.Particles("Bubbles", t, new Vector3(0, 1.3f, 0), new Color(0.7f, 1f, 0.8f, 0.6f), 8f, 0.07f, 0.6f, 2f, -0.03f);
+                    SoapFilm.Plume("Bubbles", t, new Vector3(0, 1.3f, 0), new Color(0.7f, 1f, 0.8f, 0.6f), 8f, 0.07f, 0.6f, 2f, -0.03f);
                     break;
                 case "bacteria":
                     for (int i = 0; i < 3; i++)
@@ -275,14 +276,14 @@ namespace MarsBloom
                         Art.Prim(PrimitiveType.Cylinder, "Vat", t, metal, p + Vector3.up * 0.5f, new Vector3(0.6f, 0.5f, 0.6f));
                         Art.Prim(PrimitiveType.Sphere, "Culture", t, glow, p + Vector3.up * 1f, new Vector3(0.55f, 0.25f, 0.55f));
                     }
-                    Art.Particles("Gas", t, new Vector3(0, 1.1f, 0), new Color(0.85f, 0.7f, 1f, 0.35f), 4f, 0.35f, 0.4f, 3f, -0.02f);
+                    SoapFilm.Plume("Gas", t, new Vector3(0, 1.1f, 0), new Color(0.85f, 0.7f, 1f, 0.35f), 4f, 0.35f, 0.4f, 3f, -0.02f);
                     break;
                 case "electrolyser":
                     Art.Prim(PrimitiveType.Cube, "Body", t, metal, new Vector3(0, 0.6f, 0), new Vector3(1.4f, 1.2f, 1f));
                     Art.Prim(PrimitiveType.Cylinder, "CellA", t, glow, new Vector3(-0.35f, 1.5f, 0), new Vector3(0.35f, 0.4f, 0.35f));
                     Art.Prim(PrimitiveType.Cylinder, "CellB", t, glow, new Vector3(0.35f, 1.5f, 0), new Vector3(0.35f, 0.4f, 0.35f));
                     Art.Prim(PrimitiveType.Cube, "Pipe", t, dark, new Vector3(0, 0.15f, 0.7f), new Vector3(0.2f, 0.2f, 0.6f));
-                    Art.Particles("Steam", t, new Vector3(0, 2f, 0), new Color(1f, 1f, 1f, 0.35f), 6f, 0.4f, 0.8f, 2.5f, -0.04f);
+                    SoapFilm.Plume("Steam", t, new Vector3(0, 2f, 0), new Color(1f, 1f, 1f, 0.35f), 6f, 0.4f, 0.8f, 2.5f, -0.04f);
                     colliderH = 2f;
                     break;
                 case "nitrate_drill":
@@ -305,7 +306,7 @@ namespace MarsBloom
                     for (int s = -1; s <= 1; s += 2)
                     {
                         Art.Prim(PrimitiveType.Cylinder, "Stack", t, dark, new Vector3(s * 0.9f, 3.4f, 0.3f), new Vector3(0.6f, 1.1f, 0.6f));
-                        Art.Particles("O2", t, new Vector3(s * 0.9f, 4.5f, 0.3f), new Color(0.6f, 0.9f, 1f, 0.45f), 8f, 0.7f, 1.4f, 3f, -0.05f);
+                        SoapFilm.Plume("O2", t, new Vector3(s * 0.9f, 4.5f, 0.3f), new Color(0.6f, 0.9f, 1f, 0.45f), 8f, 0.7f, 1.4f, 3f, -0.05f);
                     }
                     var fan = Art.Prim(PrimitiveType.Cube, "Fan", t, dark, new Vector3(0, 2.45f, -0.4f), new Vector3(1.4f, 0.05f, 0.25f));
                     spinner = fan.transform;
@@ -351,7 +352,7 @@ namespace MarsBloom
                     Art.Prim(PrimitiveType.Cylinder, "Level", t, glow, new Vector3(0.8f, 0.8f, -0.39f), new Vector3(0.2f, 0.5f, 0.02f), false, Quaternion.Euler(90f, 0f, 0f));
                     var auger = Art.Prim(PrimitiveType.Cylinder, "Auger", t, metal, new Vector3(0, 0.9f, 0), new Vector3(0.3f, 1.1f, 0.3f));
                     spinner = auger.transform;
-                    Art.Particles("Frost", t, new Vector3(0, 0.2f, 0), new Color(0.85f, 0.95f, 1f, 0.5f), 6f, 0.4f, 0.5f, 2f, -0.02f);
+                    SoapFilm.Plume("Frost", t, new Vector3(0, 0.2f, 0), new Color(0.85f, 0.95f, 1f, 0.5f), 6f, 0.4f, 0.5f, 2f, -0.02f);
                     colliderH = 2.8f;
                     break;
                 }
@@ -363,7 +364,7 @@ namespace MarsBloom
                     {
                         var q = Quaternion.Euler(0f, i * 120f, 0f);
                         Art.Prim(PrimitiveType.Cylinder, "Nozzle", t, dark, q * new Vector3(0f, 2.1f, 0.35f), new Vector3(0.22f, 0.3f, 0.22f));
-                        Art.Particles("Vapour", t, q * new Vector3(0f, 2.5f, 0.35f), new Color(0.95f, 0.97f, 1f, 0.45f), 8f, 0.9f, 1.5f, 3.5f, -0.06f);
+                        SoapFilm.Plume("Vapour", t, q * new Vector3(0f, 2.5f, 0.35f), new Color(0.95f, 0.97f, 1f, 0.45f), 8f, 0.9f, 1.5f, 3.5f, -0.06f);
                     }
                     colliderH = 2.6f;
                     break;
@@ -374,7 +375,7 @@ namespace MarsBloom
                     for (int i = -1; i <= 1; i++)
                     {
                         Art.Prim(PrimitiveType.Cylinder, "Chimney", t, dark, new Vector3(i * 0.9f, 2.8f, 0.4f), new Vector3(0.45f, 0.8f, 0.45f));
-                        Art.Particles("Gas", t, new Vector3(i * 0.9f, 3.6f, 0.4f), new Color(1f, 0.5f, 0.8f, 0.4f), 7f, 0.8f, 1.2f, 3.5f, -0.05f);
+                        SoapFilm.Plume("Gas", t, new Vector3(i * 0.9f, 3.6f, 0.4f), new Color(1f, 0.5f, 0.8f, 0.4f), 7f, 0.8f, 1.2f, 3.5f, -0.05f);
                     }
                     Art.Prim(PrimitiveType.Cylinder, "Tank", t, Art.Lit(new Color(0.9f, 0.4f, 0.7f), 0.5f, 0.3f), new Vector3(1.9f, 0.8f, -0.4f), new Vector3(0.9f, 0.8f, 0.9f));
                     colliderH = 3.6f; colliderR = 1.6f;
@@ -418,7 +419,7 @@ namespace MarsBloom
                         new Vector3(0, 2.2f, -0.5f), new Vector3(0.52f, 0.35f, 0.52f));
                     spinner = coil.transform;
                     Art.Prim(PrimitiveType.Cylinder, "Vent", t, dark, new Vector3(0, 3.25f, -0.5f), new Vector3(0.25f, 0.15f, 0.25f));
-                    Art.Particles("N2", t, new Vector3(0, 3.4f, -0.5f), new Color(0.8f, 0.92f, 1f, 0.4f), 9f, 0.7f, 1.3f, 3f, -0.05f);
+                    SoapFilm.Plume("N2", t, new Vector3(0, 3.4f, -0.5f), new Color(0.8f, 0.92f, 1f, 0.4f), 9f, 0.7f, 1.3f, 3f, -0.05f);
                     colliderH = 3.4f; colliderR = 1.6f;
                     break;
                 }
@@ -436,7 +437,7 @@ namespace MarsBloom
                     Art.Prim(PrimitiveType.Cylinder, "Piston", t, bronze, new Vector3(0.75f, 1f, -0.45f), new Vector3(0.22f, 0.4f, 0.22f));
                     var wheel = Art.MeshObject("Flywheel", t, Art.Torus, orange, new Vector3(1.25f, 1.1f, 0f), new Vector3(1.1f, 0.6f, 1.1f), Quaternion.Euler(0f, 0f, 90f));
                     spinner = wheel.transform;
-                    Art.Particles("Steam", t, new Vector3(-0.8f, 2.75f, 0), new Color(1f, 1f, 1f, 0.45f), 10f, 0.7f, 1.4f, 3f, -0.06f);
+                    SoapFilm.Plume("Steam", t, new Vector3(-0.8f, 2.75f, 0), new Color(1f, 1f, 1f, 0.45f), 10f, 0.7f, 1.4f, 3f, -0.06f);
                     colliderH = 2.6f; colliderR = 1.5f;
                     break;
                 }
@@ -447,7 +448,7 @@ namespace MarsBloom
                     spinner = ring.transform;
                     Art.Prim(PrimitiveType.Cylinder, "Tower", t, metal, new Vector3(1.5f, 3f, 0), new Vector3(0.5f, 2.2f, 0.5f));
                     Art.Prim(PrimitiveType.Sphere, "Beacon", t, glow, new Vector3(1.5f, 5.3f, 0), Vector3.one * 0.35f);
-                    Art.Particles("N2", t, new Vector3(1.5f, 5.4f, 0), new Color(1f, 1f, 0.75f, 0.35f), 10f, 0.9f, 1.6f, 3.5f, -0.04f);
+                    SoapFilm.Plume("N2", t, new Vector3(1.5f, 5.4f, 0), new Color(1f, 1f, 0.75f, 0.35f), 10f, 0.9f, 1.6f, 3.5f, -0.04f);
                     var lgo = new GameObject("Glow");
                     lgo.transform.SetParent(t, false);
                     lgo.transform.localPosition = Vector3.up * 2.5f;
@@ -511,7 +512,7 @@ namespace MarsBloom
 
             // Keep the gas FX so the machine still reads as "working".
             if (def.id != "tree")
-                Art.Particles("Gas", root, Vector3.up * b.max.y, new Color(def.color.r, def.color.g, def.color.b, 0.35f), 6f,
+                SoapFilm.Plume("Gas", root, Vector3.up * b.max.y, new Color(def.color.r, def.color.g, def.color.b, 0.35f), 6f,
                     Mathf.Clamp(b.size.x * 0.25f, 0.2f, 0.9f), 1.2f, 3f, -0.04f);
             return true;
         }

@@ -50,10 +50,11 @@ namespace MarsBloom
             { "ship_lander", (12f, true) },
             { "ship_droppod", (2.6f, true) },
             { "ship_terminal", (1.7f, true) },
-            { "tool_bubblepistol", (0.35f, false) },   // bubble launcher, first stage: the two-shot pistol
-            { "tool_bubblegun1", (0.9f, false) },      // then the machine gun: 4 barrels (bubble_up level 1+)
-            { "tool_bubblegun2", (0.95f, false) },     // 6 barrels (bubble_up level 2+)
-            { "tool_bubblegun3", (1f, false) },        // 8 barrels, bigger tanks (bubble_up level 4+)
+            { "tool_bubblewand", (0.75f, false) },     // bubble launcher, first stage: the v1 wand
+            { "tool_bubblepistol", (0.35f, false) },   // then the two-shot pistol (bubble_up level 1)
+            { "tool_bubblegun1", (0.9f, false) },      // then the machine gun: 4 barrels (bubble_up level 2+)
+            { "tool_bubblegun2", (0.95f, false) },     // 6 barrels (bubble_up level 3+)
+            { "tool_bubblegun3", (1f, false) },        // 8 barrels, bigger tanks (bubble_up level 5+)
             { "tool_bubblebazooka", (1f, false) },     // the bubble bazooka
             { "tool_seedgun", (0.45f, false) },
             { "tool_drone", (0.9f, false) },

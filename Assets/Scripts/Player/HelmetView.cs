@@ -228,7 +228,7 @@ namespace MarsBloom
         Light sun;
 
         /// Something dusty happened at `pos` (digging, a pick or laser hit...): grains land on the visor if it was close.
-        public static void Kick(Vector3 pos, int count)
+        public static void Kick(Vector3 pos, float count)
         {
             var cam = Camera.main;
             if (!cam) return;
@@ -424,6 +424,8 @@ namespace MarsBloom
             float stormFloor = DustFog.Murk * 0.45f;
             if (stormFloor > dust) { dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.08f); dustFed = Time.time; }
             if (Time.time - dustFed > Hold && dustPending <= 0f) dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.05f);
+            // at the wheel of the rover the wind of the drive sweeps the visor clean
+            if (LunarRover.Driving && dust > stormFloor) dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.12f);
             dustImg.enabled = on && dust > 0.01f && dustImg.texture;
             dustImg.color = new Color(1f, 1f, 1f, dust * Settings.VisorFx);
             dustImg.uvRect = new Rect(0f, -Time.time * 0.003f * (0.3f + DustFog.Murk), 1f, 0.5625f);   // square tile on a 16:9 screen
