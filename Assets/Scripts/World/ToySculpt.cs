@@ -170,77 +170,7 @@ namespace MarsBloom
             return new Vector3(0f, 0f, 0.32f);
         }
 
-        /// The launcher's first stage, the v1 bubble wand (the bubble wind turbine is this very wand grown giant): the
-        /// orange handle with its finger grooves, its bronze pommel and wrist loop, the little soap cartridge clipped on
-        /// its side (sight glass, pump button); the white telescopic stick, a bronze collar between its two sections and
-        /// a strip of grey tape where it was mended, the soap pipe running up it in two clips; at the top the white neck,
-        /// the bronze clamp with the emblem, the slingshot fork bracing the hollow bronze ring, the pores along the ring's
-        /// inner edge and two drips of soap hanging under it; the soap film in the ring. Stick along +Y, the ring in the
-        /// XY plane (its bubble grows towards +Z). Returns the ring's centre.
-        static Vector3 SdfBubbleWand(Transform t)
-        {
-            var s = new Sdf(0.003f);
-            const float R = 0.118f, tube = 0.0085f;
-            Vector3 rc = new Vector3(0f, 0.585f, 0f);
-            // ---- adds: the handle, its ferrule, the pommel and its wrist loop
-            s.Rod(Orange, new Vector3(0f, -0.1f, 0f), new Vector3(0f, 0.035f, 0f), 0.0185f, 0.0165f);
-            s.Cyl(Bronze, new Vector3(0f, 0.04f, 0f), 0.0172f, 0.012f, 0.003f, default, 0.003f);
-            s.Ball(Bronze, new Vector3(0f, -0.108f, 0f), 0.021f, 0.006f);
-            s.Torus(Bronze, new Vector3(0f, -0.138f, 0f), 0.013f, 0.0035f, new Vector3(0f, 0f, 90f), 0.002f);
-            // the soap cartridge clipped on the right of the handle, its pump button on top
-            Vector3 cart = new Vector3(0.031f, -0.035f, 0f);
-            s.Rod(White, cart + new Vector3(0f, -0.038f, 0f), cart + new Vector3(0f, 0.034f, 0f), 0.0125f, 0.0125f);
-            s.Box(Bronze, new Vector3(0.0165f, -0.012f, 0f), new Vector3(0.014f, 0.014f, 0.012f), 0.003f, default, 0.003f);
-            s.Box(Bronze, new Vector3(0.0165f, -0.058f, 0f), new Vector3(0.014f, 0.01f, 0.012f), 0.003f, default, 0.003f);
-            s.Cyl(Bronze, cart + new Vector3(0f, 0.043f, 0f), 0.007f, 0.01f, 0.002f, default, 0.003f);
-            // the telescopic stick: two white sections, the bronze collar between them; the neck
-            s.Rod(White, new Vector3(0f, 0.04f, 0f), new Vector3(0f, 0.27f, 0f), 0.0105f, 0.0105f);
-            s.Cyl(Bronze, new Vector3(0f, 0.27f, 0f), 0.0138f, 0.016f, 0.003f, default, 0.003f);
-            s.Rod(White, new Vector3(0f, 0.27f, 0f), new Vector3(0f, 0.445f, 0f), 0.009f, 0.0088f);
-            s.Rod(White, new Vector3(0f, 0.445f, 0f), new Vector3(0f, 0.472f, 0f), 0.0102f, 0.0094f, 0.004f);
-            // the grey tape where the stick was mended (a little proud of it)
-            var tape = Matte(new Color(0.56f, 0.57f, 0.6f), 0.3f);
-            s.Cyl(tape, new Vector3(0f, 0.16f, 0f), 0.0118f, 0.026f, 0.002f, new Vector3(0f, 0f, 4f), 0.002f);
-            // the clamp and the slingshot fork bracing the hollow ring
-            s.Box(Bronze, new Vector3(0f, 0.479f, 0f), new Vector3(0.032f, 0.017f, 0.021f), 0.004f, default, 0.004f);
-            float brace = 42f * Mathf.Deg2Rad;
-            for (int sd = -1; sd <= 1; sd += 2)
-            {
-                Vector3 onRing = rc + new Vector3(sd * Mathf.Sin(brace), -Mathf.Cos(brace), 0f) * R;
-                s.Path(White, new[] { new Vector3(sd * 0.011f, 0.483f, 0f), new Vector3(sd * 0.036f, 0.499f, 0f), onRing }, 0.0058f, 0.0048f, 0.004f);
-            }
-            s.Torus(Bronze, rc, R, tube, new Vector3(90f, 0f, 0f), 0.004f);
-            // ---- cuts: the grip's finger grooves, the cartridge's sight glass (the soap's level), the ring's pores
-            for (int i = 0; i < 3; i++) s.CutTorus(new Vector3(0f, -0.072f + i * 0.03f, 0f), 0.0192f, 0.0036f, default, 0.002f, OrangeDeep);
-            s.CutBox(cart + new Vector3(0f, -0.004f, -0.0125f), new Vector3(0.006f, 0.04f, 0.007f), 0.002f, default, 0.002f, SapGloss);
-            for (int i = 0; i < 12; i++)          // on the film's side of the inner edge: dimples, not teeth
-            {
-                float a = (i + 0.5f) * 30f * Mathf.Deg2Rad;
-                s.CutBall(rc + new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f) * (R - tube + 0.0006f) + new Vector3(0f, 0f, 0.0042f), 0.0028f, 0.001f, SapGloss);
-            }
-            // ---- re-added over the cuts: the soap pipe from the cartridge up the stick to the ring, its two clips;
-            // two drips of soap hanging under the ring
-            s.Path(Bronze, new[] { cart + new Vector3(-0.004f, 0.044f, 0.006f), new Vector3(0.0125f, 0.075f, 0.0072f), new Vector3(0.0125f, 0.262f, 0.0072f),
-                                   new Vector3(0.011f, 0.285f, 0.0064f), new Vector3(0.011f, 0.44f, 0.0064f), new Vector3(0.016f, 0.474f, 0.008f) }, 0.0035f, 0.0035f, 0.002f);
-            foreach (float y in new[] { 0.14f, 0.36f })
-                s.Torus(Steel, new Vector3(0.0028f, y, 0.0016f), y < 0.27f ? 0.0142f : 0.0127f, 0.0025f, default, 0.0015f);
-            foreach (float a in new[] { 163f, 194f })
-            {
-                float ar = a * Mathf.Deg2Rad;
-                s.Ellipsoid(SapGloss, rc + new Vector3(Mathf.Sin(ar), Mathf.Cos(ar), 0f) * R + new Vector3(0f, -tube - 0.0035f, 0f),
-                    new Vector3(0.0036f, 0.0062f, 0.0036f), default, 0.003f);
-            }
-            // ---- paints: the cartridge's orange band, the emblem on the clamp (facing the one who holds it)
-            s.PaintCyl(Orange, cart + new Vector3(0f, 0.022f, 0f), 0.0145f, 0.008f);
-            SdfEmblem(s, new Vector3(0f, 0.479f, -0.0105f), 0.0072f, Vector3.back);
-            s.Build("Sdf_BubbleWand", t, "tool_bubblewand");
-            // the soap film in the ring
-            var film = Art.MeshObject("Film", t, SoapFilm.Sphere, SoapFilm.Tinted(new Color(0.88f, 0.96f, 1f)), rc, new Vector3(R - tube * 0.5f, R - tube * 0.5f, 0.0035f));
-            Art.NoShadows(film);
-            return rc;
-        }
-
-        /// The first stage of the bubble launcher: a chunky two-shot pistol. White frame with its orange band, two barrels
+        /// The second stage of the bubble launcher (after the v1 ring wand): a chunky two-shot pistol. White frame with its orange band, two barrels
         /// over and under on a bronze rib (the top one ringed blue for oxygen, the bottom one violet for nitrogen) with
         /// flared nozzles; the twin gas vials clipped on top (blue, violet), hammer and sights, pistol grip and trigger
         /// guard, vents and a gauge on the left, the emblem on the right. The two muzzles are marked ("Muzzle0" on top,
@@ -366,9 +296,6 @@ namespace MarsBloom
                     return true;
                 case "tool_bubblepistol":
                     tip = SdfBubblePistol(t);
-                    return true;
-                case "tool_bubblewand":
-                    tip = SdfBubbleWand(t);
                     return true;
             }
             return false;

@@ -264,9 +264,11 @@ namespace MarsBloom
 
     /// The bubble wind turbine: a giant v1 bubble wand planted in the ground. Its yaw drive turns the ring to face
     /// the wind, soap climbs the mast and seeps out of the pores of the hollow ring to wet the film, and the wind
-    /// blowing through the ring blows a gigantic bubble: the film bulges into a dome, a sphere swells downwind out of
-    /// it, quivers, pinches off and drifts away carrying the O2 and N2 the turbine made meanwhile, until it bursts.
-    /// Then the film forms again.
+    /// blowing through the ring blows a gigantic bubble. Near the player the film is a real membrane (SoapMembrane,
+    /// Position Based Dynamics): it bulges, swells downwind on its neck and sways in the gusts; full, its neck closes,
+    /// the bubble lets go of the ring, wobbles back into a sphere and drifts away with the O2 and N2 made meanwhile
+    /// (a giant of Bubbles then carries it on until it bursts), and a new film forms in the ring. Far away, and in the
+    /// catalogue's picture, the film, the dome and the bubble are simply posed.
     public class BubbleTurbine : MonoBehaviour, IAfterBake
     {
         public const string Id = "bubble_wind";
@@ -283,10 +285,20 @@ namespace MarsBloom
         public float Progress => progress;
         public float WindSpeed { get; private set; }
 
+        // ---- the membrane, near the player
+        const float SimRange = 170f, PinchTime = 0.8f, LooseTime = 4.5f;
+        SoapMembrane bag, loose;              // the bubble being blown on the ring; the one that just let go
+        GameObject bagGo, looseGo;
+        float pinch = -1f, looseAge, looseO2, looseN2, looseV;
+        MaterialPropertyBlock mpb;
+        static Vector3[] shapeA, shapeB;
+        static readonly int TintId = Shader.PropertyToID("_Tint");
+        static readonly Color FilmTint = new Color(0.86f, 0.95f, 1f);
+
         public void AfterBake()
         {
             if (film || !head) return;
-            var mat = SoapFilm.Tinted(new Color(0.86f, 0.95f, 1f));
+            var mat = SoapFilm.Tinted(FilmTint);
             film = Art.MeshObject("Film", head, SoapFilm.Sphere, mat, ringCenter, new Vector3(FilmR, FilmR, 0.012f)).transform;
             dome = Art.MeshObject("Dome", head, SoapFilm.Dome, mat, ringCenter, Vector3.one * 0.01f).transform;
             bubble = Art.MeshObject("Bubble", head, SoapFilm.FineSphere, mat, ringCenter, Vector3.one * 0.01f).transform;
@@ -301,6 +313,12 @@ namespace MarsBloom
             yaw = head ? head.eulerAngles.y : 0f;
         }
 
+        void OnDestroy()
+        {
+            Discard(ref bagGo);
+            Discard(ref looseGo);
+        }
+
         /// Film, dome and bubble for the current progress (0 = flat film, 1 = full bubble about to let go).
         void Pose(float time)
         {
@@ -310,11 +328,13 @@ namespace MarsBloom
             {
                 // the film forming again after a bubble left: it closes from the rim and trembles
                 float k = 1f - rest / RestTime;
+                film.gameObject.SetActive(true);
                 film.localScale = new Vector3(FilmR * Mathf.Lerp(0.3f, 1f, k), FilmR * Mathf.Lerp(0.3f, 1f, k), 0.012f);
                 dome.gameObject.SetActive(false);
                 bubble.gameObject.SetActive(false);
                 return;
             }
+            film.gameObject.SetActive(true);
             film.localScale = new Vector3(FilmR, FilmR, 0.012f);
             // the film bulges into a dome (first quarter), then the bubble swells out of it, the dome left as its neck
             float h = FilmR * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(p / 0.25f));
@@ -353,23 +373,169 @@ namespace MarsBloom
                 n2 += n;
                 o2 += n * O2PerN2;
             }
+            // a stronger wind blows faster; a dead calm holds the bubble on its ring
+            float windK = WindSpeed < 0.25f ? 0f : Mathf.Clamp(WindSpeed / 1.3f, 0.3f, 2.5f);
+            if (Simulated())
+            {
+                Membrane(dt, time, wind, running, windK);
+                return;
+            }
+            DropMembrane();
             if (rest > 0f)
             {
                 rest -= dt;
                 Pose(time);
                 return;
             }
-            if (running)
-            {
-                // a stronger wind blows faster; a dead calm holds the bubble on its ring
-                float windK = WindSpeed < 0.25f ? 0f : Mathf.Clamp(WindSpeed / 1.3f, 0.3f, 2.5f);
-                progress += dt / 11f * windK;
-            }
+            if (running) progress += dt / 11f * windK;
             Pose(time);
             if (progress < 1f) return;
             Release();
         }
 
+        /// The membrane only near the player, once the turbine stands (not in its capsule).
+        bool Simulated()
+        {
+            if (!machine || Mathf.Abs(transform.localScale.y - 1f) > 0.001f) return false;
+            var cam = Camera.main;
+            return cam && (cam.transform.position - head.position).sqrMagnitude < SimRange * SimRange;
+        }
+
+        void Membrane(float dt, float time, Vector3 wind, bool running, float windK)
+        {
+            float s = head.lossyScale.x, R = FilmR * s, maxR = MaxR * s;
+            Vector3 c = head.TransformPoint(ringCenter), ex = head.right, ey = head.up, ez = head.forward;
+            float hFull = maxR + Mathf.Sqrt(Mathf.Max(0f, maxR * maxR - R * R));
+            float vFull = SoapMembrane.CapVolume(R, hFull), vMin = SoapMembrane.CapVolume(R, 0.05f * R);
+            if (shapeA == null) { shapeA = new Vector3[SoapMembrane.Count]; shapeB = new Vector3[SoapMembrane.Count]; }
+            if (mpb == null) mpb = new MaterialPropertyBlock();
+            film.gameObject.SetActive(false);
+            dome.gameObject.SetActive(false);
+            bubble.gameObject.SetActive(false);
+            if (bag == null)
+            {
+                bag = NewMembrane(out bagGo);
+                SoapMembrane.CapShape(R, SoapMembrane.CapHeight(R, Mathf.Lerp(vMin, vFull, Mathf.Clamp01(progress))), shapeA);
+                bag.Place(shapeA, c, ex, ey, ez);
+                pinch = -1f;
+            }
+            // the gusts: the film sways across the wind and bobs a little
+            Vector3 gust = wind + (ex * (Mathf.Sin(time * 0.7f) * 0.25f) + ey * (Mathf.Sin(time * 1.13f + 1f) * 0.12f)) * WindSpeed;
+            float h = Mathf.Min(dt, 1f / 30f) * 0.5f;             // two sub-steps per frame
+            if (pinch < 0f)
+            {
+                // blowing: the air the wind pushes in swells the film into a dome, then into a bubble on its neck
+                if (rest > 0f) rest -= dt;
+                else if (running) progress = Mathf.Min(1f, progress + dt / 11f * windK);
+                float vol = Mathf.Lerp(vMin, vFull, progress);
+                SoapMembrane.CapShape(R, SoapMembrane.CapHeight(R, vol), shapeA);
+                bag.SetRest(shapeA);
+                bag.SetPins(c, ex, ey, R);
+                for (int j = 0; j < 2; j++) bag.Step(h, gust, 0.9f, -0.12f, 1.2f, vol, 8);
+                if (progress >= 1f && rest <= 0f) pinch = 0f;
+            }
+            else
+            {
+                // full: the neck closes round the air (its edge drawn in and downwind), the film becoming a sphere
+                pinch += dt;
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(pinch / PinchTime));
+                SoapMembrane.CapShape(R, hFull, shapeA);
+                SoapMembrane.SphereShape(Mathf.Pow(3f * vFull / (4f * Mathf.PI), 1f / 3f), shapeB);
+                bag.SetRest(shapeA, shapeB, k);
+                bag.SetPins(c + ez * (0.9f * R * k), ex, ey, Mathf.Lerp(R, 0.03f * R, k));
+                for (int j = 0; j < 2; j++) bag.Step(h, gust, 0.9f, -0.12f, 1.2f, vFull, 8);
+                if (pinch >= PinchTime) LetGo(vFull);
+            }
+            // the new film fades in while it forms again
+            float alpha = rest > 0f ? 1f - rest / RestTime : 1f;
+            mpb.SetColor(TintId, new Color(FilmTint.r, FilmTint.g, FilmTint.b, Mathf.Clamp01(alpha)));
+            bagGo.GetComponent<MeshRenderer>().SetPropertyBlock(mpb);
+            bag.UpdateMesh();
+
+            // the one that let go: free, it wobbles into a sphere and drifts off; then a giant of Bubbles carries it on
+            if (loose != null)
+            {
+                looseAge += dt;
+                for (int j = 0; j < 2; j++) loose.Step(h, wind, 0.5f, 0.05f, 0.45f, looseV, 8);
+                loose.UpdateMesh();
+                Vector3 lc = loose.Centroid();
+                float ground = World.I ? World.I.Builder.Terrain.SampleHeight(lc) + World.I.Builder.Terrain.transform.position.y : -1e9f;
+                if (looseAge >= LooseTime || loose.LowestY() < ground + 0.2f) HandOver();
+            }
+        }
+
+        /// The neck has closed: the bubble lets go of the ring with its gas; a new film forms in the ring.
+        void LetGo(float vFull)
+        {
+            if (loose != null) HandOver();
+            loose = bag;
+            looseGo = bagGo;
+            loose.Release();
+            looseAge = 0f;
+            looseV = vFull;
+            looseO2 = o2;
+            looseN2 = n2;
+            o2 = n2 = 0f;
+            mpb.SetColor(TintId, FilmTint);
+            looseGo.GetComponent<MeshRenderer>().SetPropertyBlock(mpb);
+            float R = FilmR * head.lossyScale.x;
+            bag = NewMembrane(out bagGo);
+            SoapMembrane.CapShape(R, 0.05f * R, shapeA);
+            bag.Place(shapeA, head.TransformPoint(ringCenter), head.right, head.up, head.forward);
+            progress = 0f;
+            rest = RestTime;
+            pinch = -1f;
+            var cam = Camera.main;
+            if (cam)
+            {
+                float d = Vector3.Distance(cam.transform.position, loose.Centroid());
+                if (d < 45f) Sfx.Play(Sfx.Whoosh, 0.35f * (1f - d / 45f), 0.15f);
+            }
+        }
+
+        /// The loose bubble goes on as a giant of Bubbles (a sphere drifting on the wind until it bursts).
+        void HandOver()
+        {
+            if (loose == null) return;
+            float size = 2f * Mathf.Pow(3f * looseV / (4f * Mathf.PI), 1f / 3f);
+            if (Bubbles.I)
+                Bubbles.I.Launch(loose.Centroid(), loose.MeanVelocity(), size, looseO2, looseN2,
+                    Random.Range(24f, 38f), Random.Range(0.02f, 0.1f), Random.Range(0.2f, 0.32f), transform, true);
+            loose = null;
+            Discard(ref looseGo);
+        }
+
+        /// Far from the player: the membranes give way to the posed film (a bubble already loose flies on as a giant).
+        void DropMembrane()
+        {
+            if (loose != null) HandOver();
+            if (bagGo) Discard(ref bagGo);
+            bag = null;
+            if (pinch >= 0f) { pinch = -1f; Release(); }
+        }
+
+        SoapMembrane NewMembrane(out GameObject go)
+        {
+            var m = new SoapMembrane();
+            go = new GameObject("SoapBubble");
+            go.AddComponent<MeshFilter>().sharedMesh = m.mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = SoapFilm.Tinted(FilmTint);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return m;
+        }
+
+        static void Discard(ref GameObject go)
+        {
+            if (!go) { go = null; return; }
+            var mf = go.GetComponent<MeshFilter>();
+            if (mf && mf.sharedMesh) Destroy(mf.sharedMesh);
+            Destroy(go);
+            go = null;
+        }
+
+        /// Far away: the posed bubble lets go at once as a giant.
         void Release()
         {
             Vector3 wind = Bubbles.I ? Bubbles.I.Wind : head.forward;
@@ -382,12 +548,6 @@ namespace MarsBloom
             o2 = n2 = 0f;
             progress = 0f;
             rest = RestTime;
-            var cam = Camera.main;
-            if (cam)
-            {
-                float d = Vector3.Distance(cam.transform.position, c);
-                if (d < 45f) Sfx.Play(Sfx.Whoosh, 0.35f * (1f - d / 45f), 0.15f);
-            }
             Pose(Time.time);
         }
     }

@@ -1268,6 +1268,29 @@ namespace MarsBloom
             if (SculptTool(key, t, out tip)) return true;
             switch (key)
             {
+                case "tool_bubblewand":
+                {
+                    // v1 "giant bubble wand": white mission-issue stick, orange grip, bronze ring holding a soap film
+                    const float ringR = 0.13f, ringY = 0.2f;
+                    Pill(t, Orange, new Vector3(0f, -0.24f, 0f), 0.034f, 0.17f);
+                    for (int i = 0; i < 4; i++) Ring(t, Rubber, new Vector3(0f, -0.29f + i * 0.035f, 0f), 0.036f, 0.011f);
+                    Ball(t, Bronze, new Vector3(0f, -0.33f, 0f), 0.06f);
+                    Ring(t, Bronze, new Vector3(0f, -0.36f, 0f), 0.024f, 0.009f, new Vector3(0f, 0f, 90f));      // wrist loop
+                    Cyl(t, White, new Vector3(0f, -0.03f, 0f), 0.02f, 0.27f);
+                    foreach (float y in new[] { -0.15f, -0.02f, 0.08f }) Ring(t, Bronze, new Vector3(0f, y, 0f), 0.024f, 0.011f);
+                    Turn(t, Bronze, new Vector3(0f, ringY - ringR - 0.03f, 0f), SoftCylProfile(0.03f, 0f, 0.035f, 0.008f), default, 1f, 16);
+                    // the ring, an orange inner lip, bolts, and the soap film
+                    Hoop(t, Bronze, new Vector3(0f, ringY, 0f), ringR, 0.015f, new Vector3(90f, 0f, 0f));
+                    Hoop(t, Orange, new Vector3(0f, ringY, 0f), ringR - 0.016f, 0.006f, new Vector3(90f, 0f, 0f));
+                    Bolts(t, new Vector3(0f, ringY, 0f), ringR, 8, 0.013f, new Vector3(90f, 0f, 0f), Orange);
+                    Ball(t, Glass, new Vector3(0f, ringY, 0f), new Vector3(ringR * 1.8f, ringR * 1.8f, 0.004f));
+                    // little soap vial clipped on the stick, emblem on the grip
+                    Pill(t, Glass, new Vector3(0.035f, -0.06f, 0f), 0.014f, 0.08f);
+                    Ring(t, Bronze, new Vector3(0.035f, -0.06f, 0f), 0.016f, 0.006f);
+                    Emblem(t, new Vector3(0f, -0.22f, -0.036f), 0.03f);
+                    tip = new Vector3(0f, ringY, 0.03f);
+                    return true;
+                }
                 case "tool_icepick":
                 {
                     var k = Node(t, "Pick", new Vector3(0f, -0.04f, 0f), new Vector3(20f, 0f, 0f));
