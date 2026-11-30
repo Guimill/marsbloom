@@ -11,6 +11,8 @@ namespace MarsBloom
         Transform growth;
 
         public bool Living => def.id == "tree" || def.id == "sprout";
+        /// Wind-driven (the bubble wind turbine): no cable, no ergols; its gas leaves in its giant bubbles.
+        public bool Wind => def.id == BubbleTurbine.Id;
         float GrowTime => def.id == "sprout" ? 60f : 180f;
         float Grown => Mathf.Clamp01(record.age / GrowTime);
         public float Efficiency => Living ? 1f : 1f - 0.7f * record.dust;
@@ -54,12 +56,12 @@ namespace MarsBloom
         float footRadius;
 
         /// Running: plugged into the ergols network (the living ones need no cable).
-        public bool Powered => Living || OnNetwork;
+        public bool Powered => Living || Wind || OnNetwork;
 
         /// The cable part of the prompt: plug the cable in hand, take one from here, unplug, or why it is stopped.
         string CableLine()
         {
-            if (Living) return "";
+            if (Living || Wind) return "";
             if (FuelNetwork.Carrying >= 0) return "  ·  " + FuelNetwork.PlugPrompt(this);
             if (OnNetwork)
                 return "  ·  " + UI.Col("branchée", UI.Green) + "  ·  [R] tirer un câble" + (CanUnplug ? "  ·  [E maintenu] débrancher" : "");
@@ -89,12 +91,23 @@ namespace MarsBloom
             }
         }
 
+        /// The bubble wind turbine: what its giant bubbles carry, the wind, how far the next one is blown.
+        string WindPrompt()
+        {
+            var bt = GetComponent<BubbleTurbine>();
+            float n2 = def.rate * Multiplier, o2 = n2 * BubbleTurbine.O2PerN2;
+            string wind = bt ? $" · vent {bt.WindSpeed:0.0} m/s · bulle {bt.Progress * 100f:0} %" : "";
+            string state = Dusty ? $" · {UI.Col($"film encrassé {record.dust * 100f:0} % — [E maintenu] nettoyer", UI.Red)}" : " · propre";
+            return $"{def.name} — +O₂ {o2:0.####} · +N₂ {n2:0.####} Pa/s en bulles géantes{wind}{state}";
+        }
+
         public string Prompt
         {
             get
             {
-                if (FuelNetwork.Carrying >= 0 && !Living) return $"{def.name}  ·  {FuelNetwork.PlugPrompt(this)}";
+                if (FuelNetwork.Carrying >= 0 && !Living && !Wind) return $"{def.name}  ·  {FuelNetwork.PlugPrompt(this)}";
                 if (def.network) return NetworkPrompt();
+                if (Wind) return WindPrompt();
                 extra0 = "";
                 string verb = def.effect switch
                 {
@@ -121,7 +134,7 @@ namespace MarsBloom
         public void Interact()
         {
             if (Living) return;
-            if (FuelNetwork.Carrying >= 0) { FuelNetwork.PlugInto(this); return; }
+            if (FuelNetwork.Carrying >= 0) { if (!Wind) FuelNetwork.PlugInto(this); return; }
             if (Dusty)
             {
                 record.dust = 0f;
@@ -141,6 +154,7 @@ namespace MarsBloom
         {
             if (Living) return;
             if (FuelNetwork.Carrying >= 0) { FuelNetwork.DropCable(); return; }
+            if (Wind) return;                                   // no cable comes out of a wind turbine
             if (FuelNetwork.CanTakeFrom(this)) FuelNetwork.TakeCable(record.uid);
             else Game.I.Notify("Branche d'abord cette machine au réseau : elle pourra ensuite en alimenter d'autres.", UI.Orange);
         }
@@ -148,6 +162,7 @@ namespace MarsBloom
         GameObject warning;
         float top = 2f;
         bool fueled = true;
+        public bool Fueled => fueled;
         ParticleSystem[] fx;
         bool fxOn = true;
 
@@ -175,7 +190,7 @@ namespace MarsBloom
             fueled = def.fuel <= 0f || (powered && Game.I.BurnFuel(def.fuel * dt));
             if (powered)
             {
-                Game.I.Apply(def.effect, def.rate * Multiplier * (fueled ? 1f : 0.4f) * dt);
+                if (!Wind) Game.I.Apply(def.effect, def.rate * Multiplier * (fueled ? 1f : 0.4f) * dt);   // (a turbine's gas: in its bubbles)
                 if (def.id == "ammonia") Game.I.AddErgols(0.2f / 60f * Efficiency * dt);   // NH3 -> N2 + H2, sent down the cables
                 if (Living) Game.I.Apply(MachineEffect.AddN2, CompostRate * dt);           // fallen leaves rot: the soil's bacteria release N2
                 if (def.id == "steam")                                                    // burning ergols: vapour
@@ -213,7 +228,9 @@ namespace MarsBloom
             var def = GameDB.Item(rec.id);
             if (rec.uid <= 0) rec.uid = Game.I.Data.nextUid++;          // (old saves: given on load)
             else Game.I.Data.nextUid = Mathf.Max(Game.I.Data.nextUid, rec.uid + 1);
+            Toy.VariantSeed = rec.uid;                     // a tree keeps its shape from one session to the next
             var go = BuildModel(def, parent, out Transform spin, out Transform grow);
+            Toy.VariantSeed = 0;
             go.transform.SetPositionAndRotation(rec.pos, Quaternion.Euler(0f, rec.yaw, 0f));
             var m = go.AddComponent<Machine>();
             m.def = def;
@@ -470,7 +487,7 @@ namespace MarsBloom
                 model = ModelFit.Spawn(prefab, holder, ModelLibrary.DefaultFor(key).size * Random.Range(0.85f, 1.15f), true,
                     Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), 0f, true, true);
             }
-            if (!model && def.id == "sprout" && lib.plants.Count > 0)
+            if (!model && def.id == "sprout" && lib.plants.Count > 0 && !Toy.Replaces("machine_sprout"))
             {
                 var prefab = lib.plants[Random.Range(0, lib.plants.Count)];
                 model = ModelFit.Spawn(prefab, holder, Random.Range(0.5f, 1.1f), true, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), 0.02f, true, true);

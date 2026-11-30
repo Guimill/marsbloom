@@ -1,13 +1,13 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace MarsBloom
 {
-    /// Victory cinematic: the astronaut reads a breathable atmosphere on the visor, takes the helmet off,
-    /// breathes Mars' air for the first time, closes their eyes... and opens them on an army of little
-    /// green men in spacesuits aiming laser rifles at them.
+    /// Victory cinematic: the astronaut reads a breathable atmosphere on the visor, takes the helmet off, breathes
+    /// Mars' air for the first time and breathes it out in a soap bubble that drifts up into the sky. Up there, from
+    /// orbit, Mars is wrapped in one giant bubble that swells out of the base until it holds the whole planet; and
+    /// a bubble man floats up to the camera to say hello.
     public class EndingSequence : MonoBehaviour
     {
         public static bool Running { get; private set; }
@@ -33,16 +33,25 @@ namespace MarsBloom
 
         // ----------------------------------------------------------- state
 
-        Transform cam, head;
-        PlayerMotor motor;
+        Transform cam;
+        Camera gameCamera;
         CameraFx camFx;
-        float baseFov;
         Canvas canvas;
         RawImage visor;
-        Image fog, black, lidTop, lidBottom;
-        Text hud, subtitle;
-        readonly List<AlienTrooper> troopers = new List<AlienTrooper>();
-        Transform army;
+        Image fog, black;
+        Text hud, speechText;
+        RectTransform speech;
+        Transform space, planet;
+        Mesh planetSphere;
+        Light sun;
+        /// Towards the light, in space: from the front, above and to the left of the planet.
+        static readonly Vector4 SpaceLight = new Vector4(-0.55f, 0.35f, -0.75f, 0f);
+        Camera spaceCam;
+        Material planetMat;
+        Vector3 planetCenter;
+        const float PlanetRadius = 40f;
+        static readonly Vector3 SpaceOrigin = new Vector3(0f, -15000f, 0f);
+        static readonly Color MarsRim = new Color(1f, 0.55f, 0.35f), LivingRim = new Color(0.55f, 0.85f, 1f);
 
         void Start() => StartCoroutine(Run());
 
@@ -51,11 +60,9 @@ namespace MarsBloom
             UI.Cinematic = true;
             UI.CheatOpen = false;
             UI.UpdateCursor();
-            motor = FindAnyObjectByType<PlayerMotor>();
-            var camera = Settings.GameCamera ? Settings.GameCamera : Camera.main;
-            cam = camera.transform;
-            head = cam.parent;
-            baseFov = camera.fieldOfView;
+            var motor = FindAnyObjectByType<PlayerMotor>();
+            gameCamera = Settings.GameCamera ? Settings.GameCamera : Camera.main;
+            cam = gameCamera.transform;
             camFx = cam.GetComponent<CameraFx>();
             BuildOverlay();
 
@@ -75,9 +82,10 @@ namespace MarsBloom
             Vector3 eye = spot + Vector3.up * 1.65f;
             Quaternion look = Quaternion.Euler(-12f, yaw, 0f);
             cam.SetPositionAndRotation(eye, look);
-            camera.fieldOfView = 70f;
+            gameCamera.fieldOfView = 70f;
+            BuildSpace();                                     // ready and waiting far below the map
 
-            yield return FadeImage(black, 1f, 0f, 1.6f);
+            yield return FadeImage(black, Color.black, 1f, 0f, 1.6f);
 
             // ---- the visor reads the air
             yield return Type(hud, "ANALYSE ATMOSPHÉRIQUE…\n" +
@@ -113,93 +121,142 @@ namespace MarsBloom
             visor.enabled = false;
             fog.color = Color.clear;
 
-            // ---- a long breath of Martian air
+            // ---- a long breath of Martian air...
             Sfx.Play(Sfx.Inhale, 1f, 0f);
             for (float t = 0f; t < 2.4f; t += Time.deltaTime)
             {
                 float k = Mathf.SmoothStep(0f, 1f, t / 2.4f);
                 cam.SetPositionAndRotation(eye + Vector3.up * 0.07f * k, look * Quaternion.Euler(-7f * k, 0f, 0f));
-                camera.fieldOfView = Mathf.Lerp(70f, 64f, k);
+                gameCamera.fieldOfView = Mathf.Lerp(70f, 64f, k);
                 yield return null;
             }
             yield return Wait(0.7f, null);
+
+            // ---- ...breathed out in a soap bubble, which swells in front of the face, lets go and drifts up
             Sfx.Play(Sfx.Exhale, 0.9f, 0f);
-            var breath = BreathFx();
-            for (float t = 0f; t < 2.2f; t += Time.deltaTime)
+            Vector3 mouth = cam.position + cam.forward * 0.26f - cam.up * 0.1f;
+            // (a fine sphere: right in front of the eyes, the coarse primitive's facets would show)
+            var breath = Art.MeshObject("BreathBubble", null, SoapFilm.FineSphere, SoapFilm.Tinted(new Color(0.9f, 0.97f, 1f)), mouth, Vector3.one * 0.01f).transform;
+            Art.NoShadows(breath.gameObject);
+            for (float t = 0f; t < 2f; t += Time.deltaTime)
             {
-                float k = Mathf.SmoothStep(0f, 1f, t / 2.2f);
-                // the cloud swells out of the mouth, strongest at the start of the breath
-                breath.transform.SetPositionAndRotation(cam.position + cam.forward * 0.22f + cam.up * -0.11f, Quaternion.LookRotation(cam.forward + cam.up * 0.05f));
-                var em = breath.emission;
-                em.rateOverTime = 90f * Mathf.Sin(Mathf.Clamp01(t / 1.7f) * Mathf.PI) * (1f - t / 2.6f);
+                float k = Mathf.SmoothStep(0f, 1f, t / 2f);
+                float wob = Mathf.Sin(t * 11f) * 0.04f * k;
+                float s = Mathf.Lerp(0.01f, 0.17f, k);                // radius
+                breath.localScale = new Vector3(s * (1f + wob), s * (1f - wob), s);
+                breath.position = mouth + cam.forward * s * 0.9f;
                 cam.SetPositionAndRotation(eye + Vector3.up * 0.07f * (1f - k), look * Quaternion.Euler(-7f * (1f - k), 0f, 0f));
-                camera.fieldOfView = Mathf.Lerp(64f, 70f, k);
+                gameCamera.fieldOfView = Mathf.Lerp(64f, 66f, k);
                 yield return null;
             }
-            Subtitle("");
-            Destroy(breath.gameObject, 4f);
-            { var em = breath.emission; em.rateOverTime = 0f; }
-
-            // ---- eyes close
-            for (float t = 0f; t < 1.5f; t += Time.deltaTime)
+            Sfx.Play(Sfx.Pop, 0.25f, 0.2f);
+            Vector3 drift = cam.forward * 0.35f + Vector3.up * 0.9f;
+            Quaternion from = cam.rotation;
+            for (float t = 0f; t < 3.4f; t += Time.deltaTime)
             {
-                float k = t / 1.5f;
-                SetLids(k * k);
-                cam.rotation = Quaternion.Slerp(look, Quaternion.Euler(6f, yaw, 0f), Mathf.SmoothStep(0f, 1f, k));
+                float k = Mathf.SmoothStep(0f, 1f, t / 3.4f);
+                breath.position += drift * Time.deltaTime * (0.6f + t);
+                float wob = Mathf.Sin(t * 7f) * 0.05f;
+                breath.localScale = new Vector3(0.17f * (1f + wob), 0.17f * (1f - wob), 0.17f);
+                // the eyes follow it up into the sky
+                var toBubble = Quaternion.LookRotation(breath.position - cam.position);
+                cam.rotation = Quaternion.Slerp(from, toBubble, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 2.2f)));
+                if (t > 2.4f) black.color = new Color(1f, 1f, 1f, Mathf.InverseLerp(2.4f, 3.4f, t));
                 yield return null;
             }
-            SetLids(1f);
-            look = Quaternion.Euler(6f, yaw, 0f);
-            cam.SetPositionAndRotation(eye, look);
-            SpawnArmy(spot, yaw);
-            yield return Wait(1.8f, null);
-            Sfx.Play(Sfx.Chatter, 0.25f, 0f);         // something whispers in the dark...
-            yield return Wait(1.4f, null);
+            black.color = Color.white;
+            Destroy(breath.gameObject);
 
-            // ---- eyes open (with a blink)
-            yield return Lids(1f, 0.6f, 0.35f);
-            yield return Lids(0.6f, 1f, 0.18f);
-            yield return Wait(0.25f, null);
-            foreach (var tr in troopers) tr.Aim(cam, 0f);
-            Sfx.Play(Sfx.Charge, 0.7f, 0f);
-            yield return Lids(1f, 0f, 0.7f);
-
-            // ---- they are everywhere: all around you, all around the lander
-            yield return Wait(0.4f, null);
-            Sfx.Play(Sfx.Thud, 0.5f, 0f);
-            cam.position = eye - cam.forward * 0.15f;           // startled step back
-            eye = cam.position;
-            foreach (var tr in troopers) tr.Hop(Random.Range(0f, 0.3f));
-            Sfx.Play(Sfx.Chatter, 0.8f, 0f);
-            yield return Wait(0.8f, null);
-
-            // slow full turn: the ring of furious Martians closes all the way round
-            const float pan = 7.5f;
-            for (float t = 0f; t < pan; t += Time.deltaTime)
+            // ---- from orbit: Mars, and the base's bubble swelling until it holds the whole planet
+            gameCamera.enabled = false;
+            RenderSettings.fog = false;
+            spaceCam.enabled = true;
+            Vector3 camHome = space.position;
+            yield return FadeImage(black, Color.white, 1f, 0f, 1.3f);
+            Vector3 n = new Vector3(-0.38f, 0.3f, -0.87f).normalized;           // the base, on the face we see
+            Vector3 basePoint = planetCenter + n * PlanetRadius;
+            var beacon = Art.Prim(PrimitiveType.Sphere, "Base", space, Art.Emissive(new Color(1f, 0.8f, 0.5f), new Color(6f, 4.5f, 2.5f)), basePoint - space.position, Vector3.one);
+            Art.NoShadows(beacon);
+            yield return Wait(1.4f, () => { SpaceDrift(camHome, 0f); beacon.transform.localScale = Vector3.one * (0.9f + 0.35f * Mathf.Sin(Time.time * 6f)); });
+            // the planet's bubble: the fine sphere of the planet itself, a few broad colour bands drifting over the film
+            // (the film's usual bands, one every 5 m, would stripe a bubble this size like a bauble)
+            var shellMat = new Material(Art.A.bubbleMaterial) { name = "PlanetBubble" };
+            shellMat.SetColor("_Tint", new Color(0.82f, 0.95f, 1f));
+            shellMat.SetFloat("_BandScale", 0.012f);
+            shellMat.SetFloat("_BandSpeed", 0.05f);
+            var shell = Art.MeshObject("GiantBubble", space, planetSphere, shellMat, basePoint - space.position, Vector3.one * 0.3f).transform;
+            Art.NoShadows(shell.gameObject);
+            Sfx.Play(Sfx.Inhale, 0.8f, 0f);
+            const float grow = 7.5f;
+            for (float t = 0f; t < grow; t += Time.deltaTime)
             {
-                float k = Mathf.SmoothStep(0f, 1f, t / pan);
-                cam.SetPositionAndRotation(eye, Quaternion.Euler(4f + Mathf.Sin(k * Mathf.PI * 2f) * 3f, yaw + 360f * k, 0f));
-                if (Mathf.Repeat(t, 1.6f) < Time.deltaTime) Sfx.Play(Sfx.Chatter, 0.5f, 0.2f);
+                float k = Mathf.SmoothStep(0f, 1f, t / grow);
+                float r = Mathf.Lerp(0.3f, PlanetRadius * 1.13f, k);
+                shell.position = Vector3.Lerp(basePoint, planetCenter, k);
+                float wob = Mathf.Sin(t * 3.2f) * 0.012f * (1f - k * 0.6f);
+                shell.localScale = new Vector3(r * (1f + wob), r * (1f - wob), r);       // (unit-radius sphere)
+                // under the closing film the planet's rim turns from dust to sky
+                planetMat.SetColor("_RimColor", Color.Lerp(MarsRim, LivingRim, Mathf.InverseLerp(0.55f, 1f, k)));
+                beacon.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0f, Mathf.InverseLerp(0.1f, 0.4f, k));
+                SpaceDrift(camHome, k * 22f);
                 yield return null;
             }
-            foreach (var tr in troopers) tr.Enrage(Random.Range(0f, 0.5f));
-            look = Quaternion.Euler(4f, yaw, 0f);
-            System.Action tremble = () => cam.SetPositionAndRotation(eye + Random.insideUnitSphere * 0.003f, look);
+            Destroy(beacon);
+            Sfx.Play(Sfx.Fanfare, 0.55f, 0f);
+            yield return Wait(1.6f, () => { SpaceDrift(camHome, 22f); Breathe(shell, PlanetRadius * 1.13f); });
 
-            // no words: just the circle of rifles, the hum of the charging lasers, and the realisation
-            Sfx.Play(Sfx.Charge, 0.8f, 0f);
-            yield return Wait(2.2f, tremble);
-            Sfx.Play(Sfx.Chatter, 0.6f, 0.2f);
-            yield return Wait(2.4f, tremble);
-            Sfx.Play(Sfx.Charge, 1f, 0.1f);
-            yield return Wait(1.6f, tremble);
-            Sfx.Play(Sfx.Zap, 0.7f, 0f);
-            black.color = Color.black;                        // hard cut
+            // ---- a bubble man floats in from the dark, right up to the camera, and says hello
+            var man = BubbleMan(out var waveArm);
+            Vector3 manFrom = space.position + new Vector3(60f, -12f, 30f), manTo = space.position + new Vector3(6.2f, -2.5f, -8f);
+            Sfx.Play(Sfx.Whoosh, 0.4f, 0f);
+            for (float t = 0f; t < 3.4f; t += Time.deltaTime)
+            {
+                float k = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 3.4f), 3f);
+                man.position = Vector3.Lerp(manFrom, manTo, k) + Vector3.up * Mathf.Sin(t * 2.2f) * 0.2f;
+                man.rotation = Quaternion.LookRotation(ToCamera(man)) * Quaternion.Euler(0f, 0f, Mathf.Sin(t * 1.7f) * 4f - 14f * (1f - k));
+                waveArm.localRotation = Quaternion.Euler(0f, 0f, -70f * (1f - k));
+                SpaceDrift(camHome, 22f);
+                Breathe(shell, PlanetRadius * 1.13f);
+                yield return null;
+            }
+            float wave = 0f;
+            System.Action alive = () =>
+            {
+                wave += Time.deltaTime;
+                man.position = manTo + Vector3.up * Mathf.Sin(Time.time * 2.2f) * 0.2f;
+                man.rotation = Quaternion.LookRotation(ToCamera(man)) * Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 1.7f) * 4f);
+                waveArm.localRotation = Quaternion.Euler(0f, 0f, 20f * Mathf.Clamp01(wave * 3f) + Mathf.Sin(wave * 9f) * 24f * Mathf.Clamp01(wave * 2f));
+                float wob = Mathf.Sin(Time.time * 4f) * 0.025f;
+                man.localScale = new Vector3(1f + wob, 1f - wob, 1f);
+                SpaceDrift(camHome, 22f);
+                Breathe(shell, PlanetRadius * 1.13f);
+                PlaceSpeech(man);
+            };
+            yield return Wait(0.6f, alive);
+            // "Bonjour !" in a speech bubble that blows up beside his head... and pops once it is said
+            speechText.text = "Bonjour !";
+            Sfx.Play(Sfx.Pop, 0.5f, 0.35f);
+            for (float t = 0f; t < 0.4f; t += Time.deltaTime)
+            {
+                float k = t / 0.4f;
+                speech.localScale = Vector3.one * (k < 0.7f ? Mathf.Lerp(0f, 1.12f, k / 0.7f) : Mathf.Lerp(1.12f, 1f, (k - 0.7f) / 0.3f));
+                alive();
+                yield return null;
+            }
+            speech.localScale = Vector3.one;
+            yield return Wait(3.6f, alive);
+            Sfx.Play(Sfx.Pop, 0.6f, 0.3f);
+            for (float t = 0f; t < 0.12f; t += Time.deltaTime) { speech.localScale = Vector3.one * (1f + t * 2.5f); alive(); yield return null; }
+            speech.gameObject.SetActive(false);
+            yield return Wait(1.8f, alive);
+            for (float t = 0f; t < 1.8f; t += Time.deltaTime) { alive(); black.color = new Color(0f, 0f, 0f, t / 1.8f); yield return null; }
+            black.color = Color.black;
 
             d.endingSeen = true;
             Game.I.Save();
-            if (army) Destroy(army.gameObject);
-            yield return Wait(1.5f, null);
+            gameCamera.enabled = true;                       // under the black: the space set goes, the game camera is back
+            if (space) Destroy(space.gameObject);
+            yield return Wait(1.2f, null);
             yield return Credits();
             // the mission report: free play (straight back into the saved game) or the title screen
             int choice = -1;
@@ -214,6 +271,17 @@ namespace MarsBloom
             UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
         }
 
+        Vector3 ToCamera(Transform t) => (spaceCam.transform.position - t.position).normalized;
+
+        /// Keeps the speech bubble over the bubble man's head.
+        void PlaceSpeech(Transform man)
+        {
+            Vector3 sp = spaceCam.WorldToScreenPoint(man.TransformPoint(new Vector3(0f, 6.35f, 0f)));
+            if (sp.z <= 0f) return;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)canvas.transform, sp, null, out var local))
+                speech.anchoredPosition = local;
+        }
+
         /// Scrolling end credits over black; Space / Enter / Escape / click speeds them up.
         IEnumerator Credits()
         {
@@ -222,11 +290,11 @@ namespace MarsBloom
                 $"<size=110><color=#{UI.Hex(UI.Orange)}><b>MARS BLOOM</b></color></size>\n\n\n" +
                 $"{H("Conception & direction")}\nToi\n\n" +
                 $"{H("Programmation & intégration")}\nCréé avec l'aide de Claude (Anthropic)\n\n" +
-                $"{H("Modèles 3D")}\nMachines, vaisseau et rovers modelés en code\nRoches et plantes : scans Poly Haven (CC0)\nArtefacts : Stable Fast 3D via ComfyUI · Powered by Stability AI\n\n" +
+                $"{H("Modèles 3D")}\nMachines, vaisseau, rovers, épaves et arbres à bulles modelés en code\nRoches et plantes : scans Poly Haven (CC0)\nArtefacts : Stable Fast 3D via ComfyUI · Powered by Stability AI\n\n" +
                 $"{H("Moteur")}\nUnity {Application.unityVersion} · Universal Render Pipeline · glTFast\n\n" +
                 $"{H("Sons")}\nSynthétisés en temps réel par le jeu\n\n" +
-                $"{H("Les Martiens")}\nToujours très en colère\n\n\n\n" +
-                "<i>Mars est respirable… pour nous.</i>\n\n\n\n\n" +
+                $"{H("L'homme bulle")}\nLui-même\n\n\n\n" +
+                "<i>Mars respire. Elle fait même des bulles.</i>\n\n\n\n\n" +
                 "Merci d'avoir joué.";
             var roll = UI.Label(canvas.transform, text, 30, UI.Text, TextAnchor.UpperCenter);
             var r = roll.rectTransform;
@@ -254,50 +322,162 @@ namespace MarsBloom
                 look * Quaternion.Euler(Mathf.Sin(t * 0.7f) * 0.6f, Mathf.Sin(t * 0.5f) * 0.8f, 0f));
         }
 
-        // ------------------------------------------------------------ army
-
-        static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
-
-        /// Rings of Martians around the astronaut, and a much bigger ring around the whole lander.
-        void SpawnArmy(Vector3 spot, float yaw)
+        /// The orbit camera: a slow pull back (by `back` metres) and the faintest sway.
+        void SpaceDrift(Vector3 home, float back)
         {
-            army = new GameObject("MartianArmy").transform;
-            var b = World.I.Builder;
-            Vector3 headPos = spot + Vector3.up * 1.6f;
-            Vector3 ship = b.ShipPos;
-            void Add(Vector3 xz, float scale, bool close)
+            float t = Time.time;
+            spaceCam.transform.SetPositionAndRotation(home + new Vector3(Mathf.Sin(t * 0.21f) * 0.6f, Mathf.Sin(t * 0.17f) * 0.4f, -back),
+                Quaternion.LookRotation(planetCenter + new Vector3(10f, 0f, 0f) - (home + new Vector3(0f, 0f, -back))));
+            if (planet) planet.Rotate(0f, 1.2f * Time.deltaTime, 0f, Space.Self);
+            // the game's sun shines from where the planet is lit, so the bubbles' highlights agree with it (set after
+            // the day cycle has turned it this frame: coroutines resume after Update)
+            if (sun)
             {
-                Vector3 p = b.Ground(xz.x, xz.z);
-                var tr = AlienTrooper.Spawn(army, p, headPos, scale, close);
-                troopers.Add(tr);
+                sun.transform.rotation = Quaternion.LookRotation(-((Vector3)SpaceLight).normalized);
+                sun.intensity = 0.55f;          // a soft glint on the films, not a blinding blob
             }
-            // the leader, right in front
-            Vector3 fwd = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
-            Add(spot + fwd * 3.4f, 1.15f, true);
-            // tight rings around the player
-            float[] radii = { 4.6f, 6.4f, 8.3f };
-            int[] counts = { 13, 19, 25 };
-            for (int r = 0; r < radii.Length; r++)
-                for (int i = 0; i < counts[r]; i++)
-                {
-                    float a = (i + (r % 2) * 0.5f) / counts[r] * 360f + yaw + Random.Range(-3f, 3f);
-                    Vector3 off = Quaternion.Euler(0f, a, 0f) * Vector3.forward * (radii[r] + Random.Range(-0.3f, 0.3f));
-                    if (r == 0 && Vector3.Angle(off, fwd) < 18f) continue;          // leave the leader's spot
-                    Add(spot + off, Random.Range(0.9f, 1.08f), true);
-                }
-            // and the lander itself is surrounded
-            float[] big = { 37f, 43f };
-            for (int r = 0; r < big.Length; r++)
+        }
+
+        static void Breathe(Transform shell, float r)
+        {
+            float wob = Mathf.Sin(Time.time * 1.6f) * 0.006f;
+            shell.localScale = new Vector3(r * (1f + wob), r * (1f - wob), r);
+        }
+
+        // ----------------------------------------------------------- space
+
+        /// Mars from orbit, far below the map: the title screen's planet (same shader, atmosphere, star field),
+        /// seen from its own camera, which takes over when the breath bubble has floated away.
+        void BuildSpace()
+        {
+            space = new GameObject("EndingSpace").transform;
+            space.position = SpaceOrigin;
+            var camGo = new GameObject("EndingCamera");
+            camGo.transform.SetParent(space, false);
+            spaceCam = camGo.AddComponent<Camera>();
+            spaceCam.clearFlags = CameraClearFlags.SolidColor;
+            spaceCam.backgroundColor = new Color(0.004f, 0.005f, 0.012f);
+            spaceCam.fieldOfView = 45f;
+            spaceCam.nearClipPlane = 0.3f;
+            spaceCam.farClipPlane = 3000f;
+            spaceCam.allowHDR = true;
+            var data = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(spaceCam);
+            data.renderPostProcessing = true;
+            data.antialiasing = UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            spaceCam.enabled = false;
+
+            planetCenter = space.position + new Vector3(0f, 0f, 150f);
+            var tilt = new GameObject("PlanetTilt").transform;
+            tilt.SetParent(space, false);
+            tilt.position = planetCenter;
+            tilt.rotation = Quaternion.Euler(0f, 0f, -20f);
+            var sphere = planetSphere = TitleScreen.SphereMesh(128, 64);
+            Vector4 light = SpaceLight;
+            sun = RenderSettings.sun;
+            if (!sun) foreach (var l in FindObjectsByType<Light>(FindObjectsInactive.Exclude)) if (l.type == LightType.Directional) { sun = l; break; }
+            planetMat = new Material(Shader.Find("MarsBloom/MenuPlanet") ?? Shader.Find("Universal Render Pipeline/Unlit"));
+            planetMat.SetTexture("_MainTex", TitleScreen.MarsTexture());
+            planetMat.SetVector("_LightDir", light);
+            planetMat.SetColor("_RimColor", MarsRim);
+            planet = Art.MeshObject("Mars", tilt, sphere, planetMat, Vector3.zero, Vector3.one * PlanetRadius).transform;
+            planet.localRotation = Quaternion.Euler(0f, 140f, 0f);
+            var atmoShader = Shader.Find("MarsBloom/MenuAtmosphere");
+            if (atmoShader)
             {
-                int n = Mathf.RoundToInt(2f * Mathf.PI * big[r] / 2.6f);
-                for (int i = 0; i < n; i++)
-                {
-                    float a = (i + 0.5f * r) / n * 360f + Random.Range(-1f, 1f);
-                    Vector3 p = ship + Quaternion.Euler(0f, a, 0f) * Vector3.forward * (big[r] + Random.Range(-0.6f, 0.6f));
-                    if (Vector3.Distance(Flat(p), Flat(spot)) < 10f) continue;       // the inner rings cover this
-                    Add(p, Random.Range(0.9f, 1.1f), false);
-                }
+                var atmo = new Material(atmoShader);
+                atmo.SetVector("_LightDir", light);
+                atmo.SetVector("_Center", planetCenter);
+                atmo.SetFloat("_PlanetRadius", PlanetRadius);
+                atmo.SetFloat("_ShellRadius", PlanetRadius * 1.11f);
+                Art.MeshObject("Atmosphere", tilt, sphere, atmo, Vector3.zero, Vector3.one * PlanetRadius * 1.11f);
             }
+
+            // the star field
+            var stars = Art.Particles("Stars", space, Vector3.zero, Color.white, 0f, 1f, 0f, 1f, 0f);
+            var main = stars.main;
+            main.maxParticles = 3000;
+            main.startLifetime = 1e6f;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;     // (kept simulating: still, but its bounds stay right)
+            var col = stars.colorOverLifetime; col.enabled = false;
+            var sz = stars.sizeOverLifetime; sz.enabled = false;
+            var rnd = new System.Random(7);
+            float R() => (float)rnd.NextDouble();
+            var ep = new ParticleSystem.EmitParams();
+            for (int i = 0; i < 2200; i++)
+            {
+                var v = new Vector3(R() * 2f - 1f, R() * 2f - 1f, R() * 2f - 1f);
+                if (v.sqrMagnitude < 0.01f || v.sqrMagnitude > 1f || v.normalized.z < -0.2f) continue;
+                ep.position = space.position + v.normalized * 1200f;
+                float bright = Mathf.Pow(R(), 6f);
+                ep.startSize = 1.6f + bright * 8f;
+                float tint = R();
+                Color c = tint < 0.15f ? new Color(0.7f, 0.8f, 1f) : tint > 0.9f ? new Color(1f, 0.85f, 0.65f) : Color.white;
+                c *= 0.55f + 0.45f * R() + bright * 2.5f;
+                c.a = 1f;
+                ep.startColor = c;
+                stars.Emit(ep, 1);
+            }
+            Art.SetLayer(space.gameObject, 0);
+        }
+
+        /// A soap bubble (the bubble film shader) with its own tint.
+        static Transform BubbleSphere(string name, Transform parent, Vector3 pos, float diameter, Color tint)
+        {
+            var go = Art.Prim(PrimitiveType.Sphere, name, parent, Art.A.bubbleMaterial, Vector3.zero, Vector3.one * diameter);
+            go.transform.position = pos;
+            Art.NoShadows(go);
+            var mpb = new MaterialPropertyBlock();
+            mpb.SetColor("_Tint", tint);
+            go.GetComponent<MeshRenderer>().SetPropertyBlock(mpb);
+            return go.transform;
+        }
+
+        /// The bubble man: a round body and a big round head of soap film, arms and legs of smaller bubbles, two
+        /// dark eyes, a smile of beads, pink cheeks; the right arm hangs from a shoulder that waves.
+        Transform BubbleMan(out Transform waveArm)
+        {
+            var root = new GameObject("BubbleMan").transform;
+            root.SetParent(space, true);
+            Color skin = new Color(0.78f, 0.95f, 1f);
+            Transform B(Transform p, Vector3 at, Vector3 size, Color c)
+            {
+                var t = BubbleSphere("Bubble", p, Vector3.zero, 1f, c);
+                t.localPosition = at;
+                t.localScale = size;
+                return t;
+            }
+            B(root, new Vector3(0f, 2.6f, 0f), new Vector3(2.1f, 2.6f, 1.9f), skin);                   // body
+            B(root, new Vector3(0f, 4.75f, 0f), Vector3.one * 1.9f, skin);                              // head
+            for (int s = -1; s <= 1; s += 2)
+            {
+                for (int k = 0; k < 2; k++) B(root, new Vector3(s * 0.55f, 1.15f - k * 0.62f, 0f), Vector3.one * (0.78f - k * 0.08f), skin);   // legs
+                B(root, new Vector3(s * 0.62f, 0.2f, 0.18f), new Vector3(0.7f, 0.42f, 0.9f), skin);      // feet
+            }
+            // the left arm hangs, the right one waves
+            for (int k = 0; k < 3; k++) B(root, new Vector3(-1.25f - k * 0.22f, 3.35f - k * 0.55f, 0f), Vector3.one * (0.62f - k * 0.05f), skin);
+            B(root, new Vector3(-1.85f, 1.75f, 0.05f), Vector3.one * 0.6f, skin);
+            waveArm = new GameObject("Shoulder").transform;
+            waveArm.SetParent(root, false);
+            waveArm.localPosition = new Vector3(1.05f, 3.45f, 0f);
+            for (int k = 0; k < 3; k++) B(waveArm, new Vector3(0.35f + k * 0.3f, 0.3f + k * 0.42f, 0f), Vector3.one * (0.62f - k * 0.05f), skin);
+            B(waveArm, new Vector3(1.32f, 1.62f, 0f), Vector3.one * 0.66f, skin);                       // the waving hand
+            // eyes and smile: the only opaque bits, facing the camera (local +Z)
+            var ink = Art.Lit(new Color(0.06f, 0.07f, 0.1f), 0.9f, 0.2f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var eye = Art.Prim(PrimitiveType.Sphere, "Eye", root, ink, new Vector3(s * 0.35f, 5.0f, 0.83f), new Vector3(0.32f, 0.44f, 0.14f));
+                Art.NoShadows(eye);
+                var glint = Art.Prim(PrimitiveType.Sphere, "Glint", root, Art.Emissive(Color.white, new Color(2f, 2f, 2f)), new Vector3(s * 0.35f + 0.06f, 5.1f, 0.9f), Vector3.one * 0.09f);
+                Art.NoShadows(glint);
+            }
+            // a wide smile of beads that touch: one line
+            for (int k = 0; k < 9; k++)
+            {
+                float x = -0.44f + k * 0.11f;
+                var bead = Art.Prim(PrimitiveType.Sphere, "Smile", root, ink, new Vector3(x, 4.4f + 0.95f * x * x, 0.88f - x * x * 0.3f), Vector3.one * 0.14f);
+                Art.NoShadows(bead);
+            }
+            return root;
         }
 
         void Cleanup()
@@ -333,47 +513,61 @@ namespace MarsBloom
 
             fog = UI.Panel(root, "Fog", Color.clear); fog.sprite = null; fog.rectTransform.Stretch(); fog.raycastTarget = false;
 
-            var lidTex = LidTexture();
-            lidTop = UI.Panel(root, "LidTop", Color.black); lidTop.sprite = Sprite.Create(lidTex, new Rect(0, 0, lidTex.width, lidTex.height), new Vector2(0.5f, 0.5f));
-            lidTop.type = Image.Type.Simple; lidTop.raycastTarget = false;
-            lidTop.rectTransform.anchorMin = new Vector2(0f, 1f); lidTop.rectTransform.anchorMax = new Vector2(1f, 1f);
-            lidTop.rectTransform.pivot = new Vector2(0.5f, 1f);
-            lidBottom = UI.Panel(root, "LidBottom", Color.black); lidBottom.sprite = lidTop.sprite;
-            lidBottom.type = Image.Type.Simple; lidBottom.raycastTarget = false;
-            lidBottom.rectTransform.anchorMin = Vector2.zero; lidBottom.rectTransform.anchorMax = new Vector2(1f, 0f);
-            lidBottom.rectTransform.pivot = new Vector2(0.5f, 1f);
-            lidBottom.rectTransform.localScale = new Vector3(1f, -1f, 1f);
-            SetLids(0f);
-
-            subtitle = UI.Label(root, "", 30, UI.Text, TextAnchor.MiddleCenter, FontStyle.Italic);
-            subtitle.rectTransform.anchorMin = new Vector2(0f, 0f); subtitle.rectTransform.anchorMax = new Vector2(1f, 0f);
-            subtitle.rectTransform.pivot = new Vector2(0.5f, 0f);
-            subtitle.rectTransform.anchoredPosition = new Vector2(0f, 110f);
-            subtitle.rectTransform.sizeDelta = new Vector2(-120f, 80f);       // full width minus 60 px each side
+            // the bubble man's speech bubble: a real bubble, an oval with a blue rim, its tail two little round bubbles
+            // going down to his head
+            Color balloon = new Color(0.94f, 0.98f, 1f, 0.94f);
+            var oval = UI.Panel(root, "Speech", balloon);
+            oval.sprite = Disc;
+            oval.type = Image.Type.Simple;
+            speech = oval.rectTransform;
+            speech.anchorMin = speech.anchorMax = new Vector2(0.5f, 0.5f);
+            speech.pivot = new Vector2(0.5f, 0f);              // centred over his head
+            speech.sizeDelta = new Vector2(360f, 132f);
+            var rim = speech.gameObject.AddComponent<Outline>();
+            rim.effectColor = new Color(0.5f, 0.78f, 1f, 0.9f);
+            rim.effectDistance = new Vector2(3f, -3f);
+            for (int i = 0; i < 2; i++)
+            {
+                var dot = UI.Panel(speech, "Tail", balloon);
+                dot.sprite = Disc;
+                dot.type = Image.Type.Simple;
+                var dr = dot.rectTransform;
+                dr.anchorMin = dr.anchorMax = new Vector2(0.5f, 0f);
+                dr.sizeDelta = Vector2.one * (i == 0 ? 32f : 19f);
+                dr.anchoredPosition = i == 0 ? new Vector2(14f, -10f) : new Vector2(-2f, -36f);
+                var dotRim = dot.gameObject.AddComponent<Outline>();
+                dotRim.effectColor = rim.effectColor;
+                dotRim.effectDistance = new Vector2(2f, -2f);
+            }
+            speechText = UI.Label(speech, "", 46, new Color(0.1f, 0.16f, 0.32f), TextAnchor.MiddleCenter, FontStyle.Bold, false);
+            speechText.rectTransform.Stretch();
+            speech.localScale = Vector3.zero;
 
             black = UI.Panel(root, "Black", Color.clear); black.sprite = null; black.rectTransform.Stretch(); black.raycastTarget = false;
         }
 
-        void SetLids(float closed)
+        static Sprite disc;
+        /// A smooth-edged white disc (the speech bubble and its tail).
+        static Sprite Disc
         {
-            // each lid covers a bit more than half the screen when closed (soft edges overlap)
-            float h = 1080f * 1.05f * closed;
-            lidTop.rectTransform.anchoredPosition = Vector2.zero;
-            lidTop.rectTransform.sizeDelta = new Vector2(0f, h);
-            lidBottom.rectTransform.anchoredPosition = Vector2.zero;
-            lidBottom.rectTransform.sizeDelta = new Vector2(0f, h);
-            lidTop.enabled = lidBottom.enabled = closed > 0.001f;
-            var c = Color.Lerp(Color.black, new Color(0.09f, 0.015f, 0.01f), Mathf.InverseLerp(0.8f, 1f, closed));
-            lidTop.color = lidBottom.color = c;
+            get
+            {
+                if (disc) return disc;
+                const int n = 128;
+                var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                var px = new Color[n * n];
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float d = new Vector2(x + 0.5f - n * 0.5f, y + 0.5f - n * 0.5f).magnitude;
+                        px[y * n + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(n * 0.5f - 1f - d));
+                    }
+                tex.SetPixels(px);
+                tex.Apply();
+                disc = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+                return disc;
+            }
         }
-
-        IEnumerator Lids(float from, float to, float time)
-        {
-            for (float t = 0f; t < time; t += Time.deltaTime) { SetLids(Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / time))); yield return null; }
-            SetLids(to);
-        }
-
-        void Subtitle(string s) => subtitle.text = s;
 
         static IEnumerator Type(Text t, string s, float perChar)
         {
@@ -402,16 +596,10 @@ namespace MarsBloom
             for (float t = 0f; t < time; t += Time.deltaTime) { each?.Invoke(); yield return null; }
         }
 
-        static IEnumerator FadeImage(Image img, float from, float to, float time)
+        static IEnumerator FadeImage(Image img, Color c, float from, float to, float time)
         {
-            for (float t = 0f; t < time; t += Time.deltaTime) { img.color = new Color(0f, 0f, 0f, Mathf.Lerp(from, to, t / time)); yield return null; }
-            img.color = new Color(0f, 0f, 0f, to);
-        }
-
-        static IEnumerator FadeGroup(CanvasGroup g, float from, float to, float time)
-        {
-            for (float t = 0f; t < time; t += Time.deltaTime) { g.alpha = Mathf.Lerp(from, to, t / time); yield return null; }
-            g.alpha = to;
+            for (float t = 0f; t < time; t += Time.deltaTime) { img.color = new Color(c.r, c.g, c.b, Mathf.Lerp(from, to, t / time)); yield return null; }
+            img.color = new Color(c.r, c.g, c.b, to);
         }
 
         /// Helmet visor seen from inside: dark padded rim, faint blue glass tint, a reflection streak.
@@ -425,7 +613,8 @@ namespace MarsBloom
                 {
                     float u = (x + 0.5f) / W * 2f - 1f, v = (y + 0.5f) / H * 2f - 1f;
                     float e = Mathf.Pow(Mathf.Pow(Mathf.Abs(u) * 1.02f, 3f) + Mathf.Pow(Mathf.Abs(v) * 1.08f, 3f), 1f / 3f);
-                    float rim = Mathf.SmoothStep(0.88f, 1.0f, e);
+                    // (Mathf.SmoothStep(a, b, t) blends from a to b: it is not an edge, and made the whole glass 88 % dark)
+                    float re = Mathf.InverseLerp(0.88f, 1.0f, e), rim = re * re * (3f - 2f * re);
                     Color glass = new Color(0.55f, 0.75f, 1f, 0.07f);
                     float streak = Mathf.Exp(-Mathf.Pow((u + v * 0.6f + 0.55f) * 9f, 2f)) * Mathf.Clamp01(1f - e) * 0.13f;
                     Color c = Color.Lerp(glass, new Color(0.08f, 0.09f, 0.11f, 0.97f), rim);
@@ -437,204 +626,5 @@ namespace MarsBloom
             tex.Apply();
             return tex;
         }
-
-        /// Eyelid with a curved edge: the lid comes down further in the middle than at the corners, so the two
-        /// lids leave an almond-shaped opening (texture row 0 = the lid's edge side). White so the Image tints it.
-        static Texture2D LidTexture()
-        {
-            const int W = 256, H = 128;
-            var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            var px = new Color[W * H];
-            for (int y = 0; y < H; y++)
-                for (int x = 0; x < W; x++)
-                {
-                    float u = x / (W - 1f) * 2f - 1f, v = y / (H - 1f);
-                    float edge = 0.42f * Mathf.Pow(Mathf.Abs(u), 1.6f);        // 0 in the middle, high at the corners
-                    float a = Mathf.SmoothStep(0f, 1f, (v - edge) / 0.07f);
-                    float lash = Mathf.Clamp01(1f - (v - edge) / 0.05f) * a;     // darker rim along the lash line
-                    px[y * W + x] = new Color(1f - lash * 0.6f, 1f - lash * 0.6f, 1f - lash * 0.6f, a);
-                }
-            tex.SetPixels(px);
-            tex.Apply();
-            return tex;
-        }
-
-        /// Condensation cloud for the first breath of Martian air.
-        static ParticleSystem BreathFx()
-        {
-            var ps = Art.Particles("Breath", null, Vector3.zero, new Color(1f, 1f, 1f, 0.32f), 0f, 0.09f, 0.9f, 1.8f, -0.03f);
-            var main = ps.main;
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 1.2f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.12f);
-            main.startLifetime = new ParticleSystem.MinMaxCurve(1.3f, 2.2f);
-            main.maxParticles = 400;
-            var sh = ps.shape; sh.angle = 22f; sh.radius = 0.02f;
-            var sz = ps.sizeOverLifetime;
-            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.6f, 1f, 6f));
-            var vel = ps.limitVelocityOverLifetime; vel.enabled = true; vel.limit = 0.35f; vel.dampen = 0.08f;
-            var noise = ps.noise; noise.enabled = true; noise.strength = 0.25f; noise.frequency = 1.4f; noise.scrollSpeed = 0.6f;
-            var col = ps.colorOverLifetime;
-            var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.95f, 0.95f, 1f), 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.12f), new GradientAlphaKey(0.35f, 0.6f), new GradientAlphaKey(0f, 1f) });
-            col.color = g;
-            ps.GetComponent<ParticleSystemRenderer>().sortingFudge = -10f;
-            return ps;
-        }
     }
-
-    /// One little green soldier: idle bobbing, a startled hop, then a laser sight on the camera.
-    public class AlienTrooper : MonoBehaviour
-    {
-        Transform body, beam, aimAt, dot;
-        Renderer dotR;
-        Vector3 muzzleLocal;
-        float phase, hopAt = -1f, aimFrom = -1f, rageFrom = -1f, nextHop;
-        public bool Aiming => aimAt;
-        MaterialPropertyBlock mpb;
-        Renderer beamR;
-
-        public const float GlbYaw = 180f;   // SF3D models face -Z once imported
-
-        public static AlienTrooper Spawn(Transform parent, Vector3 ground, Vector3 faceTarget, float scale, bool shadows)
-        {
-            var go = new GameObject("Alien");
-            go.transform.SetParent(parent, false);
-            go.transform.position = ground;
-            Vector3 to = faceTarget - ground; to.y = 0f;
-            go.transform.rotation = Quaternion.LookRotation(to.normalized) * Quaternion.Euler(0f, Random.Range(-6f, 6f), 0f);
-            go.transform.localScale = Vector3.one * scale;
-            var a = go.AddComponent<AlienTrooper>();
-            a.body = new GameObject("Body").transform;
-            a.body.SetParent(go.transform, false);
-            a.phase = Random.Range(0f, 10f);
-
-            var model = ModelLibrary.Spawn("npc_alien", a.body);
-            if (model)
-            {
-                model.localRotation = Quaternion.Euler(0f, GlbYaw, 0f);
-                // the generated figures come unarmed: give each one a ray rifle held across the chest
-                var bb = ModelFit.LocalBounds(a.body, model);
-                a.muzzleLocal = Rifle(a.body, bb.min.y + bb.size.y * 0.36f, bb.max.z - bb.size.z * 0.15f, bb.size.y / 1.25f);
-            }
-            else a.muzzleLocal = BuildProcedural(a.body);
-            if (!shadows) Art.NoShadows(go);
-            return a;
-        }
-
-        public void Hop(float delay) => hopAt = Time.time + delay;
-
-        /// Furious: stamping, shaking the rifle, hopping with rage.
-        public void Enrage(float delay) { rageFrom = Time.time + delay; nextHop = rageFrom + Random.Range(0.2f, 1.2f); }
-
-        public void Aim(Transform target, float delay)
-        {
-            aimAt = target;
-            aimFrom = Time.time + delay;
-        }
-
-        void Update()
-        {
-            float t = Time.time + phase;
-            float hop = 0f;
-            if (hopAt > 0f && Time.time > hopAt)
-            {
-                float k = (Time.time - hopAt) / 0.35f;
-                hop = k < 1f ? Mathf.Sin(k * Mathf.PI) * 0.22f : 0f;
-            }
-            float rage = rageFrom > 0f ? Mathf.Clamp01((Time.time - rageFrom) * 2f) : 0f;
-            if (rage > 0f && Time.time > nextHop) { hopAt = Time.time; nextHop = Time.time + Random.Range(0.7f, 1.6f); }
-            float stomp = Mathf.Abs(Mathf.Sin(t * (2.2f + 9f * rage))) * (0.025f + 0.04f * rage);
-            body.localPosition = Vector3.up * (stomp + hop);
-            body.localRotation = Quaternion.Euler(Mathf.Sin(t * 13f) * 6f * rage, Mathf.Sin(t * 0.8f) * 3f + Mathf.Sin(t * 17f) * 5f * rage,
-                Mathf.Sin(t * 1.7f) * 2f + Mathf.Sin(t * 11f) * 7f * rage);
-
-            if (aimAt && Time.time > aimFrom)
-            {
-                if (!beam)
-                {
-                    beam = Art.Prim(PrimitiveType.Cylinder, "LaserSight", transform, Art.A.glowMaterial, Vector3.zero, Vector3.one).transform;
-                    Art.NoShadows(beam.gameObject);
-                    beamR = beam.GetComponent<Renderer>();
-                    mpb = new MaterialPropertyBlock();
-                    if (Random.value < 0.03f) Sfx.Play(Sfx.Beep, 0.08f, 0.3f);
-                    dot = Art.Prim(PrimitiveType.Sphere, "LaserDot", null, Art.A.glowMaterial, Vector3.zero, Vector3.one * 0.03f).transform;
-                    dot.SetParent(transform, true);
-                    Art.NoShadows(dot.gameObject);
-                    dotR = dot.GetComponent<Renderer>();
-                }
-                Vector3 from = body.TransformPoint(muzzleLocal);
-                // every sight stops on the astronaut's chest, trembling a little
-                Vector3 to = aimAt.position + Vector3.down * 0.42f + new Vector3(Mathf.PerlinNoise(t, 0f) - 0.5f, (Mathf.PerlinNoise(0f, t) - 0.5f) * 0.6f, Mathf.PerlinNoise(t, t) - 0.5f) * 0.22f;
-                to -= (to - body.TransformPoint(muzzleLocal)).normalized * 0.14f;   // stop on the suit's surface, not inside it
-                beam.position = (from + to) * 0.5f;
-                beam.up = (to - from).normalized;
-                float w = 0.012f + 0.004f * Mathf.Sin(t * 40f);
-                beam.localScale = new Vector3(w / transform.localScale.x, Vector3.Distance(from, to) * 0.5f / transform.localScale.x, w / transform.localScale.x);
-                mpb.SetColor("_Color", new Color(5f, 0.25f, 0.2f) * Mathf.Clamp01((Time.time - aimFrom) * 4f));
-                dot.position = to;
-                dot.localScale = Vector3.one * 0.035f / transform.localScale.x;
-                dotR.SetPropertyBlock(mpb);
-                beamR.SetPropertyBlock(mpb);
-            }
-        }
-
-        /// Chunky ray rifle pointing along +Z, its stock at (0, y, z). Returns the muzzle.
-        static Vector3 Rifle(Transform t, float y, float z, float k)
-        {
-            var dark = Art.Lit(new Color(0.12f, 0.12f, 0.15f), 0.6f, 0.5f);
-            var trim = Art.Lit(new Color(0.55f, 0.3f, 0.8f), 0.5f, 0.3f);
-            var glow = Art.Emissive(new Color(0.3f, 1f, 0.4f), new Color(1f, 4f, 1.2f));
-            var r = new GameObject("RayRifle").transform;
-            r.SetParent(t, false);
-            r.localPosition = new Vector3(0.03f * k, y, z);
-            r.localScale = Vector3.one * k;
-            Art.Prim(PrimitiveType.Cube, "Body", r, dark, new Vector3(0f, 0f, 0.2f), new Vector3(0.09f, 0.11f, 0.42f));
-            Art.Prim(PrimitiveType.Cube, "Stock", r, trim, new Vector3(0f, -0.03f, -0.03f), new Vector3(0.08f, 0.13f, 0.12f));
-            Art.Prim(PrimitiveType.Cube, "Grip", r, trim, new Vector3(0f, -0.1f, 0.12f), new Vector3(0.06f, 0.12f, 0.06f), false, Quaternion.Euler(-15f, 0f, 0f));
-            Art.Prim(PrimitiveType.Cylinder, "Barrel", r, dark, new Vector3(0f, 0.01f, 0.47f), new Vector3(0.05f, 0.1f, 0.05f), false, Quaternion.Euler(90f, 0f, 0f));
-            for (int i = 0; i < 3; i++)
-                Art.Prim(PrimitiveType.Cylinder, "Coil", r, glow, new Vector3(0f, 0.01f, 0.4f + i * 0.06f), new Vector3(0.1f, 0.012f, 0.1f), false, Quaternion.Euler(90f, 0f, 0f));
-            Art.Prim(PrimitiveType.Sphere, "Tip", r, Art.Emissive(new Color(1f, 0.3f, 0.25f), new Color(5f, 0.6f, 0.4f)), new Vector3(0f, 0.01f, 0.58f), Vector3.one * 0.05f);
-            Art.NoShadows(r.gameObject);
-            return r.localPosition + new Vector3(0f, 0.01f, 0.6f) * k;
-        }
-
-        /// Placeholder trooper (faces +Z) used until npc_alien.glb is assigned. Returns the rifle muzzle.
-        static Vector3 BuildProcedural(Transform t)
-        {
-            var skin = Art.Lit(new Color(0.45f, 0.85f, 0.3f), 0.45f);
-            var suit = Art.Panel(new Color(0.78f, 0.8f, 0.86f), 0.6f, 0.5f);
-            var trim = Art.Lit(new Color(0.55f, 0.3f, 0.8f), 0.5f, 0.2f);
-            var dark = Art.Lit(new Color(0.12f, 0.12f, 0.15f), 0.6f, 0.4f);
-            var eye = Art.Lit(new Color(0.02f, 0.02f, 0.03f), 0.95f);
-            var glow = Art.Emissive(new Color(0.3f, 1f, 0.4f), new Color(1f, 4f, 1.2f));
-            for (int s = -1; s <= 1; s += 2)
-            {
-                Art.Prim(PrimitiveType.Capsule, "Leg", t, suit, new Vector3(s * 0.1f, 0.2f, 0f), new Vector3(0.13f, 0.2f, 0.13f));
-                Art.Prim(PrimitiveType.Sphere, "Boot", t, trim, new Vector3(s * 0.1f, 0.04f, 0.04f), new Vector3(0.15f, 0.09f, 0.22f));
-            }
-            Art.Prim(PrimitiveType.Capsule, "Torso", t, suit, new Vector3(0f, 0.58f, 0f), new Vector3(0.42f, 0.27f, 0.32f));
-            Art.Prim(PrimitiveType.Cylinder, "Belt", t, trim, new Vector3(0f, 0.43f, 0f), new Vector3(0.4f, 0.03f, 0.3f));
-            Art.Prim(PrimitiveType.Cube, "Badge", t, glow, new Vector3(0.09f, 0.66f, 0.155f), new Vector3(0.06f, 0.06f, 0.01f));
-            Art.Prim(PrimitiveType.Sphere, "Head", t, skin, new Vector3(0f, 1.0f, 0f), new Vector3(0.36f, 0.4f, 0.34f));
-            for (int s = -1; s <= 1; s += 2)
-                Art.Prim(PrimitiveType.Sphere, "Eye", t, eye, new Vector3(s * 0.085f, 1.01f, 0.14f), new Vector3(0.1f, 0.15f, 0.06f), false, Quaternion.Euler(0f, 0f, s * -28f));
-            var helmet = Art.Prim(PrimitiveType.Sphere, "Helmet", t, Art.A.bubbleMaterial, new Vector3(0f, 1.0f, 0f), Vector3.one * 0.52f);
-            Art.NoShadows(helmet);
-            Art.Prim(PrimitiveType.Cylinder, "Collar", t, trim, new Vector3(0f, 0.78f, 0f), new Vector3(0.36f, 0.04f, 0.36f));
-            Art.Prim(PrimitiveType.Cylinder, "Antenna", t, dark, new Vector3(0f, 1.33f, 0f), new Vector3(0.015f, 0.08f, 0.015f));
-            Art.Prim(PrimitiveType.Sphere, "AntennaTip", t, glow, new Vector3(0f, 1.42f, 0f), Vector3.one * 0.05f);
-            // arms forward, holding the rifle at chest height
-            for (int s = -1; s <= 1; s += 2)
-                Art.Prim(PrimitiveType.Capsule, "Arm", t, suit, new Vector3(s * 0.16f, 0.62f, 0.14f), new Vector3(0.09f, 0.16f, 0.09f), false, Quaternion.Euler(75f, s * -18f, 0f));
-            Art.Prim(PrimitiveType.Cube, "Rifle", t, dark, new Vector3(0f, 0.64f, 0.32f), new Vector3(0.08f, 0.1f, 0.46f));
-            Art.Prim(PrimitiveType.Cube, "Stock", t, trim, new Vector3(0f, 0.6f, 0.08f), new Vector3(0.07f, 0.12f, 0.12f));
-            for (int i = 0; i < 3; i++)
-                Art.Prim(PrimitiveType.Cylinder, "Coil", t, glow, new Vector3(0f, 0.64f, 0.38f + i * 0.06f), new Vector3(0.11f, 0.012f, 0.11f), false, Quaternion.Euler(90f, 0f, 0f));
-            Art.Prim(PrimitiveType.Sphere, "Tip", t, Art.Emissive(new Color(1f, 0.3f, 0.25f), new Color(5f, 0.6f, 0.4f)), new Vector3(0f, 0.64f, 0.57f), Vector3.one * 0.05f);
-            return new Vector3(0f, 0.64f, 0.6f);
-        }
-    }
-
 }

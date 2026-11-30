@@ -98,26 +98,8 @@ namespace MarsBloom
             if (ice) { yield return Visit(ice.transform.position, 4.5f, W.ShipPos, 0.4f); yield return Shot("roche_glace"); }
             if (nitrate) { yield return Visit(nitrate.transform.position, 4.5f, W.ShipPos, 0.4f); yield return Shot("roche_nitrates"); }
 
-            // footprints
-            d.playTime = 700f;
-            var signs = FindAnyObjectByType<MartianSigns>();
-            if (ice)
-            {
-                yield return Visit(ice.transform.position + Vector3.right * 12f, 1f, W.ShipPos, 0f);
-                signs.SpawnTrail(Player.position + Player.forward * 2f, 20f);
-                LookAt(Player.position + Player.forward * 6f, 0f);
-                yield return Wait(1f);
-                yield return Shot("empreintes");
-            }
-
             // landmarks by day
             d.dayTime = 0.42f;
-            foreach (var p in Places.All)
-            {
-                if (p.kind == PlaceKind.Obelisk) { yield return Visit(p.pos, 16f, W.ShipPos, 5f); yield return Shot("obelisque_" + p.id); break; }
-            }
-            var sanct = Places.Find("sanctuary");
-            if (sanct != null) { yield return Visit(sanct.pos, 34f, W.ShipPos, 4f); yield return Shot("sanctuaire"); }
             var canyon = Places.Find("canyon");
             if (canyon != null)
             {
@@ -164,32 +146,10 @@ namespace MarsBloom
             if (camFx) camFx.enabled = true;
             UI.Cinematic = false;
 
-            // night: glowing obelisk and a watcher on the ridge
-            d.dayTime = 0.97f;
-            foreach (var p in Places.All)
-                if (p.kind == PlaceKind.Obelisk)
-                {
-                    yield return Visit(p.pos, 22f, W.ShipPos, 5f);
-                    yield return Wait(1.5f);
-                    yield return Shot("obelisque_nuit");
-                    break;
-                }
-            {
-                Vector3 fwd = Player.forward; fwd.y = 0f; fwd.Normalize();
-                Vector3 wp = Player.position + Quaternion.Euler(0f, 25f, 0f) * fwd * 40f;
-                var a = AlienTrooper.Spawn(null, W.Ground(wp.x, wp.z), Player.position + Vector3.up * 1.6f, 1f, false);
-                var eye = Art.Emissive(new Color(1f, 0.9f, 0.5f), new Color(4f, 3f, 1f));
-                for (int s = -1; s <= 1; s += 2) Art.Prim(PrimitiveType.Sphere, "Eye", a.transform, eye, new Vector3(s * 0.11f, 0.98f, 0.28f), Vector3.one * 0.06f);
-                LookAt(a.transform.position + Vector3.up * 0.8f);
-                yield return Wait(1.2f);
-                yield return Shot("silhouette_nuit");
-                Destroy(a.gameObject);
-            }
             d.dayTime = 0.42f;
 
             // compass + objective HUD, then the notebook
             foreach (var p in Places.All) if (!d.places.Contains(p.id) && p.kind != PlaceKind.Wreck) d.places.Add(p.id);
-            foreach (var id in new[] { "footprints", "silhouette", "glyph1", "glyph2", "gate0", "don_mask", "don_pottery" }) if (!d.clues.Contains(id)) d.clues.Add(id);
             d.objective = 7;
             d.flagPlanted = true;
             d.beacons.Add(W.Ground(W.ShipPos.x + 80f, W.ShipPos.z + 40f));
@@ -200,7 +160,6 @@ namespace MarsBloom
             yield return Shot("boussole_objectif");
             Journal.I.OpenTab(0); yield return Wait(1.5f); yield return Shot("carte");
             Journal.I.OpenTab(1); yield return Wait(0.8f); yield return Shot("carnet_objectifs");
-            Journal.I.OpenTab(2); yield return Wait(0.8f); yield return Shot("carnet_anomalies");
             Journal.I.Close();
             yield return Wait(0.5f);
 
@@ -209,11 +168,10 @@ namespace MarsBloom
             d.won = true; d.endingSeen = false;
             EndingSequence.Begin();
             yield return Wait(4.2f); yield return Shot("fin_visiere");
-            yield return Wait(6f); yield return Shot("fin_casque_retire");
-            yield return Wait(12.5f); yield return Shot("fin_encercle_1");
-            yield return Wait(3f); yield return Shot("fin_encercle_2");
-            yield return Wait(4f); yield return Shot("fin_lasers");
-            yield return Wait(16f); yield return Shot("generique");
+            yield return Wait(10f); yield return Shot("fin_bulle_de_souffle");
+            yield return Wait(9f); yield return Shot("fin_mars_se_couvre");
+            yield return Wait(8f); yield return Shot("fin_homme_bulle");
+            yield return Wait(14f); yield return Shot("generique");
             yield return Wait(1f);
             Application.Quit();
         }

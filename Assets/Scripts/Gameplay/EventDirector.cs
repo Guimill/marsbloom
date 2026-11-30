@@ -194,7 +194,7 @@ namespace MarsBloom
                 q.z = Mathf.Clamp(q.z, 60f, WorldBuilder.Size - 60f);
                 p = World.I.Builder.Ground(q.x, q.z);
             }
-            Signal = DigSiteSpawner.I.SpawnAt(p, (TreasureCategory)Random.Range(0, 3), true);
+            Signal = DigSiteSpawner.I.SpawnAt(p, GameDB.RandomDigCategory(), true);
             Game.I.ShowBanner("SIGNAL ANCIEN DÉTECTÉ", "Il apparaît sur ta boussole et ta carte : une lueur dorée au sol marque l'endroit. Un trésor épique ou légendaire t'attend.", UI.Gold);
             Sfx.Play(Sfx.Sonar, 0.8f, 0f);
         }

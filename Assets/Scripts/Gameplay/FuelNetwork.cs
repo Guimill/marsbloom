@@ -31,8 +31,8 @@ namespace MarsBloom
             if (!I) I = new GameObject("FuelNetwork").AddComponent<FuelNetwork>();
         }
 
-        /// Machines that must be plugged in to run (all but the living ones).
-        public static bool NeedsCable(ItemDef d) => d != null && d.id != "tree" && d.id != "sprout" && d.id != LunarRover.Id;
+        /// Machines that must be plugged in to run (all but the living ones and the wind turbine).
+        public static bool NeedsCable(ItemDef d) => d != null && d.id != "tree" && d.id != "sprout" && d.id != LunarRover.Id && d.id != BubbleTurbine.Id;
 
         /// Where a cable from `from` (the lander or a machine) comes out, and whether that source still has ergols to give.
         public static Vector3 SourcePoint(int from) => from == Ship ? InletWorld + Vector3.up * 0.42f : Find(from) ? Find(from).transform.position + Vector3.up * 0.35f : InletWorld;

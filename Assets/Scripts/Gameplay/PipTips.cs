@@ -124,7 +124,6 @@ namespace MarsBloom
 
         static readonly string[] Quips =
         {
-            "Mémo de l'ONU n° 412 : « Merci de ne pas lécher les obélisques. » Je dis ça, je dis rien.",
             "Le conservateur du musée demande si tu peux trouver « un truc avec des dents ». Il a été vague.",
             "Le saviez-vous ? Un jour martien dure 24 h 39. Ça fait 39 minutes de plus pour travailler. Ravi pour toi.",
             "Les commandants avant toi ? Ils… sont partis en vacances. Longues, les vacances.",
@@ -132,8 +131,6 @@ namespace MarsBloom
             "Parfois, j'entends des petits pas sous la glace. Sûrement le vent. Sous la glace. Oui. Le vent.",
             "J'ai calculé qu'il faudrait 3 milliards de bulles pour rendre Mars respirable. Au boulot !",
             "Le conservateur dit que ta dernière trouvaille est « fascinante, et probablement pas radioactive ».",
-            "Mémo de l'ONU n° 731 : « Tout artefact extraterrestre trouvé doit être vendu au musée. Pas gardé sous le lit. »",
-            "Si tu croises un Martien, dis-lui bonjour de ma part. Je plaisante. Il n'y a pas de Martiens. … Hein ?",
             "Tu sais pourquoi Mars est rouge ? Elle rouille. Comme moi si tu oublies de me nettoyer.",
             "Le musée a reçu une plainte : quelqu'un aurait vu un de leurs pots bouger tout seul. Le conservateur a dit « courant d'air ».",
             "Mémo de l'ONU : « En cas de rencontre avec une forme de vie, remplir le formulaire B-27 en trois exemplaires. »",

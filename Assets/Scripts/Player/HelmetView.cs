@@ -446,9 +446,9 @@ namespace MarsBloom
                 // only machines actually running give off vapour, and only the steamy ones much; close by only
                 foreach (var m in Machine.All)
                 {
-                    if (!m || m.def == null || !m.Powered || m.def.id == "tree" || m.def.id == "sprout") continue;
+                    if (!m || m.def == null || !m.Powered || m.Living || m.Wind) continue;
                     string id = m.def.id;
-                    float k = id == "humidifier" || id == "steam" ? 1f : id == "electrolyser" || id == "algae" ? 0.6f : 0.25f;
+                    float k = id == "humidifier" ? 1f : id == "electrolyser" || id == "algae" ? 0.6f : 0.25f;   // (the steam engine blows bubbles)
                     // measured from the machine's side, not its centre: only right beside it (2,5 m -> 0,5 m),
                     // not as soon as one walks down the ramp past the steam engine
                     Vector3 rel = cam.transform.position - m.transform.position; rel.y = 0f;

@@ -559,6 +559,7 @@ namespace MarsBloom
             ViewModel(sel);
             wand.gameObject.SetActive(sel == BubbleToy);
             if (bazooka) bazooka.gameObject.SetActive(sel == BubbleBazooka);
+            if (sel != BubbleBazooka && bazookaBlowing) { bazookaBlowing = false; bazookaCool = 0.3f; }   // put away: it deflates
             if (!gun) BuildGun();
             if (!pick) BuildMiningTools();
             gun.gameObject.SetActive(sel == SeedGun);
@@ -715,18 +716,23 @@ namespace MarsBloom
 
         // ---------------------------------------------------------- bubble bazooka
 
-        // On the shoulder, the cannon's big brother: it inflates one giant bubble in its bell and launches it far; the
-        // giant bursts on whatever it meets in a shower of small bubbles, releasing all its gas at once. On average it
-        // gives the same air as the cannon, in big shots that reach far.
+        // On the shoulder, the cannon's big brother, blown like a bubble with the mouth: hold the trigger and a bubble
+        // swells in the bell, bigger the longer you hold (it takes in the launcher's gas output for that time); let go
+        // and it flies, the bigger the slower and the longer it floats. Held too long at full size, it bursts in your
+        // face. The giant bursts on whatever it meets in a shower of small bubbles, releasing all its gas at once.
         public const string BubbleBazooka = "bazooka";
         Transform bazooka, bazookaCharge;
         Vector3 bazookaBell;
-        float bazookaLoad = 1f, bazookaKick;
+        float bazookaHeld, bazookaBlown, bazookaOver, bazookaCool, bazookaKick;
+        bool bazookaBlowing;
         static readonly Vector3 BazookaHome = new Vector3(0.25f, -0.23f, 0.66f);
         static readonly Quaternion BazookaHomeRot = Quaternion.Euler(-2f, -4f, 0f);
 
-        /// Seconds to inflate the next giant bubble.
-        public static float BazookaReload(int lvl) => 2.2f - 0.12f * lvl;
+        /// Seconds of blowing (at level 0) for the biggest bubble; the launcher's upgrades blow faster.
+        public const float BazookaFull = 5f;
+        public static float BazookaBlowRate(int lvl) => 1f + 0.12f * lvl;
+        /// Diameter (m) of the giant after `held` seconds (0..BazookaFull) of blowing.
+        public static float BazookaSize(float held) => 0.8f + 4.2f * Mathf.Pow(Mathf.Clamp01(held / BazookaFull), 0.6f);
 
         void BuildBazooka()
         {
@@ -743,33 +749,67 @@ namespace MarsBloom
         void FireBazooka()
         {
             int lvl = Game.I.Level("bubble_up");
-            float reload = BazookaReload(lvl);
-            if (bazookaLoad < 1f)
-            {
-                bazookaLoad = Mathf.MoveTowards(bazookaLoad, 1f, Time.deltaTime / reload);
-                if (bazookaLoad >= 1f) Sfx.Play(Sfx.Click, 0.35f, 0.1f);          // the next giant is ready
-            }
-            bazookaKick = Mathf.MoveTowards(bazookaKick, 0f, Time.deltaTime * 2.5f);
+            float dt = Time.deltaTime;
+            bool trigger = Input.GetMouseButton(0) || DevHoldFire;
+            bazookaCool = Mathf.Max(0f, bazookaCool - dt);
+            bazookaKick = Mathf.MoveTowards(bazookaKick, 0f, dt * 2.5f);
             float k = bazookaKick * bazookaKick;
             bazooka.localPosition = BazookaHome + new Vector3(0f, k * 0.03f, -k * 0.12f);
             bazooka.localRotation = BazookaHomeRot * Quaternion.Euler(-k * 9f, 0f, k * 3f);
-            // the next giant swells out of the bell while it reloads (wider than the bell, so it shows from behind the
-            // tube), and quivers there once it is ready
-            float wob = Mathf.Sin(Time.time * 7f) * 0.05f * bazookaLoad;
-            float sz = 0.06f + 0.28f * Smooth(bazookaLoad);
-            bazookaCharge.localScale = new Vector3(sz * (1f + wob), sz * (1f - wob), sz * (1f + wob * 0.5f));
-            bazookaCharge.localPosition = bazookaBell + new Vector3(0f, 0f, 0.05f + sz * 0.45f);
-            if (bazookaLoad < 1f || !(Input.GetMouseButton(0) || DevHoldFire)) return;
 
-            bazookaLoad = 0f;
-            bazookaKick = 1f;
+            if (trigger && !bazookaBlowing && bazookaCool <= 0f)
+            {
+                bazookaBlowing = true;
+                bazookaHeld = bazookaBlown = bazookaOver = 0f;
+                Sfx.Play(Sfx.Inhale, 0.3f, 0.1f);                                   // the bell draws breath
+            }
+            if (bazookaBlowing && trigger)
+            {
+                if (bazookaHeld < BazookaFull)
+                {
+                    bazookaHeld = Mathf.Min(BazookaFull, bazookaHeld + dt * BazookaBlowRate(lvl));
+                    bazookaBlown += dt;                                              // the gas goes in while it swells
+                    if (bazookaHeld >= BazookaFull) Sfx.Play(Sfx.Clink, 0.3f, 0.1f);    // full: the film creaks
+                }
+                else bazookaOver += dt;
+            }
+            float f = Mathf.Clamp01(bazookaHeld / BazookaFull), strain = Mathf.Clamp01(bazookaOver / 1.5f);
+            // the bubble in the bell: a film at first, then a ball much wider than the tube; full, it strains and trembles
+            float wob = Mathf.Sin(Time.time * (7f + 16f * strain)) * (0.03f + 0.04f * f + 0.08f * strain);
+            float sz = bazookaBlowing ? 0.07f + 0.58f * Mathf.Pow(f, 0.6f) : 0.05f;
+            bazookaCharge.localScale = new Vector3(sz * (1f + wob), sz * (1f - wob), sz * (1f + wob * 0.5f));
+            bazookaCharge.localPosition = bazookaBell + new Vector3(0f, 0f, 0.04f + sz * 0.45f);
+            if (!bazookaBlowing) return;
+
+            float o2 = CannonO2PerSec(lvl) * bazookaBlown, n2 = CannonN2PerSec(lvl) * bazookaBlown;
             Vector3 fwd = cam.transform.forward;
-            Vector3 origin = bazooka.TransformPoint(bazookaBell) + fwd * 0.3f;
-            Bubbles.I.Launch(origin, fwd * 18f + Vector3.up * 1.2f, 1.6f + 0.22f * lvl, CannonO2PerSec(lvl) * reload, CannonN2PerSec(lvl) * reload);
-            Sfx.Play(Sfx.Whoosh, 0.6f, 0.1f);
-            Sfx.Play(Sfx.Inhale, 0.22f, 0.1f);                                   // the bell drinks in the next bubble
+            if (strain >= 1f)
+            {
+                // blown too long: it bursts in your face (its air goes into the sky all the same)
+                bazookaBlowing = false;
+                bazookaCool = 0.9f;
+                Vector3 at = bazooka.TransformPoint(bazookaCharge.localPosition);
+                Game.I.Apply(MachineEffect.AddO2, o2);
+                Game.I.Apply(MachineEffect.AddN2, n2);
+                HelmetView.Splash(0.45f);
+                Juice.Puff(at, -fwd, new Color(0.9f, 0.96f, 1f, 0.7f), 14, 2.5f);
+                Juice.Shake(0.04f, 0.2f);
+                Sfx.Play(Sfx.Pop, 0.9f, 0.1f);
+                return;
+            }
+            if (trigger) return;
+
+            // let go: the giant flies off, the bigger the slower (and the longer it floats)
+            bazookaBlowing = false;
+            bazookaCool = 0.35f;
+            bazookaKick = 0.35f + 0.65f * f;
+            float size = BazookaSize(bazookaHeld);
+            Vector3 origin = bazooka.TransformPoint(bazookaBell) + fwd * (0.3f + size * 0.25f);
+            Bubbles.I.Launch(origin, fwd * Mathf.Lerp(18f, 7f, f) + Vector3.up * Mathf.Lerp(1.2f, 0.5f, f), size, o2, n2,
+                3.2f + 2.5f * f, 0.2f + 0.25f * f);
+            Sfx.Play(Sfx.Whoosh, 0.45f + 0.3f * f, 0.1f);
             Juice.Puff(origin, fwd, new Color(0.85f, 0.93f, 1f, 0.45f), 10, 3f);
-            Juice.Shake(0.035f, 0.2f);
+            Juice.Shake(0.02f + 0.03f * f, 0.2f);
         }
 
         // ------------------------------------------------------ interaction

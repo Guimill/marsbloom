@@ -105,7 +105,6 @@ namespace MarsBloom
             Btn(row, "Minuit", new Color(0.2f, 0.2f, 0.3f), () => D.dayTime = 0.95f);
             row = Row();
             Btn(row, "Révéler les lieux", UI.Gold * 0.45f, () => { foreach (var p in Places.All) if (!D.places.Contains(p.id)) D.places.Add(p.id); G.RaiseChanged(); });
-            Btn(row, "Toutes les anomalies", new Color(0.2f, 0.5f, 0.4f), () => { foreach (var c in Clues.All) if (!D.clues.Contains(c.id)) D.clues.Add(c.id); G.RaiseChanged(); });
             Btn(row, Toy.UseGenerated ? "Artefacts : 3D SF3D → codés" : "Artefacts : codés → 3D SF3D", UI.Orange * 0.5f, () =>
             {
                 Toy.UseGenerated = !Toy.UseGenerated;
@@ -117,20 +116,6 @@ namespace MarsBloom
                 UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
             });
             Btn(row, "Objectif suivant", UI.Gold * 0.4f, () => { D.objective = Mathf.Min(D.objective + 1, Objectives.Steps.Count); G.RaiseChanged(); });
-            row = Row();
-            Btn(row, "Empreintes ici", new Color(0.35f, 0.2f, 0.15f), () =>
-            {
-                var ms = FindAnyObjectByType<MartianSigns>();
-                var pl = ms ? ms.player : null;
-                if (pl) ms.SpawnTrail(pl.position + pl.forward * 6f, 24f);
-            });
-            Btn(row, "Aller au Sanctuaire", new Color(0.2f, 0.45f, 0.35f), () =>
-            {
-                var p = Places.Find("sanctuary");
-                var motor = FindAnyObjectByType<PlayerMotor>();
-                if (p != null && motor) { var t = p.pos + (World.I.Builder.ShipPos - p.pos).normalized * 22f; motor.Teleport(World.I.Builder.Ground(t.x, t.z) + Vector3.up, 0f); }
-                Toggle(false);
-            });
             row = Row();
             Btn(row, "ALLER À LA FIN", UI.Green * 0.55f, () =>
             {

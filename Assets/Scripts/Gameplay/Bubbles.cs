@@ -98,25 +98,32 @@ namespace MarsBloom
             UpdateGiants(dt);
         }
 
-        // ------------------------------------------------------------ giant bubbles (the bazooka)
+        // ------------------------------------------------------------ giant bubbles (the bazooka, the wind turbines)
 
         class G
         {
             public Transform t;
             public Vector3 vel;
-            public float life, size, o2, n2, seed;
+            public float life, maxLife, size, o2, n2, seed, lift, drag;
+            public bool born;
+            public Transform ignore;
         }
 
         readonly List<G> giants = new List<G>();
+        static readonly RaycastHit[] hits = new RaycastHit[12];
 
-        /// A giant bubble from the bazooka: it flies far, wobbling, and bursts on whatever it meets (or after a few
-        /// seconds) in a big pop: a shower of small bubbles, a flash, and all its gas at once.
-        public void Launch(Vector3 pos, Vector3 vel, float size, float o2, float n2)
+        /// A giant bubble: from the bazooka (a few seconds' flight) or a bubble wind turbine (it drifts on the wind
+        /// for half a minute). It flies wobbling and bursts on whatever it meets (or at the end of its life) in a big
+        /// pop: a shower of small bubbles, a flash, and all its gas at once. `ignore`: colliders it may touch (the
+        /// turbine it leaves); `grown`: already full size (a turbine's bubble is blown when it lets go).
+        public void Launch(Vector3 pos, Vector3 vel, float size, float o2, float n2, float life = 3.2f, float lift = 0.2f,
+            float drag = 0.3f, Transform ignore = null, bool grown = false)
         {
-            var go = Art.Prim(PrimitiveType.Sphere, "GiantBubble", transform, Art.A.bubbleMaterial, Vector3.zero, Vector3.one * 0.05f);
+            var go = Art.MeshObject("GiantBubble", transform, SoapFilm.FineSphere, Art.A.bubbleMaterial, Vector3.zero, Vector3.one * 0.03f);
             go.transform.position = pos;
             Art.NoShadows(go);
-            giants.Add(new G { t = go.transform, vel = vel, size = size, o2 = o2, n2 = n2, seed = Random.value * 100f });
+            giants.Add(new G { t = go.transform, vel = vel, size = size, o2 = o2, n2 = n2, seed = Random.value * 100f, maxLife = life,
+                               lift = lift, drag = drag, ignore = ignore, born = grown });
         }
 
         void UpdateGiants(float dt)
@@ -126,19 +133,34 @@ namespace MarsBloom
             {
                 var g = giants[i];
                 g.life += dt;
-                g.vel += (Wind - g.vel) * (0.3f * dt);
-                g.vel.y += 0.2f * dt;
+                g.vel += (Wind - g.vel) * (g.drag * dt);
+                g.vel.y += g.lift * dt;
                 Vector3 from = g.t.position, step = g.vel * dt, to = from + step;
-                float grow = Mathf.Min(1f, g.life * 3f), r = g.size * 0.5f * grow;
-                bool hit = g.life > 0.15f && step.sqrMagnitude > 1e-8f &&
-                           Physics.SphereCast(from, Mathf.Max(0.05f, r * 0.6f), step.normalized, out _, step.magnitude, ~(1 << 2), QueryTriggerInteraction.Ignore);
+                float grow = g.born ? 1f : Mathf.Min(1f, g.life * 3f), r = g.size * 0.5f * grow;
+                bool hit = g.life > 0.15f && step.sqrMagnitude > 1e-8f && Blocked(from, Mathf.Max(0.05f, r * 0.6f), step, g.ignore);
                 g.t.position = to;
-                float wob = Mathf.Sin(g.life * 6f + g.seed) * 0.07f;
-                g.t.localScale = new Vector3(g.size * (1f + wob), g.size * (1f - wob), g.size * (1f + wob)) * grow;
+                // the big ones sway slowly, heavily
+                bool big = g.size > 3f;
+                float wob = Mathf.Sin(g.life * (big ? 2.2f : 6f) + g.seed) * (big ? 0.035f : 0.07f);
+                g.t.localScale = new Vector3(r * (1f + wob), r * (1f - wob), r * (1f + wob));      // (unit-radius sphere)
                 bool ground = World.I && g.life > 0.2f && to.y < World.I.Builder.Terrain.SampleHeight(to) + r * 0.5f;
                 bool visor = cam && g.life > 0.3f && Vector3.Distance(cam.transform.position, to) < r + 0.3f;
-                if (hit || ground || visor || g.life > 3.2f) Burst(i, g, visor);
+                if (hit || ground || visor || g.life > g.maxLife) Burst(i, g, visor);
             }
+        }
+
+        /// Something solid in the bubble's way, other than what it may touch (overlaps at the start don't count).
+        static bool Blocked(Vector3 from, float radius, Vector3 step, Transform ignore)
+        {
+            int n = Physics.SphereCastNonAlloc(from, radius, step.normalized, hits, step.magnitude, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            for (int k = 0; k < n; k++)
+            {
+                var h = hits[k];
+                if (h.distance <= 0f && h.point == Vector3.zero) continue;
+                if (ignore && h.collider.transform.IsChildOf(ignore)) continue;
+                return true;
+            }
+            return false;
         }
 
         void Burst(int index, G g, bool onVisor)

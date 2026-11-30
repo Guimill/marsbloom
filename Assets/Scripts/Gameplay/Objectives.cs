@@ -24,23 +24,6 @@ namespace MarsBloom
         static float Pct(Game g, float pa) => g.Pct(pa);
         static int MachinesBuilt(Game g) { int n = 0; foreach (var m in g.Data.machines) if (m.id != "sprout" && m.id != "steam") n++; return n; }
         static int Count(Game g, string id) { int n = 0; foreach (var m in g.Data.machines) if (m.id == id) n++; return n; }
-        static int Glyphs(Game g) => Mathf.Clamp(Mathf.FloorToInt(g.TerraformIndex * 8.5f), 0, 8);     // as the Sanctuary's door counts them
-        static int Scans(Game g) { int n = 0; foreach (var p in g.Data.places) if (p.StartsWith("scan:obelisk")) n++; return n; }
-        static int Found(Game g, PlaceKind k) { int n = 0; foreach (var p in Places.OfKind(k)) if (p.Discovered) n++; return n; }
-
-        static Vector3? NearestUnfound(PlaceKind k)
-        {
-            var pl = I && I.player ? I.player.position : Vector3.zero;
-            Place best = null; float bd = float.MaxValue;
-            foreach (var p in Places.OfKind(k))
-            {
-                if (p.Discovered && !(k == PlaceKind.Obelisk && !Game.I.Data.places.Contains("scan:" + p.id))) continue;
-                float d = p.Distance(pl);
-                if (d < bd) { bd = d; best = p; }
-            }
-            return best?.pos;
-        }
-
         static Vector3? NearestRock(bool nitrate)
         {
             var pl = I && I.player ? I.player.position : Vector3.zero;
@@ -91,24 +74,14 @@ namespace MarsBloom
                 done = g => g.Level("headlamp") > 0 || DustFog.Murk > 0.4f, target = Ship, reward = 10 },
             new Step { title = "Fouille une épave", hint = "Une colonne de fumée à l'horizon signale une épave. Approche-toi et maintiens [E] pour la fouiller.",
                 done = g => g.Data.searchedWrecks.Count >= 1, reward = 25 },
-            new Step { title = "Explore : un obélisque", hint = "Des signaux étranges viennent des hauteurs. Trouve l'un des obélisques noirs (repère « ? » sur la boussole).",
-                done = g => Found(g, PlaceKind.Obelisk) >= 1, target = () => NearestUnfound(PlaceKind.Obelisk), reward = 20 },
-            new Step { title = "Déchiffre les glyphes", hint = "Approche-toi de l'obélisque et maintiens [E] pour scanner ses glyphes.",
-                done = g => Scans(g) >= 1, target = () => NearestUnfound(PlaceKind.Obelisk), reward = 20 },
             new Step { title = "Atteins 1 % d'O₂", hint = "Bulles, algues, bactéries, convertisseurs : tout ce qui transforme le CO₂.",
                 done = g => Pct(g, g.Data.o2) >= 1f, progress = g => $"{Pct(g, g.Data.o2):0.00} / 1 %", reward = 25 },
             new Step { title = "Prends de la hauteur", hint = "Le jetpack (ONU) te permet d'atteindre les plateaux et de traverser le Gouffre d'Éos.",
                 done = g => g.Level("jetpack") > 0, target = Ship, reward = 25 },
             new Step { title = "Explore : le Gouffre d'Éos", hint = "Une immense faille coupe la plaine. Avec le jetpack, descends voir ce qu'elle cache.",
                 done = g => g.Data.places.Contains("canyon"), target = () => PlaceOf("canyon"), reward = 30 },
-            new Step { title = "Les ruines", hint = "Le scanner capte une structure au nord, au-delà du cratère du lac. Va voir.",
-                done = g => Game.I.Data.places.Contains("sanctuary"), target = () => PlaceOf("sanctuary"), reward = 30 },
-            new Step { title = "Examine la porte", hint = "La porte du Sanctuaire est scellée. Examine-la avec [E].",
-                done = g => Clues.Has("gate0"), target = () => PlaceOf("sanctuary"), reward = 20 },
             new Step { title = "Atteins 5 % de N₂", hint = "Cuves de bactéries, four à nitrates, craqueur d'ammoniac, croûtes de nitrates… À 8 %, l'ONU enverra des astéroïdes de glace d'ammoniac.",
                 done = g => Pct(g, g.Data.n2) >= 5f, progress = g => $"{Pct(g, g.Data.n2):0.0} / 5 %", reward = 35 },
-            new Step { title = "Les quatre obélisques", hint = "Il en reste à trouver. Ils sont sur les hauteurs, un dans chaque direction.",
-                done = g => Scans(g) >= 4, progress = g => $"{Scans(g)} / 4", target = () => NearestUnfound(PlaceKind.Obelisk), reward = 50 },
             new Step { title = "Réchauffe la planète", hint = "Usines à gaz à effet de serre, miroir orbital… vise -30 °C.",
                 done = g => g.TemperatureC >= -30f, progress = g => $"{g.TemperatureC:0} / -30 °C", reward = 50 },
             new Step { title = "Explore : le champ de geysers", hint = "Des panaches de vapeur jaillissent du sol, quelque part dans la plaine. Va les observer de près.",
@@ -136,12 +109,8 @@ namespace MarsBloom
                 done = g => Pct(g, g.Data.o2) >= 12f, progress = g => $"{Pct(g, g.Data.o2):0.0} / 12 %", reward = 180 },
             new Step { title = "Fais pleuvoir… presque", hint = "Vise 15 % d'humidité : fais fondre l'autre pôle, installe des extracteurs de pergélisol et des humidificateurs.",
                 done = g => g.Humidity >= 15f, progress = g => $"{g.Humidity:0} / 15 %", reward = 180 },
-            new Step { title = "Le Sanctuaire s'éveille", hint = "La porte du Sanctuaire réagit à la terraformation : trois de ses glyphes brillent. Va l'examiner avec [E].",
-                done = g => Clues.Has("gate3"), progress = g => $"glyphes {Glyphs(g)} / 3", target = () => PlaceOf("sanctuary"), reward = 200 },
             new Step { title = "Atteins 40 % de N₂", hint = "La dernière ligne droite : l'air doit être surtout de l'azote, comme sur Terre.",
                 done = g => Pct(g, g.Data.n2) >= 40f, progress = g => $"{Pct(g, g.Data.n2):0} / 40 %", reward = 250 },
-            new Step { title = "La porte s'entrouvre", hint = "Six glyphes allumés sur la porte du Sanctuaire : quelque chose bouge derrière. Va voir avec [E].",
-                done = g => Clues.Has("gate6"), progress = g => $"glyphes {Glyphs(g)} / 6", target = () => PlaceOf("sanctuary"), reward = 250 },
             new Step { title = "Rends Mars respirable", hint = $"O₂ {GameDB.WinO2:0} %, N₂ {GameDB.WinN2:0} %, au-dessus de 0 °C et {GameDB.WinHumidity:0} % d'humidité.",
                 done = g => g.Data.won, progress = g => $"terraformation {g.TerraformIndex * 100f:0} %", reward = 0 },
         };
@@ -206,6 +175,17 @@ namespace MarsBloom
                     if (g.Data.objectiveSols.Count >= at && at > 0) g.Data.objectiveSols.Insert(at, g.Data.objectiveSols[at - 1]);
                 }
                 g.Data.objectivesVersion = 3;
+            }
+            // saves from before the bubble art direction: the obelisk, glyph and sanctuary steps are gone
+            if (g.Data.objectivesVersion < 4)
+            {
+                int[] removed = { 13, 14, 18, 19, 21, 35, 37 };       // their indices in the version-3 list
+                int old = g.Data.objective, shift = 0;
+                foreach (int p in removed) if (old > p) shift++;
+                g.Data.objective = old - shift;
+                for (int k = removed.Length - 1; k >= 0; k--)
+                    if (removed[k] < g.Data.objectiveSols.Count) g.Data.objectiveSols.RemoveAt(removed[k]);
+                g.Data.objectivesVersion = 4;
             }
             var step = Current;
             if (step == null) return;

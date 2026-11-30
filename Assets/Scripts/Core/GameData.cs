@@ -73,14 +73,6 @@ namespace MarsBloom
             T("spore", TreasureCategory.Life, Rarity.Epic, "Spore dormante", "Elle a réagi à l'oxygène de tes bulles. Elle a bougé."),
             T("colony", TreasureCategory.Life, Rarity.Legendary, "Colonie endormie", "Un organisme vivant, en hibernation depuis 3 milliards d'années."),
 
-            T("pottery", TreasureCategory.Civilization, Rarity.Common, "Éclat de poterie gravé", "Des motifs de spirales. Les mêmes que sur les coquilles."),
-            T("coin", TreasureCategory.Civilization, Rarity.Rare, "Pièce aux deux lunes", "Phobos et Deïmos frappés sur un alliage inconnu."),
-            T("tablet", TreasureCategory.Civilization, Rarity.Rare, "Tablette astronomique", "Une carte du ciel… où la Terre est entourée."),
-            T("mask", TreasureCategory.Civilization, Rarity.Epic, "Masque d'obsidienne", "Masque cérémoniel aux yeux de quartz rose."),
-            T("memory", TreasureCategory.Civilization, Rarity.Epic, "Cristal-mémoire chantant", "Il émet une mélodie quand on le réchauffe dans la main."),
-            // (internal id "key" kept for the saves: this piece replaced the old "Grand Canal key")
-            T("key", TreasureCategory.Civilization, Rarity.Legendary, "Casque de sortie martien", "Un casque minuscule, neuf, jamais porté. Il y en a peut-être des milliers d'autres, rangés quelque part."),
-
             T("chondrite", TreasureCategory.Meteorite, Rarity.Common, "Fragment de chondrite", "Une poussière de la naissance du système solaire, encore tiède."),
             T("tektite", TreasureCategory.Meteorite, Rarity.Common, "Tectite vitreuse", "Du sable fondu par l'impact, figé en goutte de verre noir."),
             T("siderite", TreasureCategory.Meteorite, Rarity.Rare, "Sidérite de Widmanstätten", "Fer-nickel aux motifs cristallins impossibles à reproduire sur Terre."),
@@ -186,18 +178,22 @@ namespace MarsBloom
                 basePrice = 400, priceGrowth = 1.3f, effect = MachineEffect.AddH2O, rate = 0.08f, color = new Color(0.5f, 0.8f, 1f),
                 desc = "Vaporise l'eau de ton réservoir dans l'atmosphère (5 L par Pa). Augmente l'humidité et l'effet de serre.",
                 requirementText = "O₂ ≥ 1 %", requirement = g => g.Pct(g.Data.o2) >= 1f },
+            new ItemDef { id = "bubble_wind", name = "Éolienne à bulles", kind = ItemKind.Placeable, currency = Currency.Subsidies,
+                basePrice = 450, priceGrowth = 1.3f, effect = MachineEffect.AddN2, rate = 0.05f, color = new Color(0.62f, 0.85f, 1f),
+                desc = "Un lanceur de bulles v1 géant planté face au vent : le vent gonfle dans son anneau des bulles gigantesques d'O₂ et de N₂, qui dérivent puis éclatent. Ni câble, ni ergols.",
+                requirementText = "O₂ ≥ 2 %", requirement = g => g.Pct(g.Data.o2) >= 2f },
             new ItemDef { id = "steam", name = "Machine à vapeur de l'ONU", kind = ItemKind.Placeable, currency = Currency.Subsidies, hidden = true,
                 effect = MachineEffect.AddHeat, rate = 0.004f, fuel = 0.003f, color = new Color(1f, 0.55f, 0.2f),
-                desc = "Livrée par l'ONU après la première mission. Brûle des ergols pour chauffer l'air et relâcher de la vapeur d'eau." },
+                desc = "Livrée par l'ONU après la première mission. Brûle des ergols pour chauffer l'air ; sa chaudière à l'eau savonneuse souffle des bulles de vapeur." },
             new ItemDef { id = "sprout", name = "Pousse", kind = ItemKind.Placeable, currency = Currency.Subsidies, hidden = true,
-                effect = MachineEffect.ConvertCO2toO2, rate = 0.0005f, color = new Color(0.5f, 1f, 0.4f), desc = "Plantée au canon à graines." },
+                effect = MachineEffect.ConvertCO2toO2, rate = 0.0005f, color = new Color(0.5f, 1f, 0.4f), desc = "Plantée au canon à graines : une jeune pousse d'arbre à bulles." },
             new ItemDef { id = "converter", name = "Convertisseur CO₂/O₂", kind = ItemKind.Placeable, currency = Currency.Subsidies,
                 basePrice = 350, priceGrowth = 1.3f, effect = MachineEffect.ConvertCO2toO2, rate = 0.035f, fuel = 0.005f, color = new Color(0.3f, 0.85f, 1f),
                 desc = "Usine de craquage du CO₂. Rejette de l'O₂ pur.",
                 requirementText = "O₂ ≥ 0,5 %", requirement = g => g.Pct(g.Data.o2) >= 0.5f },
             new ItemDef { id = "tree", name = "Arbre génétiquement modifié", kind = ItemKind.Placeable, currency = Currency.Subsidies,
                 basePrice = 150, priceGrowth = 1.15f, effect = MachineEffect.ConvertCO2toO2, rate = 0.012f, color = new Color(0.35f, 0.8f, 0.35f),
-                desc = "Pousse avec le temps (plus vite s'il fait chaud). Convertit le CO₂ en O₂.",
+                desc = "Sa sève est un mélange d'eau et d'acides gras : au lieu de feuilles, il porte des bulles d'O₂. Pousse avec le temps (plus vite s'il fait chaud). Convertit le CO₂ en O₂.",
                 requirementText = "O₂ ≥ 8 %", requirement = g => g.Pct(g.Data.o2) >= PlantsO2 },
             new ItemDef { id = "reactor", name = "Réacteur à azote", kind = ItemKind.Placeable, currency = Currency.Subsidies,
                 basePrice = 700, priceGrowth = 1.35f, effect = MachineEffect.AddN2, rate = 0.3f, fuel = 0.006f, color = new Color(0.9f, 1f, 0.3f),
@@ -244,6 +240,10 @@ namespace MarsBloom
         };
 
         public static TreasureDef Treasure(string id) => Treasures.Find(t => t.id == id);
+        /// True when the category still has treasures (the Martian civilisation's relics are gone: it stays empty).
+        public static bool HasCategory(int cat) => Treasures.Exists(t => (int)t.category == cat);
+        /// What a buried find is: a fossil or a trace of life (meteorites fall from the sky).
+        public static TreasureCategory RandomDigCategory() => UnityEngine.Random.value < 0.5f ? TreasureCategory.Fossil : TreasureCategory.Life;
         public static ItemDef Item(string id) => Items.Find(i => i.id == id);
 
         // Milestones (percent thresholds) and their UN bonuses.
@@ -361,7 +361,7 @@ namespace MarsBloom
         public bool cablesIntro;         // the "machines must be plugged in" notice was shown
         // 1: the "plug the steam engine in" step was added; 2: the "plant the UN flag" first step was added.
         // A new game starts at the current version (saves always store the field, so they keep their own).
-        public int objectivesVersion = 3;      // 3: five exploration steps were added
+        public int objectivesVersion = 4;      // 4: the alien storyline (obelisks, sanctuary) was removed
         public bool flagPlanted;
         public int orbitProbes = 3;                          // orbital scanner launches left (refilled by each dust storm)
         public List<int> orbitHits = new List<int>();        // orbital deposits already fired on

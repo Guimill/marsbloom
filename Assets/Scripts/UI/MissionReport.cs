@@ -31,7 +31,6 @@ namespace MarsBloom
                 if (pm.id == "tree") trees++;
                 else if (pm.id != "sprout") { var def = GameDB.Item(pm.id); if (def != null && !def.network) machines++; }
             }
-            int scans = 0; foreach (var p in d.places) if (p.StartsWith("scan:")) scans++;
 
             var mission = new List<(string, string)>
             {
@@ -45,8 +44,6 @@ namespace MarsBloom
             {
                 ("Trésors découverts", $"{d.discovered.Count} / {GameDB.Treasures.Count}"),
                 ("Dons au musée", $"{d.donated.Count}"),
-                ("Obélisques déchiffrés", $"{scans} / 4"),
-                ("Indices martiens", $"{d.clues.Count}"),
                 ("Glace extraite", $"{d.waterMined:0} L"),
             };
             var built = new List<(string, string)>

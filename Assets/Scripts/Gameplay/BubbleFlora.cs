@@ -1,0 +1,323 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MarsBloom
+{
+    /// Parts made once a machine's colliders and mesh merging are done (Toy.Machine): living soap films and bubbles
+    /// must stay out of both.
+    public interface IAfterBake { void AfterBake(); }
+
+    /// Shared soap-film meshes and tinted film materials (no property blocks: the renderers batch).
+    public static class SoapFilm
+    {
+        static Mesh sphere, fine, dome;
+        static readonly Dictionary<Color, Material> mats = new Dictionary<Color, Material>();
+
+        /// Unit-radius spheres: a light one for leaves, a fine one for the big bubbles.
+        public static Mesh Sphere => sphere ? sphere : (sphere = TitleScreen.SphereMesh(20, 12));
+        public static Mesh FineSphere => fine ? fine : (fine = TitleScreen.SphereMesh(48, 24));
+
+        /// Unit hemisphere bulging towards +Z, its rim in the XY plane: a film pushed out of a ring.
+        public static Mesh Dome
+        {
+            get
+            {
+                if (dome) return dome;
+                const int cols = 40, rows = 12;
+                var v = new Vector3[(cols + 1) * (rows + 1)];
+                for (int i = 0; i <= rows; i++)
+                {
+                    float lat = Mathf.PI * 0.5f * i / rows;
+                    for (int j = 0; j <= cols; j++)
+                    {
+                        float lon = 2f * Mathf.PI * j / cols;
+                        v[i * (cols + 1) + j] = new Vector3(Mathf.Cos(lat) * Mathf.Cos(lon), Mathf.Cos(lat) * Mathf.Sin(lon), Mathf.Sin(lat));
+                    }
+                }
+                var tris = new int[cols * rows * 6];
+                int n = 0;
+                for (int i = 0; i < rows; i++)
+                    for (int j = 0; j < cols; j++)
+                    {
+                        int a = i * (cols + 1) + j, b = a + cols + 1;
+                        tris[n++] = a; tris[n++] = b + 1; tris[n++] = b;          // wound to face outwards
+                        tris[n++] = a; tris[n++] = a + 1; tris[n++] = b + 1;
+                    }
+                dome = new Mesh { name = "SoapDome", vertices = v, triangles = tris, normals = v };
+                dome.RecalculateBounds();
+                return dome;
+            }
+        }
+
+        public static Material Tinted(Color c)
+        {
+            if (mats.TryGetValue(c, out var m) && m) return m;
+            m = new Material(Art.A.bubbleMaterial) { name = "SoapFilm" };
+            m.SetColor("_Tint", c);
+            mats[c] = m;
+            return m;
+        }
+
+        public static readonly Color[] LeafTints =
+        {
+            new Color(0.78f, 0.93f, 1f), new Color(0.9f, 0.84f, 1f), new Color(0.82f, 1f, 0.92f), new Color(1f, 0.9f, 0.86f), new Color(0.95f, 0.97f, 1f),
+        };
+    }
+
+    /// The leaves of a GMO bubble tree (or sprout): its sap is water and fatty acids, a soap, so a film forms in the
+    /// calyx at the end of every twig and the tree breathes its oxygen into it. Close by the bubbles quiver in the
+    /// wind; now and then one lets go and drifts off, and a new one swells in its calyx. Walking into one pops it.
+    public class BubbleFoliage : MonoBehaviour, IAfterBake
+    {
+        public Vector3[] at, dir;          // calyx mouths (local) and the way they open
+        public float[] size;               // grown diameter of each bubble
+        public float releaseEvery = 6f;    // seconds between two bubbles letting go, close to the player
+
+        Transform[] leaves;
+        float[] grow, phase;
+        int[] tintOf;
+        Machine machine;
+        float releaseIn;
+
+        public void AfterBake()
+        {
+            if (leaves != null || at == null) return;
+            int n = at.Length;
+            leaves = new Transform[n];
+            grow = new float[n];
+            phase = new float[n];
+            tintOf = new int[n];
+            var rnd = new System.Random(at.Length * 31 + 7);
+            for (int i = 0; i < n; i++)
+            {
+                tintOf[i] = rnd.Next(SoapFilm.LeafTints.Length);
+                var go = Art.MeshObject("Leaf", transform, SoapFilm.Sphere, SoapFilm.Tinted(SoapFilm.LeafTints[tintOf[i]]), Vector3.zero, Vector3.one);
+                Art.NoShadows(go);
+                leaves[i] = go.transform;
+                grow[i] = 1f;
+                phase[i] = (float)rnd.NextDouble() * 50f;
+                Pose(i, 0f);
+            }
+        }
+
+        void Start()
+        {
+            AfterBake();
+            machine = GetComponentInParent<Machine>();
+            releaseIn = Random.Range(1f, releaseEvery);
+        }
+
+        /// The bubble sits in its calyx, its back on the film: it swells along the twig's direction.
+        void Pose(int i, float time)
+        {
+            float g = grow[i];
+            float d = size[i] * Mathf.Lerp(0.15f, 1f, g);
+            float wob = Mathf.Sin(time * 2.3f + phase[i]) * 0.045f;
+            float r = d * 0.5f;
+            leaves[i].localPosition = at[i] + dir[i] * (r * 0.9f);
+            leaves[i].localRotation = Quaternion.FromToRotation(Vector3.forward, dir[i]);
+            leaves[i].localScale = new Vector3(r * (1f + wob), r * (1f - wob), r * (1f + wob * 0.6f));
+        }
+
+        void Update()
+        {
+            if (leaves == null) return;
+            var cam = Camera.main;
+            if (!cam) return;
+            float dist = Vector3.Distance(cam.transform.position, transform.position);
+            if (dist > 70f) return;                                // far away they hold still
+            float time = Time.time, dt = Time.deltaTime;
+            float scale = transform.lossyScale.x;
+            for (int i = 0; i < leaves.Length; i++)
+            {
+                if (grow[i] < 1f) grow[i] = Mathf.Min(1f, grow[i] + dt / 5f);
+                Pose(i, time);
+            }
+            if (!machine) return;                                  // the placement ghost, a preview
+            // walking into a leaf pops it on the visor
+            if (dist < 7f)
+            {
+                Vector3 eye = cam.transform.position;
+                for (int i = 0; i < leaves.Length; i++)
+                {
+                    if (grow[i] < 0.5f) continue;
+                    float r = size[i] * 0.5f * grow[i] * scale;
+                    if ((leaves[i].position - eye).sqrMagnitude < (r + 0.25f) * (r + 0.25f))
+                    {
+                        grow[i] = 0f;
+                        HelmetView.Splash(0.04f + r * 0.15f);
+                        Juice.Puff(leaves[i].position, Vector3.up, new Color(0.85f, 0.95f, 1f, 0.7f), 6, 1.2f);
+                        Sfx.Play(Sfx.Pop, 0.35f, 0.3f);
+                    }
+                }
+            }
+            // now and then a grown bubble lets go and drifts away on the wind
+            releaseIn -= dt;
+            if (releaseIn > 0f || !Bubbles.I) return;
+            releaseIn = releaseEvery * Random.Range(0.6f, 1.4f);
+            int pick = Random.Range(0, leaves.Length);
+            if (grow[pick] < 1f) return;
+            Vector3 p = leaves[pick].position;
+            float diameter = size[pick] * scale;
+            Vector3 v = transform.TransformDirection(dir[pick]) * 0.4f + Vector3.up * 0.3f;
+            Bubbles.I.Spawn(p, v, diameter, 0f, 0f, SoapFilm.LeafTints[tintOf[pick]]);
+            grow[pick] = 0f;
+        }
+    }
+
+    /// The steam engine's chimney: its boiler boils soapy water, so it puffs bubbles instead of a plume of steam,
+    /// as long as it runs (fewer when it is short of ergols).
+    public class BubbleChimney : MonoBehaviour
+    {
+        Machine machine;
+        float acc;
+        static readonly Color[] Tints = { new Color(0.95f, 0.97f, 1f), new Color(0.85f, 0.94f, 1f), new Color(1f, 0.92f, 0.86f) };
+
+        void Start() => machine = GetComponentInParent<Machine>();
+
+        void Update()
+        {
+            if (!machine || !machine.Powered || !Bubbles.I) return;
+            var cam = Camera.main;
+            if (!cam || (cam.transform.position - transform.position).sqrMagnitude > 90f * 90f) return;
+            acc += Time.deltaTime * 7f * machine.Efficiency * (machine.Fueled ? 1f : 0.4f);
+            while (acc >= 1f)
+            {
+                acc -= 1f;
+                Vector3 p = transform.position + Random.insideUnitSphere * 0.09f;
+                Vector3 v = Vector3.up * Random.Range(1.5f, 2.6f) + Random.insideUnitSphere * 0.4f;
+                Bubbles.I.Spawn(p, v, Random.Range(0.12f, 0.42f), 0f, 0f, Tints[Random.Range(0, Tints.Length)]);
+            }
+        }
+    }
+
+    /// The bubble wind turbine: a giant v1 bubble wand planted in the ground. Its yaw drive turns the ring to face
+    /// the wind, soap climbs the mast and seeps out of the pores of the hollow ring to wet the film, and the wind
+    /// blowing through the ring blows a gigantic bubble: the film bulges into a dome, a sphere swells downwind out of
+    /// it, quivers, pinches off and drifts away carrying the O2 and N2 the turbine made meanwhile, until it bursts.
+    /// Then the film forms again.
+    public class BubbleTurbine : MonoBehaviour, IAfterBake
+    {
+        public const string Id = "bubble_wind";
+        /// The launcher's mix: one part of O2 for 3.7 of N2.
+        public const float O2PerN2 = 0.27f;
+        public const float FilmR = 1.94f, MaxR = 3.4f;
+        public Transform head;               // the part that yaws (set by the model)
+        public Vector3 ringCenter;           // the film's centre, local to the head
+
+        Machine machine;
+        Transform film, dome, bubble;
+        float yaw, progress = 0.55f, rest, o2, n2;
+
+        public float Progress => progress;
+        public float WindSpeed { get; private set; }
+
+        public void AfterBake()
+        {
+            if (film || !head) return;
+            var mat = SoapFilm.Tinted(new Color(0.86f, 0.95f, 1f));
+            film = Art.MeshObject("Film", head, SoapFilm.Sphere, mat, ringCenter, new Vector3(FilmR, FilmR, 0.012f)).transform;
+            dome = Art.MeshObject("Dome", head, SoapFilm.Dome, mat, ringCenter, Vector3.one * 0.01f).transform;
+            bubble = Art.MeshObject("Bubble", head, SoapFilm.FineSphere, mat, ringCenter, Vector3.one * 0.01f).transform;
+            foreach (var t in new[] { film, dome, bubble }) Art.NoShadows(t.gameObject);
+            Pose(0f);                              // a bubble half blown: what the catalogue shows
+        }
+
+        void Start()
+        {
+            AfterBake();
+            machine = GetComponent<Machine>();
+            yaw = head ? head.eulerAngles.y : 0f;
+        }
+
+        /// Film, dome and bubble for the current progress (0 = flat film, 1 = full bubble about to let go).
+        void Pose(float time)
+        {
+            float p = progress;
+            float wob = Mathf.Sin(time * 2.6f) * 0.02f + Mathf.Sin(time * 4.1f) * 0.012f;
+            if (rest > 0f)
+            {
+                // the film forming again after a bubble left: it closes from the rim and trembles
+                float k = 1f - rest / RestTime;
+                film.localScale = new Vector3(FilmR * Mathf.Lerp(0.3f, 1f, k), FilmR * Mathf.Lerp(0.3f, 1f, k), 0.012f);
+                dome.gameObject.SetActive(false);
+                bubble.gameObject.SetActive(false);
+                return;
+            }
+            film.localScale = new Vector3(FilmR, FilmR, 0.012f);
+            // the film bulges into a dome (first quarter), then the bubble swells out of it, the dome left as its neck
+            float h = FilmR * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(p / 0.25f));
+            dome.gameObject.SetActive(h > 0.02f);
+            dome.localPosition = ringCenter;
+            dome.localScale = new Vector3(FilmR * (1f + wob * 0.3f), FilmR * (1f - wob * 0.3f), Mathf.Max(0.01f, h * (1f + wob)));
+            float g = Mathf.Clamp01((p - 0.18f) / 0.82f);
+            float rho = MaxR * Mathf.Pow(Mathf.SmoothStep(0f, 1f, g), 0.85f);
+            bubble.gameObject.SetActive(rho > 0.05f);
+            float stretch = 1f + 0.06f * g;            // pulled downwind on its neck
+            bubble.localPosition = ringCenter + Vector3.forward * (FilmR * 0.62f + rho * 0.92f);
+            bubble.localScale = new Vector3(rho * (1f + wob), rho * (1f - wob), rho * stretch);
+        }
+
+        const float RestTime = 1.6f;
+
+        void Update()
+        {
+            if (!head || !film) return;
+            float dt = Time.deltaTime, time = Time.time;
+            Vector3 wind = Bubbles.I ? Bubbles.I.Wind : new Vector3(0.8f, 0f, 0.6f);
+            wind.y = 0f;
+            WindSpeed = wind.magnitude;
+            // the yaw drive turns the ring to face the wind (the bubble grows downwind)
+            if (WindSpeed > 0.05f)
+            {
+                float target = Mathf.Atan2(wind.x, wind.z) * Mathf.Rad2Deg;
+                float next = Mathf.MoveTowardsAngle(yaw, target, 10f * dt);
+                if (Mathf.Abs(Mathf.DeltaAngle(next, yaw)) > 0.02f) { yaw = next; head.rotation = Quaternion.Euler(0f, yaw, 0f); }
+            }
+            bool running = machine && machine.Powered;
+            if (running)
+            {
+                // the gas made meanwhile goes into the bubble being blown
+                float n = machine.def.rate * machine.Multiplier * dt;
+                n2 += n;
+                o2 += n * O2PerN2;
+            }
+            if (rest > 0f)
+            {
+                rest -= dt;
+                Pose(time);
+                return;
+            }
+            if (running)
+            {
+                // a stronger wind blows faster; a dead calm holds the bubble on its ring
+                float windK = WindSpeed < 0.25f ? 0f : Mathf.Clamp(WindSpeed / 1.3f, 0.3f, 2.5f);
+                progress += dt / 11f * windK;
+            }
+            Pose(time);
+            if (progress < 1f) return;
+            Release();
+        }
+
+        void Release()
+        {
+            Vector3 wind = Bubbles.I ? Bubbles.I.Wind : head.forward;
+            float scale = head.lossyScale.x;
+            Vector3 c = bubble.position;
+            float size = 2f * MaxR * scale;
+            if (Bubbles.I)
+                Bubbles.I.Launch(c, new Vector3(wind.x, 0f, wind.z) * Random.Range(0.6f, 0.95f) + Vector3.up * Random.Range(0.05f, 0.6f), size, o2, n2,
+                    Random.Range(26f, 40f), Random.Range(0.02f, 0.1f), Random.Range(0.2f, 0.32f), transform, true);
+            o2 = n2 = 0f;
+            progress = 0f;
+            rest = RestTime;
+            var cam = Camera.main;
+            if (cam)
+            {
+                float d = Vector3.Distance(cam.transform.position, c);
+                if (d < 45f) Sfx.Play(Sfx.Whoosh, 0.35f * (1f - d / 45f), 0.15f);
+            }
+            Pose(Time.time);
+        }
+    }
+}

@@ -131,7 +131,7 @@ namespace MarsBloom
             ShowingGenerated = model;
             if (model)
             {
-                model.localRotation = Quaternion.Euler(0f, AlienTrooper.GlbYaw, 0f);
+                model.localRotation = Quaternion.Euler(0f, 180f, 0f);     // SF3D models face -Z once imported
                 head = body;
                 var tip = Art.Prim(PrimitiveType.Sphere, "AntennaTip", body, Art.Emissive(new Color(1f, 0.55f, 0.2f), new Color(3f, 1.4f, 0.4f)),
                     new Vector3(0.14f, 1.02f, -0.12f), Vector3.one * 0.05f);

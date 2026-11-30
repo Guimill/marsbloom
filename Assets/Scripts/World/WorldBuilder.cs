@@ -339,18 +339,24 @@ namespace MarsBloom
             var lib = Lib;
             var parent = new GameObject("Wrecks").transform;
             parent.SetParent(Root);
-            for (int i = 0; i < Wreck.Defs.Count; i++)
+            // eight places round the base, as before the bubble art direction: the sixth (the alien saucer's) stays
+            // empty, its draw still taken, so every other wreck keeps its place on the map
+            const int slots = 8, emptySlot = 5;
+            for (int s = 0, i = 0; s < slots && i < Wreck.Defs.Count; s++)
             {
+                bool empty = s == emptySlot;
                 for (int tries = 0; tries < 30; tries++)
                 {
-                    float a = (i / (float)Wreck.Defs.Count) * Mathf.PI * 2f + R(-0.3f, 0.3f), d = R(100f, 350f);
+                    float a = (s / (float)slots) * Mathf.PI * 2f + R(-0.3f, 0.3f), d = R(100f, 350f);
                     float x = Center.x + Mathf.Cos(a) * d, z = Center.z + Mathf.Sin(a) * d;
                     if (Normal(x, z).y < 0.88f) continue;
                     if (Vector2.Distance(new Vector2(x, z), LakeCenter) < LakeRadius) continue;
+                    if (empty) break;
                     GameObject model = lib && lib.wrecks.Count > 0 ? lib.wrecks[i % lib.wrecks.Count] : null;
                     Wrecks.Add(Wreck.Spawn(Wreck.Defs[i], Ground(x, z), parent, model, rng));
                     break;
                 }
+                if (!empty) i++;
             }
 
             // (the brown rocks with green crystals were removed from the map at the user's request)

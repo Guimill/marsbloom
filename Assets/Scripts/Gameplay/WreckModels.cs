@@ -7,7 +7,6 @@ namespace MarsBloom
     /// vents recessed, stripes, emblems and soot painted on, so each wreck is one smooth, "baked"
     /// surface instead of a pile of hard-edged boxes. Big sculptures are computed on a worker thread (Sdf.BuildAsync):
     /// the map loads without waiting, each wreck appears a moment later, its collision is there from the start.
-    /// The saucer is the one exception: it keeps its machined, alien look (Wreck.Saucer + SaucerDetail).
     public static partial class WreckModels
     {
         public static bool Sculpted(string id) =>

@@ -34,6 +34,8 @@ namespace MarsBloom
                 if (def.kind != ItemKind.Placeable) continue;
                 Machine.BuildModel(def, holder, out _, out _);
                 n++;
+                if (def.id == "tree")                                // the bubble trees' other two shapes
+                    for (int v = 1; v < 3; v++) { Toy.VariantSeed = v; Machine.BuildModel(def, holder, out _, out _); Toy.VariantSeed = 0; n++; }
             }
             foreach (var tr in GameDB.Treasures)
             {
@@ -41,6 +43,7 @@ namespace MarsBloom
                 n++;
             }
             for (int v = 0; v < Toy.Capsules.Length; v++) { Toy.Capsule(v, holder); n++; }
+            Sdf.FinishPending();       // the big sculptures computed meanwhile in the background (trees, turbine)
             foreach (var def in GameDB.Items)
                 if (def.kind == ItemKind.Placeable && !def.hidden) CapsuleDrop.SizeFor(def);
             Object.Destroy(holder.gameObject);

@@ -29,6 +29,11 @@ namespace MarsBloom
             Data.contracts.RemoveAll(c => c.type == ContractType.SearchWreck || c.currency == Currency.Credits);   // UN orders only
             // a save from before the UN flag mission: it already has its tools (the step list is shifted in Objectives)
             if (Data.objectivesVersion < 2) Data.flagPlanted = true;
+            // the bubble art direction has no Martian civilisation: its relics leave the collections, its clues the notebook
+            Data.inventory.RemoveAll(e => GameDB.Treasure(e.id) == null);
+            Data.discovered.RemoveAll(id => GameDB.Treasure(id) == null);
+            Data.donated.RemoveAll(id => GameDB.Treasure(id) == null);
+            Data.clues.Clear();
         }
 
         void OnDestroy() { if (I == this) I = null; }
@@ -115,6 +120,7 @@ namespace MarsBloom
             {
                 var d = GameDB.Item(m.id);
                 if (d != null && d.effect == e) r += d.rate;
+                if (d != null && d.id == BubbleTurbine.Id && e == MachineEffect.AddO2) r += d.rate * BubbleTurbine.O2PerN2;   // its bubbles carry both
             }
             return r;
         }
@@ -417,7 +423,7 @@ namespace MarsBloom
             if (t == null || Owned(id) <= 0) return 0;
             SaveData.Add(Data.inventory, id, -1);
             int value = t.Value;
-            if (!Data.donated.Contains(id)) { Data.donated.Add(id); value *= 2; Clues.Unlock("don_" + id); }
+            if (!Data.donated.Contains(id)) { Data.donated.Add(id); value *= 2; }
             Data.credits += value;
             Sfx.Play(Sfx.Coin);
             Progress(ContractType.SellTreasures, 1f);

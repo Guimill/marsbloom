@@ -14,8 +14,8 @@ namespace MarsBloom
         public Transform player;
         public bool IsOpen => root && root.activeSelf;
 
-        enum Tab { Map, Missions, Anomalies, Contracts, Atmosphere, Catalogue, Lexicon }
-        static readonly string[] TabNames = { "CARTE", "MISSIONS", "ANOMALIES", "CONTRATS", "ATMOSPHÈRE", "CATALOGUE", "LEXIQUE" };
+        enum Tab { Map, Missions, Contracts, Atmosphere, Catalogue, Lexicon }
+        static readonly string[] TabNames = { "CARTE", "MISSIONS", "CONTRATS", "ATMOSPHÈRE", "CATALOGUE", "LEXIQUE" };
         static readonly string[] TabKeys = { "[M]", "[J]", "", "", "", "", "" };
         Tab lastTab = Tab.Missions;
         string selectedTreasure, selectedLex;
@@ -154,7 +154,6 @@ namespace MarsBloom
             {
                 case Tab.Map: BuildMap(); break;
                 case Tab.Missions: BuildMissions(); break;
-                case Tab.Anomalies: BuildAnomalies(); break;
                 case Tab.Contracts: BuildContracts(); break;
                 case Tab.Catalogue: BuildCatalogue(); break;
                 case Tab.Lexicon: BuildLexicon(); break;
@@ -164,7 +163,6 @@ namespace MarsBloom
             {
                 Tab.Map => "Carte topographique · relevés orbitaux · lieux confirmés au sol",
                 Tab.Missions => "Ordres de mission de l'ONU · clique une mission pour sa fiche",
-                Tab.Anomalies => "Observations non expliquées · à recouper",
                 Tab.Contracts => "Contrats ouverts du musée et de l'ONU",
                 Tab.Catalogue => "Trésors martiens découverts · clique une pièce pour sa fiche · vente au terminal du vaisseau",
                 Tab.Lexicon => "Outils, machines, réseau d'ergols et capsules · clique une fiche · commandes au terminal (COMMANDE TERRE)",
@@ -421,28 +419,6 @@ namespace MarsBloom
             return "Je te suis partout. Appuie sur [R] face à moi pour commander via mon antenne. Bip !";
         }
 
-        // ---------------------------------------------------------- anomalies
-
-        void BuildAnomalies()
-        {
-            var f = Frame(content, $"ANOMALIES  ·  {Clues.Count}/{Clues.All.Count}", new Vector2(0f, 1f), Vector2.zero, new Vector2(1420f, 890f));
-            var area = UI.Rect("Area", f);
-            area.Stretch(16f, 16f, 16f, 56f);
-            var list = ScrollIn(area);
-            var intro = UI.Label(list, "<i>Tout ce qui ne colle pas : observations sur le terrain, glyphes des obélisques, analyses du musée.</i>", 17, Faint, TextAnchor.UpperLeft);
-            UI.Size(intro, -1, 34);
-            foreach (var c in Clues.All)
-            {
-                bool has = Clues.Has(c.id);
-                var card = UI.Panel(list, "Clue", has ? new Color(0.05f, 0.12f, 0.13f, 0.9f) : new Color(1f, 1f, 1f, 0.03f));
-                card.sprite = null;
-                UI.VList(card.transform, 4f, new RectOffset(18, 18, 10, 12));
-                UI.Label(card.transform, has ? $"<b>{c.title}</b>   <size=14><color=#ffffff70>{c.source}</color></size>" : $"<color=#ffffff40>DONNÉES MANQUANTES   <size=14>{c.source}</size></color>",
-                    20, has ? Cyan : Faint, TextAnchor.UpperLeft);
-                if (has) UI.Label(card.transform, c.text, 17, UI.Text, TextAnchor.UpperLeft);
-            }
-        }
-
         // ---------------------------------------------------------- catalogue
 
         /// Left: every treasure, by category (cards framed in their rarity colour, the unknown ones masked);
@@ -466,6 +442,7 @@ namespace MarsBloom
             for (int cat = 0; cat < GameDB.CategoryName.Length; cat++)
             {
                 var items = GameDB.Treasures.FindAll(x => (int)x.category == cat);
+                if (items.Count == 0) continue;
                 int found = items.FindAll(x => g.IsDiscovered(x.id)).Count;
                 var head = UI.Label(list, $"{GameDB.CategoryName[cat].ToUpper()}   <size=15><color=#ffffff70>{found}/{items.Count}</color></size>", 19,
                     GameDB.CategoryColor[cat], TextAnchor.LowerLeft, FontStyle.Bold);

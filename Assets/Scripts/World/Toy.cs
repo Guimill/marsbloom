@@ -24,10 +24,9 @@ namespace MarsBloom
         public static bool Preview;
 
         /// True when this ModelLibrary key has a hand-built version that replaces the generated one.
-        /// Plants (sprout, tree) are never hand-built: they use the realistic scanned models (Poly Haven).
+        /// Every machine is, the plants too since the bubble art direction (the GMO bubble trees, ToyBubbles.cs).
         public static bool Replaces(string key) =>
-            key == "npc_rover" || key.StartsWith("tool_") ||
-            (key.StartsWith("machine_") && key != "machine_sprout" && key != "machine_tree") ||
+            key == "npc_rover" || key.StartsWith("tool_") || key.StartsWith("machine_") ||
             (key.StartsWith("treasure_") && (Preview || !UseGenerated));
 
         // ---------------------------------------------------------- palette
@@ -1459,6 +1458,8 @@ namespace MarsBloom
             {
                 AddColliders(t, spinner, growth);
                 Bake(t, spinner, growth);
+                // living films and bubbles (leaves, a turbine's soap film) come after: no colliders, never merged
+                foreach (var a in t.GetComponentsInChildren<IAfterBake>(true)) a.AfterBake();
             }
             return ok;
         }
@@ -1476,6 +1477,9 @@ namespace MarsBloom
             spinner = null; growth = null; h = 2f; r = 1f;
             if (!Replaces("machine_" + def.id)) return false;
             if (def.id == "steam") return SculptSteam(t, out spinner, out h, out r);
+            if (def.id == "tree") return SculptBubbleTree(t, out growth, out h, out r);                  // (ToyBubbles.cs)
+            if (def.id == "sprout") return SculptBubbleSprout(t, out growth, out h, out r);
+            if (def.id == BubbleTurbine.Id) return SculptBubbleTurbine(t, out spinner, out h, out r);
             if (BuildNetworkPart(def.id, t, out h, out r)) return true;      // relays, tanks, stations (ToyNetwork.cs)
             if (def.id == "nitrate_furnace") return NitrateFurnace(t, out spinner, out h, out r);       // (ToyFurnace.cs)
             if (def.id == "lunar_rover") { LunarRoverModel(t, out _, out _, out _, out _); h = 1.85f; r = 1.3f; return true; }   // (ToyRover.cs)

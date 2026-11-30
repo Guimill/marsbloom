@@ -3,8 +3,7 @@
 namespace MarsBloom
 {
     /// Shared pieces of the wrecks: painted lettering, the small loose things lying round them (debris, footprints),
-    /// laying those on the terrain, and the saucer's detail pass (the saucer keeps its own crisp, machined look;
-    /// every other wreck is sculpted, see WreckModels).
+    /// and laying those on the terrain (the wrecks themselves are sculpted, see WreckModels).
     public static partial class WreckModels
     {
         // ------------------------------------------------------------------ palette
@@ -199,59 +198,6 @@ namespace MarsBloom
             float baseScale;
             void Start() => baseScale = transform.localScale.x;
             void Update() => transform.localScale = Vector3.one * baseScale * (Mathf.Repeat(Time.time, 2f) < 0.15f ? 1.6f : 1f);
-        }
-
-        // ------------------------------------------------------------------ the saucer (kept crisp)
-
-        static Transform P(PrimitiveType t, string n, Transform p, Material m, Vector3 pos, Vector3 scale, Vector3 euler = default) =>
-            Art.Prim(t, n, p, m, pos, scale, false, Quaternion.Euler(euler)).transform;
-
-        static void SootOn(Transform p, Vector3 pos, Vector3 normal, float w, float h)
-        {
-            var rot = Quaternion.LookRotation(normal.normalized, Mathf.Abs(normal.normalized.y) > 0.95f ? Vector3.forward : Vector3.up);
-            P(PrimitiveType.Sphere, "Soot", p, Soot, pos, new Vector3(w, h, 0.02f), rot.eulerAngles);
-        }
-
-        /// The saucer's detail pass: seams that follow its curved hull, glyph lights, a hatch half open on darkness.
-        public static void SaucerDetail(Transform b, Transform g)
-        {
-            // no lettering on this one: seams nobody on Earth would draw, glyph dots, a hatch half open on darkness
-            var seam = M(0.2f, 0.26f, 0.22f, 0.5f, 0.4f);
-            // the disc is an ellipsoid 7 m wide, 1,15 m thick, centred 0,75 m up: its upper surface height at radius r
-            float Top(float r) => 0.75f + 0.575f * Mathf.Sqrt(Mathf.Max(0f, 1f - (r / 3.5f) * (r / 3.5f)));
-            float Slope(float r) => Mathf.Atan2(Top(r - 0.05f) - Top(r + 0.05f), 0.1f) * Mathf.Rad2Deg;
-            foreach (float r in new[] { 1.6f, 2.4f, 3.0f })
-                P(PrimitiveType.Cylinder, "RingSeam", b, seam, new Vector3(0f, Top(r) + 0.004f, 0f), new Vector3(r * 2f, 0.008f, r * 2f));
-            for (int k = 0; k < 10; k++)
-            {
-                var q = Quaternion.Euler(0f, k * 36f + 8f, 0f);
-                foreach (float r in new[] { 1.5f, 2.1f, 2.7f, 3.2f })
-                    P(PrimitiveType.Cube, "RadialSeam", b, seam, q * new Vector3(0f, Top(r) + 0.01f, r), new Vector3(0.025f, 0.012f, 0.62f), (q * Quaternion.Euler(Slope(r), 0f, 0f)).eulerAngles);
-            }
-            var glyph = Glow(new Color(0.45f, 1f, 0.6f), 1.4f);
-            for (int k = 0; k < 14; k++)
-            {
-                var q = Quaternion.Euler(0f, k * 11f + 200f, 0f);
-                float r = 2.75f + (k % 3) * 0.12f;
-                P(PrimitiveType.Sphere, "Glyph", b, glyph, q * new Vector3(0f, Top(r), r), Vector3.one * (k % 4 == 0 ? 0.07f : 0.045f));
-            }
-            // the hatch, a dark slot half open under the rim, its ramp hanging down to the ground
-            var hq = Quaternion.Euler(0f, 120f, 0f);
-            P(PrimitiveType.Cube, "HatchSlot", b, M(0.02f, 0.03f, 0.03f, 0.2f), hq * new Vector3(0f, 0.58f, 3.22f), new Vector3(1.0f, 0.22f, 0.35f), hq.eulerAngles);
-            P(PrimitiveType.Cube, "HatchRamp", b, Art.Lit(new Color(0.4f, 0.48f, 0.42f), 0.5f, 0.3f), hq * new Vector3(0f, 0.3f, 3.75f), new Vector3(0.95f, 0.04f, 0.8f), (hq * Quaternion.Euler(35f, 0f, 0f)).eulerAngles);
-            for (int k = 0; k < 4; k++) P(PrimitiveType.Sphere, "HatchLight", b, Glow(new Color(0.45f, 1f, 0.6f), 0.8f), hq * new Vector3(-0.4f + k * 0.27f, 0.72f, 3.36f), Vector3.one * 0.05f);
-            // vents on the underside rim, burn on the side that hit first
-            for (int k = 0; k < 8; k++)
-            {
-                var q = Quaternion.Euler(0f, k * 45f, 0f);
-                P(PrimitiveType.Cube, "UnderVent", b, Dark, q * new Vector3(0f, 0.29f, 2.2f), new Vector3(0.5f, 0.02f, 0.12f), q.eulerAngles);
-            }
-            SootOn(b, Quaternion.Euler(0f, 20f, 0f) * new Vector3(0f, 0.68f, 3.45f), Quaternion.Euler(0f, 20f, 0f) * Vector3.forward, 1.8f, 0.6f);
-            // grey-green shards of hull scattered along the furrow
-            var shard = Art.Lit(new Color(0.4f, 0.48f, 0.42f), 0.5f, 0.3f);
-            for (int k = 0; k < 7; k++)
-                P(PrimitiveType.Cube, "Shard", g, shard, new Vector3(Mathf.Sin(k * 2.1f) * 1.4f, 0.04f, -4f - k * 1.1f), new Vector3(0.3f + 0.1f * (k % 3), 0.02f, 0.2f), new Vector3(k * 9f, k * 51f, -k * 6f));
-            SnapToGround(g, b);
         }
     }
 }

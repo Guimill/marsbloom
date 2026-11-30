@@ -287,6 +287,7 @@ namespace MarsBloom
                 case "fuel_tank": return $"+{Game.TankErgols:0} kg de réserve d'ergols";
                 case "fuel_station": return "Plein de la combinaison : 1,2 kg/s";
                 case LunarRover.Id: return $"Véhicule : {LunarRover.MaxSpeed:0} m/s · {LunarRover.MaxFuel:0} kg d'ergols";
+                case BubbleTurbine.Id: return $"Bulles géantes : +O₂ {d.rate * BubbleTurbine.O2PerN2:0.####} · +N₂ {d.rate} Pa/s · ni câble ni ergols";
             }
             string s = d.effect switch
             {

@@ -66,9 +66,8 @@ namespace MarsBloom
             { "tool_vacuum", (0.5f, false) },
             { "fx_meteor", (2.5f, false) },
             { "machine_ammonia", (3.4f, true) },
-            { "npc_alien", (1.25f, true) },
             { "npc_rover", (0.95f, true) },       // PIP, the mission rover
-            { "machine_steam", (3f, true) },      // UN steam engine (first mission reward)       // ending: little green soldier aiming at the camera
+            { "machine_steam", (3f, true) },      // UN steam engine (first mission reward)
         };
 
         public static IEnumerable<string> AllKeys()

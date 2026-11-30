@@ -167,7 +167,6 @@ namespace MarsBloom
             gameObject.AddComponent<CheatMenu>();
             gameObject.AddComponent<DebugMenu>();
             gameObject.AddComponent<Places>().player = player.transform;
-            gameObject.AddComponent<MartianSigns>().player = player.transform;
             gameObject.AddComponent<Objectives>().player = player.transform;
             PipTips.Ensure();                // PIP's tips and jokes at the right moments
             SaveIndicator.Ensure();          // the "saving" ring, bottom right

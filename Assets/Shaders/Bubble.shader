@@ -5,6 +5,9 @@ Shader "MarsBloom/Bubble"
     {
         _Tint ("Tint", Color) = (1, 1, 1, 1)
         _Intensity ("Intensity", Float) = 1.6
+        // colour bands of the film per metre of height (a planet-sized bubble needs far fewer), and their slow drift
+        _BandScale ("Band scale", Float) = 0.2
+        _BandSpeed ("Band drift", Float) = 0
     }
     SubShader
     {
@@ -27,6 +30,8 @@ Shader "MarsBloom/Bubble"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
                 half _Intensity;
+                float _BandScale;
+                float _BandSpeed;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
@@ -49,7 +54,7 @@ Shader "MarsBloom/Bubble"
                 float3 v = normalize(i.viewWS);
                 float f = 1.0 - saturate(dot(n, v));
                 float rim = pow(f, 2.2);
-                float3 irid = 0.5 + 0.5 * cos(6.28318 * (f * 1.7 + i.posWS.y * 0.2 + float3(0.0, 0.33, 0.67)));
+                float3 irid = 0.5 + 0.5 * cos(6.28318 * (f * 1.7 + i.posWS.y * _BandScale + _Time.y * _BandSpeed + float3(0.0, 0.33, 0.67)));
                 float3 col = irid * rim * _Intensity * _Tint.rgb;
 
                 Light l = GetMainLight();

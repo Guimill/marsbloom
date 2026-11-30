@@ -94,11 +94,9 @@ namespace MarsBloom
             }
             if (special)
             {
-                // a carved monolith sticking out of the ground
-                var stone = Art.Lit(new Color(0.12f, 0.12f, 0.15f), 0.85f, 0.3f);
-                Art.Prim(PrimitiveType.Cube, "Monolith", go.transform, stone, new Vector3(0f, 1.1f, 0f), new Vector3(0.7f, 2.4f, 0.25f), false, Quaternion.Euler(8f, 30f, -6f));
-                Art.Prim(PrimitiveType.Cube, "Glyphs", go.transform, Art.Emissive(new Color(0.6f, 0.5f, 0.1f), new Color(3f, 2.2f, 0.5f)),
-                    new Vector3(0f, 1.3f, 0f), new Vector3(0.72f, 1.6f, 0.05f), false, Quaternion.Euler(8f, 30f, -6f));
+                // an ancient bubble of Martian air, half out of the ground, still holding its film after billions of years
+                var fossil = Art.Prim(PrimitiveType.Sphere, "FossilBubble", go.transform, Art.A.bubbleMaterial, new Vector3(0f, 0.35f, 0f), new Vector3(1.9f, 1.6f, 1.9f));
+                Art.NoShadows(fossil);
             }
             var col = go.AddComponent<SphereCollider>();
             col.center = Vector3.up * 0.4f;
@@ -264,7 +262,7 @@ namespace MarsBloom
         void SpawnOne(Vector3 avoid)
         {
             if (world.RandomSitePosition(avoid, out var p))
-                DigSite.Spawn(p, (TreasureCategory)Random.Range(0, 3), parent);
+                DigSite.Spawn(p, GameDB.RandomDigCategory(), parent);
         }
 
         public void Replace(DigSite used) => SpawnOne(player ? player.position : used.transform.position);
@@ -286,7 +284,7 @@ namespace MarsBloom
                     Vector2 o = Random.insideUnitCircle * radius;
                     float x = Mathf.Clamp(near.x + o.x, 40f, WorldBuilder.Size - 40f), z = Mathf.Clamp(near.z + o.y, 40f, WorldBuilder.Size - 40f);
                     if (world.Normal(x, z).y < 0.85f || Vector2.Distance(new Vector2(x, z), new Vector2(world.ShipPos.x, world.ShipPos.z)) < 20f) continue;
-                    SpawnAt(world.Ground(x, z), (TreasureCategory)Random.Range(0, 3), false);   // buried: only the scanner flags it
+                    SpawnAt(world.Ground(x, z), GameDB.RandomDigCategory(), false);   // buried: only the scanner flags it
                     break;
                 }
             }

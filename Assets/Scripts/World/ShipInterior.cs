@@ -49,10 +49,11 @@ namespace MarsBloom
             l.transform.localPosition = Vector3.up * (Ship.CeilingY - 0.8f);
             l.type = LightType.Point; l.range = 12f; l.intensity = 3.4f; l.color = new Color(1f, 0.95f, 0.88f);
 
-            // collection shelves: one unit per category on the back half (door at 180°)
-            float[] angles = { 255f, 310f, 5f, 60f };
-            for (int c = 0; c < GameDB.CategoryName.Length && c < angles.Length; c++)
-                BuildUnit(c, angles[c], dark);
+            // collection shelves: one unit per category that has treasures, spread over the back half (door at 180°)
+            var cats = new System.Collections.Generic.List<int>();
+            for (int c = 0; c < GameDB.CategoryName.Length; c++) if (GameDB.HasCategory(c)) cats.Add(c);
+            for (int i = 0; i < cats.Count; i++)
+                BuildUnit(cats[i], cats.Count > 1 ? Mathf.Lerp(255f, 420f, i / (cats.Count - 1f)) : 335f, dark);
 
             // terminal, right of the door when entering
             var tq = Quaternion.Euler(0f, 125f, 0f);

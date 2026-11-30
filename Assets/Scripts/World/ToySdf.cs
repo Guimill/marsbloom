@@ -338,6 +338,17 @@ namespace MarsBloom
 
         static readonly object queueLock = new object();
         static System.Threading.Tasks.Task queue = System.Threading.Tasks.Task.CompletedTask;
+        static readonly List<SdfAsync> pending = new List<SdfAsync>();
+
+        /// Finishes every background build now, waiting for the worker if it is not done yet. At load time (Preload)
+        /// the big sculptures are computed on the worker while the main thread builds everything else; this is
+        /// called before anything needs their meshes (capsule sizes, thumbnails).
+        public static void FinishPending()
+        {
+            pending.RemoveAll(a => !a);
+            foreach (var a in pending.ToArray()) a.Finish(true);
+            pending.Clear();
+        }
 
         /// Waits (on the main thread, without blocking it) for a background build, then makes the mesh.
         class SdfAsync : MonoBehaviour
@@ -346,15 +357,22 @@ namespace MarsBloom
             System.Threading.Tasks.Task<Raw> task;
             string meshName, key;
             System.Action<GameObject> done;
+            bool finished;
 
             public void Begin(Sdf s, System.Threading.Tasks.Task<Raw> t, string n, string k, System.Action<GameObject> d)
             {
                 sdf = s; task = t; meshName = n; key = k; done = d;
+                pending.Add(this);
             }
 
-            void Update()
+            void Update() => Finish(false);
+
+            public void Finish(bool wait)
             {
-                if (task == null || !task.IsCompleted) return;
+                if (finished || task == null || (!task.IsCompleted && !wait)) return;
+                try { task.Wait(); } catch (System.AggregateException) { }
+                finished = true;
+                pending.Remove(this);
                 if (task.IsFaulted) { Debug.LogException(task.Exception); Destroy(this); return; }
                 Mesh mesh; Material[] materials;
                 if (key != null && cache.TryGetValue(key, out var c) && c.mesh) { mesh = c.mesh; materials = c.mats; }   // built meanwhile

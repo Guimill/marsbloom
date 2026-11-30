@@ -302,7 +302,8 @@ namespace MarsBloom
         }
 
         /// The steam engine, sculpted: boiler on saddles melted into the skid, chimney and dome grown out of the boiler,
-        /// riveted bands, firebox with its glowing slit, engine block, cylinders, bearings; the flywheel turns.
+        /// riveted bands, firebox with its glowing slit, engine block, cylinders, bearings; the flywheel turns. Its boiler
+        /// boils soapy water: the chimney puffs bubbles instead of steam (BubbleChimney).
         static bool SculptSteam(Transform t, out Transform spinner, out float h, out float r)
         {
             h = 2.7f; r = 1.5f;
@@ -399,7 +400,7 @@ namespace MarsBloom
             fw.Build("Sdf_Flywheel", wheel, "machine_steam_flywheel");
             Cyl(wheel, Steel, Vector3.zero, 0.06f, 0.75f);
             spinner = wheel;
-            Art.Particles("Steam", t, new Vector3(-0.8f, 2.7f, 0), new Color(1f, 1f, 1f, 0.45f), 10f, 0.7f, 1.4f, 3f, -0.06f);
+            Node(t, "Chimney", new Vector3(-0.8f, 2.66f, 0f)).gameObject.AddComponent<BubbleChimney>();
             return true;
         }
 

@@ -505,6 +505,7 @@ namespace MarsBloom
 
             for (int cat = 0; cat < GameDB.CategoryName.Length; cat++)
             {
+                if (!GameDB.HasCategory(cat)) continue;
                 var t = UI.Label(wrap, GameDB.CategoryName[cat].ToUpper(), 22, GameDB.CategoryColor[cat], TextAnchor.MiddleLeft, FontStyle.Bold);
                 UI.Size(t, -1, 30);
                 // responsive grid: as many columns as fit, the row is as tall as its rows of cards
