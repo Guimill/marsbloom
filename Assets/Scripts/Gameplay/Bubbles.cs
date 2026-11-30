@@ -1,0 +1,191 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MarsBloom
+{
+    /// Pooled membrane bubbles: they drift with the Martian wind, pop, and release the gas they carry. Oxygen
+    /// bubbles are tinted blue, nitrogen bubbles violet.
+    public class Bubbles : MonoBehaviour
+    {
+        public static Bubbles I;
+        public static readonly Color O2Tint = new Color(0.62f, 0.85f, 1f), N2Tint = new Color(0.86f, 0.68f, 1f);
+
+        class B
+        {
+            public Transform t;
+            public MeshRenderer r;
+            public Vector3 vel;
+            public float life, maxLife, size, o2, n2, seed;
+            public Color tint;
+        }
+
+        readonly List<B> live = new List<B>();
+        readonly Stack<B> pool = new Stack<B>();
+        ParticleSystem popFx;
+        MaterialPropertyBlock mpb;
+        float popSoundCooldown;
+        static readonly int TintId = Shader.PropertyToID("_Tint");
+
+        public Vector3 Wind { get; private set; }
+
+        void Awake()
+        {
+            I = this;
+            mpb = new MaterialPropertyBlock();
+            popFx = Art.Particles("BubblePops", transform, Vector3.zero, new Color(0.7f, 0.95f, 1f, 0.9f), 0f, 0.05f, 1.2f, 0.5f, -0.1f);
+            var sh = popFx.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.1f;
+        }
+
+        public void Spawn(Vector3 pos, Vector3 vel, float size, float o2, float n2 = 0f, Color? tint = null)
+        {
+            var b = pool.Count > 0 ? pool.Pop() : Create();
+            b.t.gameObject.SetActive(true);
+            b.t.position = pos;
+            b.vel = vel;
+            b.size = size;
+            b.o2 = o2;
+            b.n2 = n2;
+            b.tint = tint ?? (n2 > o2 ? N2Tint : o2 > 0f ? O2Tint : Color.white);
+            b.life = 0f;
+            b.maxLife = Random.Range(3.5f, 7f);
+            b.seed = Random.value * 100f;
+            live.Add(b);
+        }
+
+        B Create()
+        {
+            var go = Art.Prim(PrimitiveType.Sphere, "Bubble", transform, Art.A.bubbleMaterial, Vector3.zero, Vector3.one);
+            Art.NoShadows(go);
+            return new B { t = go.transform, r = go.GetComponent<MeshRenderer>() };
+        }
+
+        void Update()
+        {
+            float time = Time.time;
+            Wind = new Vector3(Mathf.Sin(time * 0.05f) * 1.2f + 0.6f, 0f, Mathf.Cos(time * 0.037f) * 1.2f)
+                   + (EventDirector.I ? EventDirector.I.StormWind : Vector3.zero);
+            float dt = Time.deltaTime;
+            popSoundCooldown -= dt;
+
+            for (int i = live.Count - 1; i >= 0; i--)
+            {
+                var b = live[i];
+                b.life += dt;
+                b.vel += (Wind - b.vel) * (0.6f * dt);
+                b.vel.y += (0.35f - b.vel.y * 0.4f) * dt;
+                Vector3 p = b.t.position + b.vel * dt;
+                b.t.position = p;
+
+                float wob = Mathf.Sin(b.life * 9f + b.seed) * 0.06f;
+                float grow = Mathf.Min(1f, b.life * 6f);
+                b.t.localScale = new Vector3(b.size * (1f + wob), b.size * (1f - wob), b.size * (1f + wob)) * grow;
+
+                float fade = Mathf.Clamp01((b.maxLife - b.life) * 2f);
+                mpb.SetColor(TintId, new Color(b.tint.r, b.tint.g, b.tint.b, fade));
+                b.r.SetPropertyBlock(mpb);
+
+                // walking into a bubble: it bursts on the helmet's visor (soap film)
+                var cam = Camera.main;
+                if (cam && b.life > 0.4f && Vector3.Distance(cam.transform.position, p) < b.size * 0.5f + 0.3f)
+                {
+                    HelmetView.Splash(0.05f + b.size * 0.12f);
+                    Pop(i, b);
+                    continue;
+                }
+                bool hitGround = World.I && p.y < World.I.Builder.Terrain.SampleHeight(p) + b.size * 0.4f && b.life > 0.3f;
+                if (b.life >= b.maxLife || hitGround) Pop(i, b);
+            }
+            UpdateGiants(dt);
+        }
+
+        // ------------------------------------------------------------ giant bubbles (the bazooka)
+
+        class G
+        {
+            public Transform t;
+            public Vector3 vel;
+            public float life, size, o2, n2, seed;
+        }
+
+        readonly List<G> giants = new List<G>();
+
+        /// A giant bubble from the bazooka: it flies far, wobbling, and bursts on whatever it meets (or after a few
+        /// seconds) in a big pop: a shower of small bubbles, a flash, and all its gas at once.
+        public void Launch(Vector3 pos, Vector3 vel, float size, float o2, float n2)
+        {
+            var go = Art.Prim(PrimitiveType.Sphere, "GiantBubble", transform, Art.A.bubbleMaterial, Vector3.zero, Vector3.one * 0.05f);
+            go.transform.position = pos;
+            Art.NoShadows(go);
+            giants.Add(new G { t = go.transform, vel = vel, size = size, o2 = o2, n2 = n2, seed = Random.value * 100f });
+        }
+
+        void UpdateGiants(float dt)
+        {
+            var cam = Camera.main;
+            for (int i = giants.Count - 1; i >= 0; i--)
+            {
+                var g = giants[i];
+                g.life += dt;
+                g.vel += (Wind - g.vel) * (0.3f * dt);
+                g.vel.y += 0.2f * dt;
+                Vector3 from = g.t.position, step = g.vel * dt, to = from + step;
+                float grow = Mathf.Min(1f, g.life * 3f), r = g.size * 0.5f * grow;
+                bool hit = g.life > 0.15f && step.sqrMagnitude > 1e-8f &&
+                           Physics.SphereCast(from, Mathf.Max(0.05f, r * 0.6f), step.normalized, out _, step.magnitude, ~(1 << 2), QueryTriggerInteraction.Ignore);
+                g.t.position = to;
+                float wob = Mathf.Sin(g.life * 6f + g.seed) * 0.07f;
+                g.t.localScale = new Vector3(g.size * (1f + wob), g.size * (1f - wob), g.size * (1f + wob)) * grow;
+                bool ground = World.I && g.life > 0.2f && to.y < World.I.Builder.Terrain.SampleHeight(to) + r * 0.5f;
+                bool visor = cam && g.life > 0.3f && Vector3.Distance(cam.transform.position, to) < r + 0.3f;
+                if (hit || ground || visor || g.life > 3.2f) Burst(i, g, visor);
+            }
+        }
+
+        void Burst(int index, G g, bool onVisor)
+        {
+            Vector3 p = g.t.position;
+            float r = g.size * 0.5f;
+            Game.I.Apply(MachineEffect.AddO2, g.o2);
+            Game.I.Apply(MachineEffect.AddN2, g.n2);
+            // a shower of small bubbles flung out of the burst (empty: the gas is released all at once)
+            int n = 12 + Mathf.RoundToInt(g.size * 5f);
+            for (int k = 0; k < n; k++)
+            {
+                Vector3 d = Random.onUnitSphere;
+                Spawn(p + d * r * 0.6f, d * Random.Range(1.5f, 4f) + Vector3.up * 0.6f, Random.Range(0.12f, 0.32f), 0f, 0f, k % 4 == 0 ? O2Tint : N2Tint);
+            }
+            // the film's spray, a soft flash, the pop (and a jolt when it bursts close by)
+            for (int k = 0; k < 40; k++)
+            {
+                Vector3 d = Random.onUnitSphere;
+                popFx.Emit(new ParticleSystem.EmitParams { position = p + d * r, velocity = d * Random.Range(1f, 3f), startColor = new Color(0.9f, 0.95f, 1f, 0.9f) }, 1);
+            }
+            Juice.Flash(p, new Color(0.7f, 0.85f, 1f), 1.5f, 0.12f);
+            var cam = Camera.main;
+            float dist = cam ? Vector3.Distance(cam.transform.position, p) : 99f;
+            if (dist < 45f) Sfx.Play(Sfx.Pop, Mathf.Clamp01(1.1f - dist / 45f), 0.12f);
+            if (dist < 14f) Juice.Shake(0.05f * (1f - dist / 14f), 0.25f);
+            if (onVisor) HelmetView.Splash(0.35f);
+            Destroy(g.t.gameObject);
+            giants.RemoveAt(index);
+        }
+
+
+        void Pop(int index, B b)
+        {
+            Game.I.Apply(MachineEffect.AddO2, b.o2);
+            Game.I.Apply(MachineEffect.AddN2, b.n2);
+            popFx.transform.position = b.t.position;
+            var c = b.tint; c.a = 0.9f;
+            popFx.Emit(new ParticleSystem.EmitParams { startColor = c, applyShapeToPosition = true }, Mathf.RoundToInt(6 + b.size * 10));
+            if (popSoundCooldown <= 0f && Camera.main && Vector3.Distance(Camera.main.transform.position, b.t.position) < 12f)
+            {
+                Sfx.Play(Sfx.Pop, 0.35f, 0.25f);
+                popSoundCooldown = 0.05f;
+            }
+            b.t.gameObject.SetActive(false);
+            live.RemoveAt(index);
+            pool.Push(b);
+        }
+    }
+}

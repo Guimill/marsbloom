@@ -1,0 +1,482 @@
+﻿using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MarsBloom
+{
+    /// In-game overlay: atmosphere readout, currencies, hotbar, scanner, prompts, notifications, banners.
+    public class HUD : MonoBehaviour
+    {
+        public static Canvas CreateCanvas(string name, int order)
+        {
+            var go = new GameObject(name);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = order;
+            var scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = Settings.ReferenceResolution;     // options: interface size
+            scaler.matchWidthOrHeight = 0.5f;
+            go.AddComponent<GraphicRaycaster>();
+            return canvas;
+        }
+
+        Transform root;
+        Text o2Text, n2Text, tempText, indexText, resourcesText;
+        RectTransform o2Fill, n2Fill, indexFill;
+        Text creditsText, subsText;
+        Text contractsText, statusText;
+        Transform hotbar;
+        string hotbarSig;
+        readonly List<(Image bg, Text key, Text count, RawImage pic, GameObject frame)> hotbarSlots = new List<(Image, Text, Text, RawImage, GameObject)>();
+        Text prompt, scanner, hint, countdown;
+        Image holdBack; RectTransform holdFill;
+        // the suit's ergols gauge (bottom left, like a power armour's core gauge)
+        GameObject suitPanel;
+        Image suitBg;
+        Outline suitEdge;
+        Text suitHead, suitStatus, suitPct, suitUnit, suitLine;
+        Image[] suitSegs;
+        const int SuitSegs = 20;
+        Transform feed;
+        readonly List<(Text t, float time)> feedItems = new List<(Text, float)>();
+        CanvasGroup bannerGroup;
+        Text bannerTitle, bannerSub;
+        float bannerUntil;
+        readonly Queue<(string, string, Color)> bannerQueue = new Queue<(string, string, Color)>();
+
+        void Start()
+        {
+            root = CreateCanvas("HUD", 0).transform;
+            BuildAtmosphere();
+            BuildCurrencies();
+            BuildHotbar();
+            BuildCenter();
+            BuildFeed();
+            BuildBanner();
+            BuildContracts();
+            Game.I.Notified += Push;
+            Game.I.QuestNotified += (m, c) => { questMsg = m; questColor = c; questUntil = Time.time + 7f; };
+            // nothing pops in the middle of the screen: banners become entries of the message log (right column)
+            Game.I.Banner += (t, s, c) => Push($"<b>{t}</b>  {s}", c);
+        }
+
+        string questMsg;
+        Color questColor;
+        float questUntil;
+
+        void OnDestroy()
+        {
+            if (Game.I) Game.I.Notified -= Push;
+        }
+
+        // --------------------------------------------------------- builders
+
+        Text Row(Transform parent, string label, Color c, out RectTransform fill, bool bar = true)
+        {
+            var row = UI.Rect("Row", parent);
+            UI.Size(row, -1, bar ? 46 : 28);
+            var name = UI.Label(row, label, 20, UI.Dim);
+            name.rectTransform.Place(new Vector2(0, 1), Vector2.zero, new Vector2(150, 26));
+            var val = UI.Label(row, "", 22, c, TextAnchor.UpperRight, FontStyle.Bold);
+            val.rectTransform.Place(new Vector2(1, 1), Vector2.zero, new Vector2(230, 26));
+            fill = null;
+            if (bar)
+            {
+                var back = UI.Bar(row, "Bar", new Color(1, 1, 1, 0.1f), c, out fill);
+                back.rectTransform.Place(new Vector2(0, 0), new Vector2(0, 4), new Vector2(380, 8));
+            }
+            return val;
+        }
+
+        void BuildAtmosphere()
+        {
+            // compact: the goals as bars, the climate on one line (the details are in the journal [J])
+            var panel = UI.Panel(root, "Atmosphere", UI.PanelBg).MissionFrame();
+            panel.rectTransform.Place(new Vector2(0, 1), new Vector2(52, -50), new Vector2(420, 190));
+            UI.VList(panel.transform, 2, new RectOffset(20, 20, 12, 12));
+            indexText = Row(panel.transform, "Terraformation", UI.Gold, out indexFill);
+            o2Text = Row(panel.transform, "Oxygène O₂", new Color(0.5f, 0.85f, 1f), out o2Fill);
+            n2Text = Row(panel.transform, "Azote N₂", new Color(0.85f, 0.75f, 1f), out n2Fill);
+            tempText = UI.Label(panel.transform, "", 18, UI.Text, TextAnchor.MiddleLeft);
+            UI.Size(tempText, -1, 26);
+        }
+
+        void BuildCurrencies()
+        {
+            var panel = UI.Panel(root, "Currencies", UI.PanelBg).MissionFrame();
+            panel.rectTransform.Place(new Vector2(1, 1), new Vector2(-52, -50), new Vector2(380, 128));
+            UI.VList(panel.transform, 0, new RectOffset(20, 20, 10, 10));
+            creditsText = UI.Label(panel.transform, "", 24, UI.Orange, TextAnchor.MiddleRight, FontStyle.Bold);
+            UI.Size(creditsText, -1, 34);
+            subsText = UI.Label(panel.transform, "", 24, UI.Blue, TextAnchor.MiddleRight, FontStyle.Bold);
+            UI.Size(subsText, -1, 34);
+            resourcesText = UI.Label(panel.transform, "", 19, UI.Text, TextAnchor.MiddleRight, FontStyle.Bold);
+            UI.Size(resourcesText, -1, 30);
+        }
+
+        void BuildContracts()
+        {
+            // mission orders: the current step of the mission (with its progress) and the next ones, in order.
+            // The UN contracts live in the journal [J]; only their count is recalled here.
+            var panel = UI.Panel(root, "Contracts", UI.PanelBg).MissionFrame();
+            panel.rectTransform.Place(new Vector2(1, 1), new Vector2(-52, -190), new Vector2(380, 176));
+            var title = UI.Label(panel.transform, "ORDRES DE MISSION", 16, UI.Gold, TextAnchor.UpperLeft, FontStyle.Bold);
+            title.rectTransform.Stretch(16, 0, 16, 8);
+            contractsText = UI.Label(panel.transform, "", 15, UI.Text, TextAnchor.UpperLeft);
+            contractsText.rectTransform.Stretch(16, 6, 16, 30);
+
+            statusText = UI.Label(root, "", 22, UI.Text, TextAnchor.UpperCenter, FontStyle.Bold);
+            statusText.rectTransform.Place(new Vector2(0, 1), new Vector2(56, -252), new Vector2(420, 26));
+            statusText.alignment = TextAnchor.UpperLeft;
+            statusText.fontSize = 17;
+        }
+
+        void BuildHotbar()
+        {
+            var r = UI.Rect("Hotbar", root);
+            r.Place(new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(1000, 112));
+            UI.HList(r, 12, TextAnchor.LowerCenter);
+            hotbar = r;
+        }
+
+        void RebuildHotbar()
+        {
+            foreach (Transform c in hotbar) Destroy(c.gameObject);
+            hotbarSlots.Clear();
+            var slots = ToolBelt.I.Slots;
+            // tool cards: the tool's 3D picture, the key number in the corner, nothing else
+            for (int i = 0; i < slots.Count; i++)
+            {
+                var bg = UI.Panel(hotbar, "Slot", UI.PanelBg);
+                bg.sprite = null;
+                UI.Size(bg, 128, 104);
+                var o = bg.gameObject.AddComponent<Outline>();
+                o.effectColor = new Color(1f, 0.55f, 0.2f, 0.22f);
+                o.effectDistance = new Vector2(1f, -1f);
+                var pic = DeployView.Pic(bg.transform, Thumbs.ForSlot(slots[i]), 6f);
+                var frame = UI.Rect("Selected", bg.transform);
+                frame.Stretch();
+                Codex.Brackets(frame, 18f);
+                var key = UI.Label(bg.transform, (i + 1).ToString(), 15, UI.Dim, TextAnchor.UpperLeft, FontStyle.Bold);
+                key.font = Codex.Mono;
+                key.rectTransform.Stretch(8, 4, 8, 4);
+                var count = UI.Label(bg.transform, "", 14, UI.Text, TextAnchor.LowerRight, FontStyle.Bold);
+                count.font = Codex.Mono;
+                count.rectTransform.Stretch(8, 4, 8, 4);
+                hotbarSlots.Add((bg, key, count, pic, frame.gameObject));
+            }
+        }
+
+        void BuildCenter()
+        {
+            var cross = UI.Panel(root, "Crosshair", new Color(1, 1, 1, 0.8f));
+            cross.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(6, 6));
+            cross.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+
+            // tool hints and [E] prompts: one line at the bottom, just above the tool bar (nothing in the middle)
+            prompt = UI.Label(root, "", 17, UI.Text, TextAnchor.LowerCenter, FontStyle.Bold);
+            prompt.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 176), new Vector2(1100, 26));
+            prompt.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.7f);
+
+            holdBack = UI.Bar(root, "Hold", new Color(0, 0, 0, 0.5f), UI.Gold, out holdFill);
+            holdBack.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 206), new Vector2(260, 8));
+
+            scanner = UI.Label(root, "", 20, new Color(0.5f, 1f, 0.8f), TextAnchor.LowerLeft, FontStyle.Bold);
+            scanner.rectTransform.Place(new Vector2(0, 0), new Vector2(58, 196), new Vector2(250, 40));
+
+            BuildSuitGauge();
+
+            hint = UI.Label(root, "", 16, UI.Dim, TextAnchor.LowerCenter);      // (the keys are listed in the pause menu)
+            hint.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 2), new Vector2(1400, 22));
+
+            countdown = UI.Label(root, "", 30, UI.Red, TextAnchor.UpperLeft, FontStyle.Bold);
+            countdown.rectTransform.Place(new Vector2(0, 1), new Vector2(56, -310), new Vector2(420, 40));
+        }
+
+        /// Bottom left: the suit's ergols. A big percentage, a segmented bar, the autonomy left; red and blinking
+        /// when low, a cyan sweep while refilling, the emergency oxygen countdown once empty.
+        void BuildSuitGauge()
+        {
+            suitBg = UI.Panel(root, "SuitErgols", new Color(0.05f, 0.05f, 0.06f, 0.78f));
+            suitBg.sprite = null;
+            suitBg.raycastTarget = false;
+            suitBg.rectTransform.Place(new Vector2(0f, 0f), new Vector2(52f, 34f), new Vector2(404f, 116f));
+            suitEdge = suitBg.gameObject.AddComponent<Outline>();
+            suitEdge.effectColor = new Color(1f, 0.55f, 0.2f, 0.35f);
+            suitEdge.effectDistance = new Vector2(1f, -1f);
+            Codex.Brackets(suitBg.transform, 16f);
+            var t = suitBg.transform;
+            suitHead = UI.Label(t, "ERGOLS · SURVIE", 13, new Color(1f, 0.7f, 0.4f), TextAnchor.UpperLeft, FontStyle.Bold);
+            suitHead.font = Codex.Mono;
+            suitHead.rectTransform.Place(new Vector2(0f, 1f), new Vector2(14f, -8f), new Vector2(230f, 18f));
+            suitStatus = UI.Label(t, "", 13, UI.Text, TextAnchor.UpperRight, FontStyle.Bold);
+            suitStatus.font = Codex.Mono;
+            suitStatus.rectTransform.Place(new Vector2(1f, 1f), new Vector2(-14f, -8f), new Vector2(160f, 18f));
+            suitPct = UI.Label(t, "", 40, UI.Orange, TextAnchor.UpperLeft, FontStyle.Bold);
+            suitPct.rectTransform.Place(new Vector2(0f, 1f), new Vector2(12f, -26f), new Vector2(110f, 50f));
+            suitUnit = UI.Label(t, "", 12, Codex.Faint, TextAnchor.UpperLeft, FontStyle.Bold);
+            suitUnit.font = Codex.Mono;
+            suitUnit.rectTransform.Place(new Vector2(0f, 1f), new Vector2(15f, -74f), new Vector2(110f, 16f));
+            // segmented bar
+            var bar = UI.Rect("Segments", t);
+            bar.Place(new Vector2(0f, 1f), new Vector2(128f, -32f), new Vector2(262f, 34f));
+            suitSegs = new Image[SuitSegs];
+            for (int i = 0; i < SuitSegs; i++)
+            {
+                var s = UI.Panel(bar, "Seg", Color.white);
+                s.sprite = null;
+                s.raycastTarget = false;
+                s.rectTransform.Place(new Vector2(0f, 1f), new Vector2(i * 13.1f, 0f), new Vector2(10f, 34f));
+                suitSegs[i] = s;
+            }
+            for (int k = 0; k <= 4; k++)       // ticks under the bar: 0, 25, 50, 75, 100 %
+            {
+                var tick = UI.Panel(t, "Tick", new Color(1f, 1f, 1f, 0.35f));
+                tick.sprite = null;
+                tick.rectTransform.Place(new Vector2(0f, 1f), new Vector2(128f + k * (SuitSegs * 13.1f - 3.1f) / 4f, -70f), new Vector2(2f, 6f));
+            }
+            suitLine = UI.Label(t, "", 13, UI.Text, TextAnchor.UpperLeft);
+            suitLine.font = Codex.Mono;
+            suitLine.rectTransform.Place(new Vector2(0f, 1f), new Vector2(128f, -80f), new Vector2(268f, 30f));
+            suitPanel = suitBg.gameObject;
+            suitPanel.SetActive(false);
+        }
+
+        /// In a narrow window (4:3, portrait) the tool cards reach the suit gauge: the gauge (and the scanner
+        /// line above it) then sits above the cards instead of under them.
+        void AvoidHotbar()
+        {
+            float canvasW = ((RectTransform)root).rect.width;
+            float cardsW = LayoutUtility.GetPreferredWidth((RectTransform)hotbar);
+            bool clash = canvasW * 0.5f - cardsW * 0.5f < 52f + 404f + 16f;
+            float y = clash ? 40f + 112f + 14f : 34f;
+            var p = suitBg.rectTransform.anchoredPosition;
+            if (!Mathf.Approximately(p.y, y))
+            {
+                suitBg.rectTransform.anchoredPosition = new Vector2(p.x, y);
+                scanner.rectTransform.anchoredPosition = new Vector2(scanner.rectTransform.anchoredPosition.x, 196f + (y - 34f));
+            }
+        }
+
+        void UpdateSuitGauge(PlayerMotor motor)
+        {
+            bool on = PlayerMotor.SuitOnline;
+            if (suitPanel.activeSelf != on) suitPanel.SetActive(on);
+            if (!on) return;
+            AvoidHotbar();
+            var d = Game.I.Data;
+            float k = Mathf.Clamp01(motor.Fuel / motor.MaxFuel);
+            float boot = Time.time - EventDirector.SuitOnlineAt;           // the first time: segments light up one by one
+            bool booting = boot >= 0f && boot < 2.4f;
+            bool suff = motor.Suffocating, low = k < 0.2f, blink = Mathf.Repeat(Time.time, 0.6f) < 0.35f;
+            Color amber = new Color(1f, 0.62f, 0.22f), red = new Color(1f, 0.28f, 0.22f), cyan = new Color(0.4f, 0.95f, 1f);
+            Color main = suff || low ? red : amber;
+
+            int lit = Mathf.CeilToInt(k * SuitSegs - 0.001f);
+            int sweep = Mathf.FloorToInt(Time.time * 14f) % SuitSegs;
+            for (int i = 0; i < SuitSegs; i++)
+            {
+                Color c;
+                if (booting) c = i < boot / 2f * SuitSegs ? amber : new Color(1f, 1f, 1f, 0.06f);
+                else if (i < lit) c = (low && k < 0.1f && !blink) ? new Color(main.r, main.g, main.b, 0.35f) : main;
+                else if (motor.Refuelling && i == lit + (sweep % Mathf.Max(1, SuitSegs - lit))) c = cyan;
+                else c = suff && blink ? new Color(1f, 0.2f, 0.15f, 0.25f) : new Color(1f, 1f, 1f, 0.07f);
+                suitSegs[i].color = c;
+            }
+
+            suitEdge.effectColor = suff ? new Color(1f, 0.25f, 0.2f, blink ? 0.9f : 0.3f) : new Color(1f, 0.55f, 0.2f, 0.35f);
+            if (suff)
+            {
+                int s = Mathf.CeilToInt(motor.Reserve);
+                suitPct.text = $"{s / 60}:{s % 60:00}";
+                suitPct.color = blink ? red : new Color(1f, 0.6f, 0.5f);
+                suitUnit.text = "O₂ DE SECOURS";
+                suitStatus.text = UI.Col("RENTRE AU VAISSEAU !", red);
+            }
+            else
+            {
+                suitPct.text = booting ? $"{Mathf.Min(100, Mathf.FloorToInt(boot / 2f * 100f))}%" : $"{Mathf.RoundToInt(k * 100f)}%";
+                suitPct.color = main;
+                suitUnit.text = "COMBINAISON";
+                float secs = motor.Fuel / (PlayerMotor.LifeRate * motor.Drain);
+                bool cabinStorm = motor.StormExposed && ShipInterior.I && ShipInterior.I.Inside;
+                suitStatus.text = booting ? UI.Col("INITIALISATION…", amber)
+                    : cabinStorm ? UI.Col("FERME LE SAS !", blink ? red : UI.Text)
+                    : motor.Jetting ? UI.Col("JETPACK  -0,2 KG/S", blink ? amber : UI.Text)
+                    : motor.Refuelling ? UI.Col("RECHARGE  ▲", cyan)
+                    : motor.Sealed ? UI.Col("CABINE FERMÉE", cyan)
+                    : motor.Plugged ? UI.Col(d.hydrogen < 0.05f ? "RÉSERVES VIDES" : "BRANCHÉE · PLEINE", d.hydrogen < 0.05f ? red : cyan)
+                    : UI.Col($"AUTONOMIE {Mathf.FloorToInt(secs / 60f)}:{Mathf.FloorToInt(secs % 60f):00}", low ? red : UI.Text);
+            }
+            // what the suit is fighting, and how much faster it burns its ergols for it
+            string hz = motor.AtBase ? "" : motor.HazardText;
+            suitHead.text = booting || motor.AtBase ? "ERGOLS · SURVIE"
+                : UI.Col($"CONSO ×{motor.Drain:0.0}", motor.Drain > 4f ? (blink ? red : new Color(1f, 0.6f, 0.5f)) : motor.Drain > 1.5f ? amber : UI.Text);
+            // second line: what multiplies the consumption right now (or the base's reserve when nothing does)
+            suitLine.text = $"{motor.Fuel:0.00} / {motor.MaxFuel:0.0} KG   <color=#ffffff80>VAISSEAU {d.hydrogen:0.0}</color>\n" +
+                (hz != "" ? UI.Col(hz, new Color(1f, 0.65f, 0.45f)) : $"<color=#ffffff80>AIR {motor.AirC:0} °C</color>");
+        }
+
+        void BuildFeed()
+        {
+            var r = UI.Rect("Feed", root);
+            // message log: right column, under the contracts (never in the middle of the view)
+            r.Place(new Vector2(1f, 1f), new Vector2(-52f, -380f), new Vector2(380, 300));     // under the mission orders
+            var v = UI.VList(r, 6);
+            v.childAlignment = TextAnchor.UpperLeft;
+            feed = r;
+        }
+
+        void BuildBanner()
+        {
+            var r = UI.Rect("Banner", root);
+            r.Place(new Vector2(0.5f, 1), new Vector2(0, -138), new Vector2(760, 96));
+            bannerGroup = r.gameObject.AddComponent<CanvasGroup>();
+            bannerGroup.alpha = 0f;
+            bannerTitle = UI.Label(r, "", 30, UI.Gold, TextAnchor.UpperCenter, FontStyle.Bold);
+            bannerTitle.rectTransform.Place(new Vector2(0.5f, 1), Vector2.zero, new Vector2(760, 40));
+            bannerSub = UI.Label(r, "", 19, UI.Text, TextAnchor.UpperCenter);
+            bannerSub.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -42), new Vector2(760, 52));
+        }
+
+        public void Push(string msg, Color c)
+        {
+            var t = UI.Label(feed, "› " + msg, 16, c);
+            int lines = Mathf.Max(1, Mathf.CeilToInt(System.Text.RegularExpressions.Regex.Replace(msg, "<.*?>", "").Length / 42f));
+            UI.Size(t, 380, 21 * lines + 2);
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.6f);
+            feedItems.Add((t, Time.time));
+            while (feedItems.Count > 4) { Destroy(feedItems[0].t.gameObject); feedItems.RemoveAt(0); }
+        }
+
+        // ----------------------------------------------------------- update
+
+        void Update()
+        {
+            var g = Game.I;
+            var d = g.Data;
+            root.gameObject.SetActive(!UI.MenuOpen && !UI.Title);
+            foreach (Transform c in root)
+                if (c != bannerGroup.transform && c.gameObject.activeSelf == UI.Cinematic) c.gameObject.SetActive(!UI.Cinematic);
+
+            float o2 = g.Pct(d.o2), n2 = g.Pct(d.n2);
+            o2Text.text = $"{Fmt(o2)} %  <size=16><color=#ffffff88>/ {GameDB.WinO2:0} %</color></size>";
+            n2Text.text = $"{Fmt(n2)} %  <size=16><color=#ffffff88>/ {GameDB.WinN2:0} %</color></size>";
+            UI.SetFill(o2Fill, o2 / GameDB.WinO2);
+            UI.SetFill(n2Fill, n2 / GameDB.WinN2);
+            float temp = g.SurfaceTempC;
+            tempText.text = UI.Col($"{temp:0} °C", temp >= 0f ? UI.Green : temp > -30f ? UI.Gold : UI.Blue) + $" <size=13><color=#ffffff70>moy. {g.TemperatureC:0}</color></size>" +
+                $"   <color=#ffffff88>·</color>   humidité {g.Humidity:0.0} %   <color=#ffffff88>·</color>   {g.PressureKPa:0.00} kPa";
+            resourcesText.text = $"{UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))} d'eau   ·   {UI.Col(d.hydrogen.ToString("0.0") + $" / {g.ErgolCapacity:0} kg", new Color(1f, 0.8f, 0.5f))} d'ergols";
+            indexText.text = $"{g.TerraformIndex * 100f:0.0} %";
+            UI.SetFill(indexFill, g.TerraformIndex);
+
+            creditsText.text = $"{d.credits}  <size=16>CRÉDITS MUSÉE</size>";
+            subsText.text = $"{d.subsidies}  <size=16>SUBVENTIONS ONU</size>";
+
+            if (EventDirector.I) statusText.text = EventDirector.I.Status;
+            var csb = new StringBuilder();
+            var steps = Objectives.Steps;
+            int cur = d.objective;
+            if (cur >= steps.Count) csb.Append("<i>Toutes les missions sont accomplies.</i>\n");
+            for (int i = cur; i < steps.Count && i < cur + 3; i++)
+            {
+                var st = steps[i];
+                if (i == cur)
+                {
+                    string prog = st.progress != null ? $"  <color=#ffcc80>{st.progress(Game.I)}</color>" : "";
+                    csb.Append($"<color=#ffd27a>► {i + 1}. {st.title}</color>{prog}\n");
+                }
+                else csb.Append($"<color=#ffffff66>   {i + 1}. {st.title}</color>\n");
+            }
+            if (d.contracts.Count > 0) csb.Append($"<size=13><color=#7fc8ff>Contrats ONU : {d.contracts.Count} en cours — carnet [J]</color></size>");
+            contractsText.text = csb.ToString();
+            // quest news: the panel's first line for a few seconds, blinking briefly
+            if (Time.time < questUntil)
+            {
+                bool on = Time.time > questUntil - 6f || Mathf.Repeat(Time.time, 0.3f) < 0.2f;
+                contractsText.text = (on ? UI.Col("► " + questMsg, questColor) : "") + System.Environment.NewLine + contractsText.text;
+            }
+
+            // hotbar
+            var belt = ToolBelt.I;
+            var sig = new StringBuilder();
+            foreach (var s in belt.Slots) sig.Append(s).Append(',');
+            sig.Append(g.Level("laser") > 0).Append(ToolBelt.WandKeyForLevel());       // the picture changes with these upgrades
+            if (sig.ToString() != hotbarSig) { hotbarSig = sig.ToString(); RebuildHotbar(); }
+            for (int i = 0; i < hotbarSlots.Count && i < belt.Slots.Count; i++)
+            {
+                string id = belt.Slots[i];
+                bool sel = i == belt.Selected;
+                var (bg, key, count, pic, frame) = hotbarSlots[i];
+                bg.color = sel ? new Color(0.24f, 0.12f, 0.05f, 0.88f) : UI.PanelBg;
+                frame.SetActive(sel);
+                key.color = sel ? UI.Orange : UI.Dim;
+                pic.color = !pic.texture ? Color.clear : sel ? Color.white : new Color(1f, 1f, 1f, 0.72f);
+                ((RectTransform)bg.transform).localScale = Vector3.one * (sel ? 1.08f : 1f);
+                // a number only where it matters to play (the capsules left in the seed gun)
+                count.text = id == ToolBelt.SeedGun ? $"{Mathf.FloorToInt(Gadgets.I.Seeds)}/{Gadgets.I.SeedMax}" : "";
+                if (!pic.texture && count.text == "") count.text = id;       // (no picture could be made: at least the tool's id)
+            }
+
+            // prompts
+            string p = belt.Target?.Prompt ?? "";
+            if (LunarRover.Driving) p = LunarRover.I.HudLine;
+            if (p == "" && FuelNetwork.Carrying >= 0)
+            {
+                float len = FuelNetwork.CarryLength;
+                p = UI.Col($"CÂBLE EN MAIN  {len:0} / {FuelNetwork.Range:0} m", len > FuelNetwork.Range ? UI.Red : new Color(1f, 0.78f, 0.45f))
+                    + "   ·   vise une machine et [E] pour la brancher   ·   [R] lâcher";
+            }
+            // no tool hints at all (no hand-holding): only the [E] prompt of what you are looking at.
+            // One exception, once per game: the UN flag of the first mission says where it can go.
+            if (p == "" && belt.SelectedId == ToolBelt.FlagTool) p = belt.PlacementHint;
+            prompt.text = p;
+            holdBack.gameObject.SetActive(belt.HoldProgress > 0f);
+            UI.SetFill(holdFill, belt.HoldProgress);
+
+            // the scanner, the signal, wrecks and gas clouds are shown on the minimap (blips, coloured arrows)
+            var gad = Gadgets.I;
+            scanner.text = gad.HasSonar ? (gad.SonarCooldown <= 0f ? "[F] SONAR PRÊT" : $"Sonar  {Mathf.CeilToInt(gad.SonarCooldown)} s") : "";
+
+            var motor = belt.GetComponent<PlayerMotor>();
+            UpdateSuitGauge(motor);
+
+            countdown.text = NukeSequence.Running && NukeSequence.Countdown > 0f ? $"IMPACT  {NukeSequence.Countdown:0.0}" : "";
+
+            // feed fade
+            for (int i = feedItems.Count - 1; i >= 0; i--)
+            {
+                float age = Time.time - feedItems[i].time;
+                var c = feedItems[i].t.color;
+                c.a = Mathf.Clamp01(1f - (age - 6f) / 2f);
+                feedItems[i].t.color = c;
+                if (age > 8f) { Destroy(feedItems[i].t.gameObject); feedItems.RemoveAt(i); }
+            }
+
+            // banner queue
+            if (Time.time > bannerUntil && bannerQueue.Count > 0)
+            {
+                var (t, s, c) = bannerQueue.Dequeue();
+                bannerTitle.text = t;
+                bannerTitle.color = c;
+                bannerSub.text = s;
+                bannerUntil = Time.time + 4f;
+            }
+            float left = bannerUntil - Time.time;
+            bannerGroup.alpha = Mathf.Clamp01(Mathf.Min(left, 4f - left) * 3f);
+        }
+
+        static string Arrow(ToolBelt belt, Vector3 target)
+        {
+            Vector3 to = target - belt.transform.position;
+            float ang = Vector3.SignedAngle(Vector3.ProjectOnPlane(belt.cam.transform.forward, Vector3.up), Vector3.ProjectOnPlane(to, Vector3.up), Vector3.up);
+            return Mathf.Abs(ang) < 20f ? "▲" : ang > 0 ? (ang > 120f ? "▼ ►" : "►") : (ang < -120f ? "◄ ▼" : "◄");
+        }
+
+        static string Fmt(float pct) => pct < 1f ? pct.ToString("0.000") : pct < 10f ? pct.ToString("0.00") : pct.ToString("0.0");
+    }
+}

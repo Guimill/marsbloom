@@ -1,0 +1,223 @@
+using UnityEngine;
+
+namespace MarsBloom
+{
+    /// Fog of war: a wall of dust storm all round the lander. Only the area near the base is clear at first; the
+    /// storm recedes as the terraforming (and the mission) progresses, and fades away near the end.
+    /// Going into it takes the UN headlamps (you see a few metres, enough to walk) or the vacuum, which digs a
+    /// path through the dust; the path fills back in slowly. Without either, the storm pushes you back out.
+    public class DustFog : MonoBehaviour
+    {
+        public static DustFog I;
+        public Transform player;
+
+        const float Cell = 18f;
+        const float RefillSeconds = 150f;           // a path dug with the vacuum is gone after ~2.5 min
+        static readonly Color DustColor = new Color(0.62f, 0.42f, 0.3f);
+
+        WorldBuilder world;
+        int n;
+        float[] cleared;                             // 0..1 dug out by the vacuum
+        Vector3[] centre;                            // cell centre on the ground
+        float[] spin, jitter;
+        ParticleSystem ps;
+        ParticleSystem.Particle[] parts;
+        Light lamp;
+        float warnCooldown, murk;
+
+        /// How deep the camera is in the dust (0 = clear air, 1 = thick storm): drives the scene fog.
+        public static float Murk => I ? I.murk : 0f;
+        public static bool HasLamps => Game.I && Game.I.Level("headlamp") > 0;
+
+        /// 0..1: how far the game has gone (terraforming, or the mission steps early on).
+        public static float Progress
+        {
+            get
+            {
+                var g = Game.I;
+                if (!g) return 0f;
+                float steps = (float)g.Data.objective / Mathf.Max(1, Objectives.Steps.Count);
+                return Mathf.Clamp01(Mathf.Max(g.TerraformIndex, steps * 0.45f));
+            }
+        }
+
+        /// Radius (m) of the clear area round the lander.
+        public static float Radius => Mathf.Lerp(100f, 680f, Mathf.SmoothStep(0f, 1f, Progress));
+        /// Overall strength of the storm: fades out at the end of the game.
+        public static float Strength => 1f - Mathf.InverseLerp(0.8f, 1f, Progress);
+
+        /// Storm density at a point, before the vacuum's paths (0..1).
+        public static float BaseDensity(Vector3 p)
+        {
+            Vector3 c = WorldBuilder.Center;
+            float d = new Vector2(p.x - c.x, p.z - c.z).magnitude;
+            float edge = (Mathf.PerlinNoise(p.x * 0.011f + 3.1f, p.z * 0.011f + 7.7f) - 0.5f) * 70f;
+            float r = Radius;
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(r - 10f, r + 45f, d + edge)) * Strength;
+        }
+
+        /// Density including the paths dug with the vacuum.
+        public float Density(Vector3 p)
+        {
+            int i = CellOf(p);
+            return BaseDensity(p) * (i >= 0 ? 1f - cleared[i] : 1f);
+        }
+
+        int CellOf(Vector3 p)
+        {
+            int x = Mathf.FloorToInt(p.x / Cell), z = Mathf.FloorToInt(p.z / Cell);
+            return x < 0 || z < 0 || x >= n || z >= n ? -1 : z * n + x;
+        }
+
+        void Awake() => I = this;
+
+        void Start()
+        {
+            world = World.I.Builder;
+            n = Mathf.CeilToInt(WorldBuilder.Size / Cell);
+            cleared = new float[n * n];
+            centre = new Vector3[n * n];
+            spin = new float[n * n];
+            jitter = new float[n * n];
+            var rng = new System.Random(4242);
+            for (int z = 0; z < n; z++)
+                for (int x = 0; x < n; x++)
+                {
+                    int i = z * n + x;
+                    float px = (x + 0.5f) * Cell + (float)(rng.NextDouble() - 0.5) * Cell * 0.6f;
+                    float pz = (z + 0.5f) * Cell + (float)(rng.NextDouble() - 0.5) * Cell * 0.6f;
+                    centre[i] = world.Ground(Mathf.Clamp(px, 1f, WorldBuilder.Size - 1f), Mathf.Clamp(pz, 1f, WorldBuilder.Size - 1f));
+                    spin[i] = (float)rng.NextDouble() * 360f;
+                    jitter[i] = (float)rng.NextDouble();
+                }
+
+            var go = new GameObject("DustStorm");
+            go.transform.SetParent(transform, false);
+            ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = n * n;
+            main.startLifetime = 1e6f;
+            main.startSpeed = 0f;
+            var em = ps.emission;
+            em.enabled = false;
+            var shape = ps.shape;
+            shape.enabled = false;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = Art.A.particleMaterial;
+            r.renderMode = ParticleSystemRenderMode.Billboard;
+            r.sortMode = ParticleSystemSortMode.Distance;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            r.maxParticleSize = 10f;
+            parts = new ParticleSystem.Particle[n * n];
+            ps.Play();
+        }
+
+        /// Vacuum: digs a path through the dust in front of the nozzle. Returns true if there was dust to suck.
+        public bool Suck(Vector3 from, Vector3 dir, float range, float dt)
+        {
+            bool any = false;
+            Vector2 f = new Vector2(dir.x, dir.z).normalized;
+            int r = Mathf.CeilToInt(range / Cell) + 1;
+            int cx = Mathf.FloorToInt(from.x / Cell), cz = Mathf.FloorToInt(from.z / Cell);
+            for (int z = cz - r; z <= cz + r; z++)
+                for (int x = cx - r; x <= cx + r; x++)
+                {
+                    if (x < 0 || z < 0 || x >= n || z >= n) continue;
+                    int i = z * n + x;
+                    Vector2 to = new Vector2(centre[i].x - from.x, centre[i].z - from.z);
+                    float d = to.magnitude;
+                    if (d > range) continue;
+                    bool inCone = d < Cell * 0.9f || Vector2.Angle(f, to) < 32f;
+                    if (!inCone) continue;
+                    if (BaseDensity(centre[i]) < 0.05f) continue;
+                    any |= cleared[i] < 0.98f;
+                    cleared[i] = Mathf.Min(1f, cleared[i] + dt * 1.4f * (1f - 0.5f * d / range));
+                }
+            return any;
+        }
+
+        void Update()
+        {
+            if (cleared == null) return;
+            float dt = Time.deltaTime;
+            var cam = Camera.main;
+            Vector3 eye = cam ? cam.transform.position : (player ? player.position : WorldBuilder.Center);
+            float day = EventDirector.I ? EventDirector.I.Daylight : 1f;
+            Color tint = DustColor * Mathf.Lerp(0.12f, 1f, day);
+
+            // the vacuum's paths fill back in, slowly
+            for (int i = 0; i < cleared.Length; i++) if (cleared[i] > 0f) cleared[i] = Mathf.Max(0f, cleared[i] - dt / RefillSeconds);
+
+            // the storm wall: one big soft billboard per cell (thinned out right round the camera: the scene fog takes over)
+            int count = 0;
+            for (int i = 0; i < centre.Length; i++)
+            {
+                float dens = BaseDensity(centre[i]) * (1f - cleared[i]);
+                if (dens < 0.02f) continue;
+                float camD = Vector3.Distance(eye, centre[i]);
+                float a = dens * 0.62f * Mathf.InverseLerp(9f, 36f, camD) * (IntroSequence.Playing ? Mathf.InverseLerp(40f, 90f, camD) : 1f);
+                if (a < 0.01f) continue;
+                var p = new ParticleSystem.Particle
+                {
+                    position = centre[i] + Vector3.up * (11f + jitter[i] * 5f),
+                    startSize = 40f + jitter[i] * 10f,
+                    rotation = spin[i],
+                    startColor = new Color(tint.r, tint.g, tint.b, a),
+                    remainingLifetime = 1e6f,
+                    startLifetime = 1e6f,
+                };
+                parts[count++] = p;
+            }
+            ps.SetParticles(parts, count);
+
+            // inside the storm: thick air (scene fog), the headlamps cut through it
+            float here = IntroSequence.Playing ? 0f : Density(eye);      // the landing cinematic flies through the edge
+            murk = Mathf.MoveTowards(murk, here, dt * 1.5f);
+            UpdateLamp(cam, day);
+
+            // without headlamps the storm can't be crossed: it pushes the astronaut back towards the base
+            if (player && !HasLamps && !IntroSequence.Playing)
+            {
+                float d = Density(player.position);
+                if (d > 0.45f)
+                {
+                    var cc = player.GetComponent<CharacterController>();
+                    Vector3 back = WorldBuilder.Center - player.position; back.y = 0f;
+                    if (cc && back.sqrMagnitude > 1f) cc.Move(back.normalized * Mathf.Lerp(2f, 9f, Mathf.InverseLerp(0.45f, 0.9f, d)) * dt);
+                    warnCooldown -= dt;
+                    if (warnCooldown <= 0f)
+                    {
+                        warnCooldown = 8f;
+                        Game.I.Notify("Tempête de poussière trop dense : achète les lampes frontales (ONU) ou aspire la poussière (aspirateur) pour t'ouvrir un chemin.", UI.Orange);
+                    }
+                }
+            }
+        }
+
+        void UpdateLamp(Camera cam, float day)
+        {
+            if (!cam) return;
+            if (!lamp)
+            {
+                var go = new GameObject("Headlamps");
+                go.transform.SetParent(cam.transform, false);
+                go.transform.localPosition = new Vector3(0f, 0.05f, 0.1f);
+                lamp = go.AddComponent<Light>();
+                lamp.type = LightType.Spot;
+                lamp.spotAngle = 70f;
+                lamp.innerSpotAngle = 35f;
+                lamp.range = 32f;
+                lamp.color = new Color(1f, 0.95f, 0.85f);
+                lamp.shadows = LightShadows.None;
+            }
+            bool on = HasLamps && (murk > 0.08f || day < 0.35f) && !UI.Title;
+            lamp.intensity = Mathf.MoveTowards(lamp.intensity, on ? 3.2f : 0f, Time.deltaTime * 8f);
+            lamp.enabled = lamp.intensity > 0.01f;
+        }
+    }
+}

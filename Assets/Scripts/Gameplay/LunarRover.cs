@@ -1,0 +1,287 @@
+﻿using UnityEngine;
+
+namespace MarsBloom
+{
+    /// The exploration rover: ordered from Earth (one at most), it lands by capsule where the player chooses.
+    /// [E] to climb aboard; at the wheel ZQSD drive (W/S throttle, A/D steer), Space brakes, [E] gets off. It
+    /// runs on its own ergols tank (3 kg): to refill it, bring a cable from the lander's inlet or a plugged
+    /// machine and plug it into its rear socket ([E] with the cable in hand). It rides the terrain on its four
+    /// wheels (pitch and roll follow the ground) and stops against rocks, machines and the lander.
+    public class LunarRover : MonoBehaviour, IInteractable
+    {
+        public const string Id = "lunar_rover";
+        public static float MaxFuel => 3f + 1.5f * Lvl;
+        public static float MaxSpeed => 9f * (1f + 0.25f * Lvl);
+        static int Lvl => Game.I ? Game.I.Level("rover_boost") : 0;
+        const float Accel = 3.5f, BrakeRate = 9f, TurnRate = 62f, BurnPerMetre = 0.0011f, RefuelRate = 0.15f;
+
+        public static LunarRover I;
+        public static bool Driving => I && I.driver;
+
+        PlayerMotor driver;
+        Transform[] wheels, steer;
+        Transform seat;
+        Vector3 socket;
+        float speed, steerAngle, saveTimer, enteredAt, bumpCooldown, dryWarn;
+        int pluggedFrom = -1;
+        LineRenderer hose;
+        AudioSource motorSound;
+        static RoverState S => Game.I.Data.rover;
+
+        // ------------------------------------------------------------------ spawning
+
+        /// A new rover just delivered (by capsule) at pos.
+        public static LunarRover Deliver(Vector3 pos, float yaw)
+        {
+            var s = S;
+            s.has = true; s.pos = pos; s.yaw = yaw; s.fuel = MaxFuel * 0.5f;      // delivered half full
+            return Build();
+        }
+
+        /// The rover of a saved game.
+        public static void SpawnSaved()
+        {
+            if (Game.I && S.has && !I) Build();
+        }
+
+        static LunarRover Build()
+        {
+            var go = new GameObject("ExplorationRover");
+            go.transform.SetPositionAndRotation(S.pos, Quaternion.Euler(0f, S.yaw, 0f));
+            var r = go.AddComponent<LunarRover>();
+            Toy.LunarRoverModel(go.transform, out r.wheels, out r.steer, out r.seat, out r.socket);
+            var col = go.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.78f, 0f);
+            col.size = new Vector3(1.9f, 0.75f, 2.9f);
+            I = r;
+            r.FitToGround();
+            return r;
+        }
+
+        void OnDestroy() { if (I == this) I = null; }
+
+        // ------------------------------------------------------------------ interaction
+
+        public string Prompt
+        {
+            get
+            {
+                string fuel = $"ergols {S.fuel:0.0} / {MaxFuel:0} kg";
+                if (FuelNetwork.Carrying >= 0) return $"Rover d'exploration — [E] Brancher le câble (recharge)  ·  {fuel}";
+                if (pluggedFrom >= 0) return $"Rover d'exploration — recharge {fuel}  ·  [E] Débrancher";
+                return $"Rover d'exploration — [E] Monter  ·  {fuel}" + (S.fuel <= 0.01f ? "  " + UI.Col("· réservoir vide : branche-lui un câble", UI.Red) : "");
+            }
+        }
+        public bool HoldToUse => false;
+        public float HoldDuration => 0f;
+
+        public void Interact()
+        {
+            if (FuelNetwork.Carrying >= 0)
+            {
+                pluggedFrom = FuelNetwork.HandOver();
+                Sfx.Play(Sfx.Clink, 0.7f, 0.05f);
+                Game.I.Notify("Câble branché au rover : recharge en cours.", UI.Green);
+                return;
+            }
+            if (pluggedFrom >= 0) { Unplug("Câble débranché du rover."); return; }
+            var m = ToolBelt.I ? ToolBelt.I.GetComponent<PlayerMotor>() : null;
+            if (!m || m.Vehicle) return;
+            driver = m;
+            m.EnterVehicle(this);
+            enteredAt = Time.time;
+            Sfx.Play(Sfx.Clink, 0.5f, 0.1f);
+            if (motorSound == null) motorSound = Sfx.Loop3D(Sfx.JetLoop, transform, 0f, 120f);
+            Game.I.Notify("Au volant : [Z/S] avancer / reculer, [Q/D] tourner, [Espace] freiner, [E] descendre.", UI.Text);
+        }
+
+        void Unplug(string why)
+        {
+            if (pluggedFrom < 0) return;
+            pluggedFrom = -1;
+            Sfx.Play(Sfx.Clink, 0.45f, 0.2f);
+            if (why != null) Game.I.Notify(why, UI.Orange);
+        }
+
+        /// Gets off (also forced: death, a cinematic).
+        public void GetOff()
+        {
+            if (!driver) return;
+            var m = driver;
+            driver = null;
+            speed = 0f;
+            Vector3 side = transform.position - transform.right * 1.9f;
+            var b = World.I.Builder;
+            m.ExitVehicle(b.Ground(side.x, side.z) + Vector3.up * 0.15f);
+            Save();
+        }
+
+        // ------------------------------------------------------------------ driving
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            bumpCooldown -= dt;
+            if (driver && (UI.Cinematic || driver.Dying)) { GetOff(); return; }
+
+            // the refuelling cable
+            if (pluggedFrom >= 0)
+            {
+                Vector3 src = FuelNetwork.SourcePoint(pluggedFrom);
+                if (!FuelNetwork.SourceAlive(pluggedFrom)) Unplug("La source du câble n'est plus alimentée.");
+                else if (Vector2.Distance(new Vector2(src.x, src.z), new Vector2(transform.position.x, transform.position.z)) > FuelNetwork.Range + 2f)
+                    Unplug("Le câble s'est arraché du rover.");
+                else
+                {
+                    float take = Mathf.Min(Mathf.Min(MaxFuel - S.fuel, RefuelRate * dt), Game.I.Data.hydrogen);
+                    if (take > 0f) { S.fuel += take; Game.I.Data.hydrogen -= take; if (S.fuel >= MaxFuel - 0.001f) Game.I.Notify("Rover plein d'ergols.", UI.Green); }
+                }
+            }
+
+            float throttle = 0f, steerIn = 0f;
+            bool brake = false;
+            if (driver && !UI.Blocking)
+            {
+                throttle = Input.GetAxisRaw("Vertical");
+                steerIn = Input.GetAxisRaw("Horizontal");
+                brake = Input.GetKey(KeyCode.Space);
+                if (Input.GetKeyDown(KeyCode.E) && Time.time - enteredAt > 0.3f) { GetOff(); return; }
+            }
+            if (driver && pluggedFrom >= 0 && Mathf.Abs(throttle) > 0.1f) Unplug("Le câble s'est détaché du rover.");
+
+            bool fuel = S.fuel > 0.001f;
+            dryWarn -= dt;
+            if (!fuel && driver && Mathf.Abs(throttle) > 0.1f && dryWarn <= 0f)
+            {
+                dryWarn = 8f;
+                Game.I.Notify("Rover à sec : branche-lui un câble d'ergols (pris au vaisseau ou sur une machine branchée).", UI.Orange);
+            }
+            if (brake) speed = Mathf.MoveTowards(speed, 0f, BrakeRate * dt);
+            else if (fuel && throttle > 0.1f) speed = Mathf.MoveTowards(speed, MaxSpeed * throttle, (speed < 0f ? BrakeRate : Accel) * dt);
+            else if (fuel && throttle < -0.1f) speed = Mathf.MoveTowards(speed, -3f, (speed > 0f ? BrakeRate : Accel) * dt);
+            else speed = Mathf.MoveTowards(speed, 0f, 1.2f * dt);
+            // gravity along the slope: slower uphill, faster downhill
+            speed -= Mathf.Sin(transform.eulerAngles.x * -Mathf.Deg2Rad) * 3.71f * dt * 0.6f;
+            if (!driver && Mathf.Abs(speed) < 0.05f) speed = 0f;
+
+            steerAngle = Mathf.MoveTowards(steerAngle, steerIn * 26f, dt * 90f);
+            float turn = steerIn * TurnRate * Mathf.Clamp01(Mathf.Abs(speed) / 2.5f) * Mathf.Sign(speed) * dt;
+            if (Mathf.Abs(speed) > 0.01f || Mathf.Abs(turn) > 0f)
+            {
+                float yaw = transform.eulerAngles.y + turn;
+                Vector3 fwd = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+                Vector3 step = fwd * speed * dt;
+                if (Blocked(step))
+                {
+                    if (bumpCooldown <= 0f && Mathf.Abs(speed) > 2f) { Sfx.Play(Sfx.Thud, 0.5f, 0.1f); if (CameraFx.I) CameraFx.I.Shake(0.12f, 0.25f); bumpCooldown = 0.6f; }
+                    speed = 0f;
+                    step = Vector3.zero;
+                }
+                var p = transform.position + step;
+                p.x = Mathf.Clamp(p.x, 32f, WorldBuilder.Size - 32f);
+                p.z = Mathf.Clamp(p.z, 32f, WorldBuilder.Size - 32f);
+                transform.SetPositionAndRotation(p, Quaternion.Euler(transform.eulerAngles.x, yaw, transform.eulerAngles.z));
+                FitToGround();
+                if (driver && Mathf.Abs(turn) > 0f) driver.AddYaw(turn);
+                S.fuel = Mathf.Max(0f, S.fuel - BurnPerMetre * step.magnitude * (throttle != 0f ? 1f : 0.2f));
+                // the wheels roll, the front ones steer; dust behind when fast
+                foreach (var w in wheels) if (w) w.Rotate(Vector3.right, speed * dt / Toy.RoverWheelR * Mathf.Rad2Deg, Space.Self);
+                if (Mathf.Abs(speed) > 4f && Random.value < dt * Mathf.Abs(speed) * 1.5f)
+                    Juice.Dust(transform.position - transform.forward * 1.2f * Mathf.Sign(speed), Vector3.up, new Color(0.72f, 0.45f, 0.32f, 0.5f), 2, 2f);
+            }
+            foreach (var s in steer) if (s) s.localRotation = Quaternion.Euler(0f, steerAngle, 0f);
+            if (motorSound)
+            {
+                motorSound.volume = Mathf.MoveTowards(motorSound.volume, driver ? 0.12f + Mathf.Abs(speed) / MaxSpeed * 0.35f : 0f, dt * 2f);
+                motorSound.pitch = 0.5f + Mathf.Abs(speed) / MaxSpeed * 0.6f;
+            }
+
+            saveTimer -= dt;
+            if (saveTimer <= 0f) { saveTimer = 1f; Save(); }
+        }
+
+        void LateUpdate()
+        {
+            // the driver sits in the left seat (feet below it: the eyes come at a seated height)
+            if (driver) driver.transform.position = seat.position - transform.up * 0.85f;
+            // the refuelling cable, from its source to the rear socket
+            if (pluggedFrom < 0)
+            {
+                if (hose) hose.enabled = false;
+                return;
+            }
+            if (!hose)
+            {
+                hose = new GameObject("RoverCable").AddComponent<LineRenderer>();
+                hose.sharedMaterial = Toy.CableMaterial;
+                hose.widthMultiplier = 0.085f;
+                hose.numCapVertices = 2;
+                hose.useWorldSpace = true;
+            }
+            hose.enabled = true;
+            Vector3 a = FuelNetwork.SourcePoint(pluggedFrom), bpt = transform.TransformPoint(socket);
+            var b = World.I.Builder;
+            float len = Vector3.Distance(a, bpt);
+            int n = Mathf.Clamp(Mathf.CeilToInt(len / 0.8f), 3, 60);
+            hose.positionCount = n + 1;
+            for (int i = 0; i <= n; i++)
+            {
+                float u = i / (float)n;
+                Vector3 p = Vector3.Lerp(a, bpt, u);
+                float g = b.Ground(p.x, p.z).y + 0.05f;
+                float ends = Mathf.Max(Mathf.Clamp01(1f - u * len / 1f), Mathf.Clamp01(1f - (1f - u) * len / 1.2f));
+                p.y = Mathf.Max(g, Mathf.Lerp(g, p.y, ends));
+                hose.SetPosition(i, p);
+            }
+        }
+
+        /// Something solid in the way (a rock, a machine, the lander, PIP)?
+        bool Blocked(Vector3 step)
+        {
+            float d = step.magnitude;
+            if (d < 1e-5f) return false;
+            Vector3 dir = step / d;
+            Vector3 c = transform.position + Vector3.up * 0.8f;
+            var half = new Vector3(0.85f, 0.3f, 1.3f);
+            foreach (var hit in Physics.BoxCastAll(c, half, dir, Quaternion.Euler(0f, transform.eulerAngles.y, 0f), d + 0.15f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                var col = hit.collider;
+                if (col is TerrainCollider || col.transform.IsChildOf(transform) || col is CharacterController) continue;
+                if (hit.distance <= 0f) continue;           // already touching: let it drive away
+                return true;
+            }
+            return false;
+        }
+
+        /// The four wheels on the ground: height from their mean, pitch and roll from front/back and left/right.
+        void FitToGround()
+        {
+            var b = World.I ? World.I.Builder : null;
+            if (b == null) return;
+            var q = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            Vector3 p = transform.position;
+            float H(Vector3 local) { var w = p + q * new Vector3(local.x, 0f, local.z); return b.Ground(w.x, w.z).y; }
+            float fl = H(Toy.RoverWheelPos[0]), fr = H(Toy.RoverWheelPos[1]), rl = H(Toy.RoverWheelPos[2]), rr = H(Toy.RoverWheelPos[3]);
+            p.y = (fl + fr + rl + rr) * 0.25f;
+            float pitch = Mathf.Atan2((rl + rr) * 0.5f - (fl + fr) * 0.5f, 2f) * Mathf.Rad2Deg;
+            float roll = Mathf.Atan2((fr + rr) * 0.5f - (fl + rl) * 0.5f, 1.7f) * Mathf.Rad2Deg;
+            transform.SetPositionAndRotation(p, q * Quaternion.Euler(pitch, 0f, roll));
+        }
+
+        void Save()
+        {
+            S.pos = transform.position;
+            S.yaw = transform.eulerAngles.y;
+        }
+
+        /// The line shown on the HUD while driving.
+        public string HudLine
+        {
+            get
+            {
+                Color c = S.fuel < MaxFuel * 0.15f ? UI.Red : new Color(1f, 0.78f, 0.45f);
+                return $"ROVER  {Mathf.Abs(speed) * 3.6f:0} km/h   ·   " + UI.Col($"ergols {S.fuel:0.00} / {MaxFuel:0} kg", c) + "   ·   [Z/S] [Q/D] conduire  [Espace] frein  [E] descendre";
+            }
+        }
+    }
+}

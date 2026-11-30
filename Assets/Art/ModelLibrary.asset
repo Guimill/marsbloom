@@ -1,0 +1,303 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41541883b914a9b468e5e1c0f679fbff, type: 3}
+  m_Name: ModelLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::MarsBloom.ModelLibrary
+  slots:
+  - key: fx_meteor
+    model: {fileID: -5003315917574385088, guid: ec77b5bc49dceec4faa2ddf494fb1f4b, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: ice_rock_a
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: ice_rock_b
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: ice_rock_c
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_algae
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_ammonia
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_bacteria
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_converter
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_electrolyser
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_ghg_factory
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_humidifier
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_mirror
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_nitrate_drill
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_permafrost
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_reactor
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_steam
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: machine_tree
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: nitrate_rock_a
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: nitrate_rock_b
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: nitrate_rock_c
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: npc_alien
+    model: {fileID: 6186913916906159169, guid: 8fee8277ab92f8140aa87268fb7ec6fd, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: npc_rover
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: ship_droppod
+    model: {fileID: 6186913916906159169, guid: 89a156ded96ba2f4cba1357d43c01e33, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: ship_lander
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: ship_terminal
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: tool_bubblewand
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: tool_bubblewand2
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: tool_bubblewand3
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: tool_drone
+    model: {fileID: 905240764804607534, guid: 6af6417b29b978249ad58509af31a498, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: tool_icepick
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: tool_laser
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: tool_seedgun
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: tool_vacuum
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_ammonite
+    model: {fileID: 6186913916906159169, guid: 452a0d19f51cc4f4497558e98aea76d9, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_biofilm
+    model: {fileID: 6186913916906159169, guid: 3545c66ecf2565e45a50bbbc3cfec909, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_chondrite
+    model: {fileID: 6186913916906159169, guid: d6f26d4ae52ab1544b4c2af52c754c25, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_coin
+    model: {fileID: 6186913916906159169, guid: ac620ba083a25ec409322374337d8c8e, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_colony
+    model: {fileID: 6186913916906159169, guid: e8023f758a8c5df4395cb2ba8682343a, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_core
+    model: {fileID: 6186913916906159169, guid: da7fc7637034438469b7fe7affc501d4, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_ice_seed
+    model: {fileID: 6186913916906159169, guid: bc3337e4837d682489430e3c06612afa, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_key
+    model: {fileID: 6186913916906159169, guid: dcb88eacb5e8d43498bcdc2bb6eab7c8, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_mask
+    model: {fileID: 6186913916906159169, guid: ae5316fc8ae257d4bb133cb52e9c7db5, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_memory
+    model: {fileID: 6186913916906159169, guid: 66fa2dbf3c1f6114183874b5dcfdcba1, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_olympian
+    model: {fileID: 6186913916906159169, guid: 29fd8b8962ac03e448f83bc9f0af2f24, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_pallasite
+    model: {fileID: 6186913916906159169, guid: f9c88d166e55de7488c851fe22b7fe54, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_pottery
+    model: {fileID: 6186913916906159169, guid: 8c99d21573d009a42986dd41ef9adcda, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_salt_microbe
+    model: {fileID: 6186913916906159169, guid: b4f39f067aefb624297ef6eaa397ba6e, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_siderite
+    model: {fileID: 6186913916906159169, guid: 488678a2ecbd96d43b1c809017245dc0, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_skull
+    model: {fileID: 6186913916906159169, guid: 8b673c3d459ea214db598a48393ae7a4, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_spiral
+    model: {fileID: 6186913916906159169, guid: 7edf18e83e2da5744ae07c52d55bcb40, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_spore
+    model: {fileID: 6186913916906159169, guid: 2cd95d82b885e5b4dbfbd21dd107d9bf, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_stalker
+    model: {fileID: 6186913916906159169, guid: f8277fb5d0c8a3c4e9e6bfe82f0ee84b, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_stromatolite
+    model: {fileID: 6186913916906159169, guid: 570b27df5e997a5409efb3879ff5fd68, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_symbiote
+    model: {fileID: 6186913916906159169, guid: 7baaec196982a1b42849f22e2f26a128, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_tablet
+    model: {fileID: 6186913916906159169, guid: 47f9f98c5a81120408126a0118b3a3f6, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_tektite
+    model: {fileID: 6186913916906159169, guid: eaf10a1eb1896194f8e682c69c05627f, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_tooth
+    model: {fileID: 6186913916906159169, guid: e26b2e71aec533844ab6f0869fae3bf7, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: treasure_trilobite
+    model: {fileID: 6186913916906159169, guid: 9893377fb48ff7942ac07ef2d2ce5b91, type: 3}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  rocks:
+  - {fileID: 8771091787928289351, guid: 0607bd154421aa94680eca22f31e879e, type: 3}
+  - {fileID: 5200279440606579763, guid: b478a7cf1d93bd04bbf7fb08ac1e623c, type: 3}
+  - {fileID: -2073422268574208269, guid: c92e0258a0f4abc4899e1ab8e061595b, type: 3}
+  - {fileID: 858208783254569724, guid: 5eab88ee4c5593943b3f932ed39f53c9, type: 3}
+  - {fileID: 1177056307116607645, guid: 1bee2cca06ab98a448616803c4735f48, type: 3}
+  - {fileID: 5713045934923044939, guid: 933dfc1d5ffd29d459a5681fe675dbdd, type: 3}
+  - {fileID: -329509534693709008, guid: 68b806070b4ff3643a9b5bd939b1ee93, type: 3}
+  - {fileID: -1249351997608493264, guid: 8ba04f83d6243654fbb627002e39aa64, type: 3}
+  - {fileID: 8771091787928289351, guid: d87fb1418d2024745a1c6806b805b432, type: 3}
+  - {fileID: 8771091787928289351, guid: 33691b80d3dd3174ba5134ffff6721bf, type: 3}
+  plants:
+  - {fileID: 8771091787928289351, guid: e8a3a69d7143889408dc708a7c4bd43c, type: 3}
+  - {fileID: 8771091787928289351, guid: da5cce9d4dfae6740b8c3e1f94f99dc8, type: 3}
+  - {fileID: 8771091787928289351, guid: 007786ed4ccb048448a3d0afc503ac26, type: 3}
+  - {fileID: 8771091787928289351, guid: b0d405bc1b89dc142b49388bc17af458, type: 3}
+  - {fileID: 8771091787928289351, guid: c30e90bf95c686944a3fad3f205aeab8, type: 3}
+  - {fileID: 8771091787928289351, guid: dc4818c296c0713419865a3ba9076c3f, type: 3}
+  - {fileID: 8771091787928289351, guid: 9a7283bfa7a06b94bb0f56682a87ab4b, type: 3}
+  - {fileID: 7126528092058808820, guid: 65737ea22172e50458794b935ef01776, type: 3}
+  - {fileID: 8771091787928289351, guid: 7cf5200046eb3ca48a9a39b5586ec5b8, type: 3}
+  - {fileID: 8771091787928289351, guid: 498ffe523ed461040870d4f93e25339d, type: 3}
+  trees:
+  - {fileID: -6951329295242629733, guid: 40b0f8240e09d4a4abe39fb0efc1b743, type: 3}
+  - {fileID: -272169216816076993, guid: 44b647aa8ee3dd14d871e3c2952fd53c, type: 3}
+  petrified:
+  - {fileID: 4683041409058402114, guid: c8d5a0c9b4d93be48a114ea4884fc7e5, type: 3}
+  campProps:
+  - {fileID: -4019259364323215857, guid: b729fb271bcf7f6489e3ba4d59dfaa65, type: 3}
+  - {fileID: 8771091787928289351, guid: 8b74850d05211f64691933ee7ece955b, type: 3}
+  - {fileID: 8771091787928289351, guid: 7be23321f990a5347848cdf1b1ea7db4, type: 3}
+  - {fileID: 8771091787928289351, guid: 4fb96b5304090de4097f59c2ad0740d4, type: 3}
+  - {fileID: 8771091787928289351, guid: 988e9ea484e34964db028133bfd33bda, type: 3}
+  - {fileID: -629465988673083008, guid: 20da28bec64e4754ab2c7a5d1d6e15ac, type: 3}
+  - {fileID: -2087153208372736001, guid: 68e5b293daf636a4ba672cfac29c8f0b, type: 3}
+  - {fileID: -3586589531984325962, guid: 7b341ea0df4ffc34fa0024fdc7df6d3b, type: 3}
+  - {fileID: -43041530684383038, guid: 740c9b24498c30b448b16e6ad0c69db0, type: 3}
+  - {fileID: 1629422940408776253, guid: d03bb3a71212ad4418afbb3615a13dd9, type: 3}
+  - {fileID: 8978791292315148108, guid: 8878f6a5b14afeb40902375fdf9bf3d8, type: 3}
+  - {fileID: 9083279175544664533, guid: a5952ad76f3cd3d48a920bf76498fdc5, type: 3}
+  - {fileID: 5471656685509578251, guid: 9e6de5e996c0f5146a2cfa24f24bc62c, type: 3}
+  - {fileID: -4726204758717323947, guid: 08c77b012abb3db46ae919a3e31c19d3, type: 3}
+  - {fileID: 7699965906334459303, guid: 416caf59659a521479c36581856e4087, type: 3}
+  wrecks:
+  - {fileID: -3868717669309753960, guid: 673c96580b53a0e428706cca140ea921, type: 3}
+  - {fileID: -932127586776785848, guid: 2703cbf00305b0949b2cb92dea321e4a, type: 3}
+  - {fileID: -7352166239468480229, guid: 6b4623f2f4f773e468cbf21a4d9f4e72, type: 3}
+  - {fileID: -6351162975561771027, guid: cb3f24bf05bcf324c8537925621b1ec1, type: 3}
+  - {fileID: -7553569339256736464, guid: 7dc3ff4a335aa2f4e8f3e3124bea512c, type: 3}
+  - {fileID: 466467148300341754, guid: a9995d7074b23e24facba8d589b80456, type: 3}
+  - {fileID: -3207900764426921904, guid: f27467c2d32e2ba4f8a9154c747fb0b3, type: 3}
+  - {fileID: 3678969216563536337, guid: 2b55c404a7da8654183bec1825cfb582, type: 3}
+  crystals:
+  - {fileID: 8132556885152014167, guid: 57041d4c22b22cf4e81d999472558e70, type: 3}
+  - {fileID: 2685570209002462823, guid: add5855b95789d647a9cf1d394397c29, type: 3}
+  - {fileID: -795269173744354449, guid: d587fa6ea1f752b429c4b6c303c276d8, type: 3}

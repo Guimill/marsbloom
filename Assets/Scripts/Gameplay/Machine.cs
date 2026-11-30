@@ -1,0 +1,502 @@
+﻿using UnityEngine;
+
+namespace MarsBloom
+{
+    /// A placed terraforming machine: produces/converts gas every frame.
+    public class Machine : MonoBehaviour, IInteractable, ISecondaryInteractable
+    {
+        public ItemDef def;
+        public PlacedMachine record;
+        Transform spinner;
+        Transform growth;
+
+        public bool Living => def.id == "tree" || def.id == "sprout";
+        float GrowTime => def.id == "sprout" ? 60f : 180f;
+        float Grown => Mathf.Clamp01(record.age / GrowTime);
+        public float Efficiency => Living ? 1f : 1f - 0.7f * record.dust;
+
+        public float Multiplier
+        {
+            get
+            {
+                // living things ramp up as they grow; machines lose output when dusty
+                if (Living) return Mathf.Lerp(def.id == "sprout" ? 0.1f : 0.25f, 1f, Grown);
+                return Efficiency * (1f + 0.2f * Game.I.Level("catalyst"));     // UN catalysts: +20 % per level
+            }
+        }
+
+        string extra0 = "";
+
+        /// Every machine standing in the world (active), for the ergols network.
+        public static readonly System.Collections.Generic.List<Machine> All = new System.Collections.Generic.List<Machine>();
+        void OnEnable() { All.Add(this); FuelNetwork.Ensure(); }
+        void OnDisable() => All.Remove(this);
+
+        bool OnNetwork => FuelNetwork.Linked(this);
+
+        /// Radius of the machine's body at its foot (where a cable plugs in).
+        public float FootRadius
+        {
+            get
+            {
+                if (footRadius > 0f) return footRadius;
+                bool any = false;
+                var b = new Bounds(transform.position, Vector3.zero);
+                foreach (var c in GetComponentsInChildren<Collider>())
+                {
+                    if (c.isTrigger) continue;
+                    if (!any) { b = c.bounds; any = true; } else b.Encapsulate(c.bounds);
+                }
+                footRadius = any ? Mathf.Clamp(Mathf.Min(b.extents.x, b.extents.z) * 0.95f, 0.4f, 3f) : 1f;
+                return footRadius;
+            }
+        }
+        float footRadius;
+
+        /// Running: plugged into the ergols network (the living ones need no cable).
+        public bool Powered => Living || OnNetwork;
+
+        /// The cable part of the prompt: plug the cable in hand, take one from here, unplug, or why it is stopped.
+        string CableLine()
+        {
+            if (Living) return "";
+            if (FuelNetwork.Carrying >= 0) return "  ·  " + FuelNetwork.PlugPrompt(this);
+            if (OnNetwork)
+                return "  ·  " + UI.Col("branchée", UI.Green) + "  ·  [R] tirer un câble" + (CanUnplug ? "  ·  [E maintenu] débrancher" : "");
+            if (FuelNetwork.HasFeed(this)) return "  ·  " + UI.Col("À L'ARRÊT : la machine qui l'alimente n'est plus branchée", UI.Red);
+            return "  ·  " + UI.Col("NON BRANCHÉE : prends un câble à la prise d'ergols, à l'arrière du vaisseau", UI.Red);
+        }
+
+        bool Dusty => !Living && !def.network && record.dust > 0.08f;
+
+        /// Compost: a plant's fallen leaves rot in the soil and its bacteria give off nitrogen (Pa/s), more as it grows.
+        float CompostRate => Living ? (def.id == "tree" ? 0.004f : 0.0003f) * Grown : 0f;
+        bool CanUnplug => !Dusty && FuelNetwork.HasFeed(this);
+
+        string NetworkPrompt()
+        {
+            var g = Game.I;
+            switch (def.id)
+            {
+                case "fuel_tank":
+                    return $"{def.name} — +{Game.TankErgols:0} kg · réserve {g.Data.hydrogen:0.0} / {g.ErgolCapacity:0} kg{CableLine()}";
+                case "fuel_station":
+                    var motor = ToolBelt.I ? ToolBelt.I.GetComponent<PlayerMotor>() : null;
+                    string suit = motor ? $" · combinaison {motor.Fuel:0.00} / {motor.MaxFuel:0.0} kg" : "";
+                    return $"{def.name} — vise son tuyau (à gauche) pour brancher ta combinaison{suit}{CableLine()}";
+                default:
+                    return $"{def.name} — prolonge le réseau de {FuelNetwork.Range:0} m{CableLine()}";
+            }
+        }
+
+        public string Prompt
+        {
+            get
+            {
+                if (FuelNetwork.Carrying >= 0 && !Living) return $"{def.name}  ·  {FuelNetwork.PlugPrompt(this)}";
+                if (def.network) return NetworkPrompt();
+                extra0 = "";
+                string verb = def.effect switch
+                {
+                    MachineEffect.ConvertCO2toO2 => "CO₂ → O₂",
+                    MachineEffect.AddN2 => "+N₂",
+                    MachineEffect.AddHeat => "+chaleur",
+                    MachineEffect.AddWater => "+eau",
+                    MachineEffect.AddH2O => "eau → vapeur",
+                    _ => "+O₂"
+                };
+                string unit = def.effect == MachineEffect.AddHeat ? "°C/s" : def.effect == MachineEffect.AddWater ? "L/s" : "Pa/s";
+                if (!Powered) return $"{def.name} — à l'arrêt{CableLine()}";
+                if (def.fuel > 0f && !fueled) extra0 = " · " + UI.Col("SANS ERGOLS (40 %)", UI.Red);
+                else if (def.fuel > 0f) extra0 = " · ergols " + (def.fuel * 60f).ToString("0.##") + " kg/min";
+                string extra = Living ? $" · croissance {Grown * 100f:0} % · compost +N₂ {CompostRate:0.####} Pa/s"
+                    : Dusty ? $" · {UI.Col($"encrassé {record.dust * 100f:0} % — [E maintenu] nettoyer", UI.Red)}" : " · propre";
+                return $"{def.name} — {verb} {def.rate * Multiplier:0.####} {unit}{extra0}{extra}{CableLine()}";
+            }
+        }
+
+        public bool HoldToUse => !Living && FuelNetwork.Carrying < 0 && (Dusty || CanUnplug);
+        public float HoldDuration => 1.2f;
+
+        public void Interact()
+        {
+            if (Living) return;
+            if (FuelNetwork.Carrying >= 0) { FuelNetwork.PlugInto(this); return; }
+            if (Dusty)
+            {
+                record.dust = 0f;
+                Game.I.Progress(ContractType.CleanMachines, 1f);
+                var puff = Art.Particles("Clean", transform, Vector3.up * 1.2f, new Color(0.8f, 0.55f, 0.4f, 0.8f), 0f, 0.6f, 3f, 1.5f, 0.05f);
+                var sh = puff.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 1f;
+                puff.Emit(50);
+                Destroy(puff.gameObject, 3f);
+                Sfx.Play(Sfx.Whoosh, 0.5f);
+                return;
+            }
+            if (FuelNetwork.HasFeed(this)) FuelNetwork.Unplug(this);
+        }
+
+        /// [R]: take a cable from this machine (it must be plugged in), or let go of the one in hand.
+        public void Secondary()
+        {
+            if (Living) return;
+            if (FuelNetwork.Carrying >= 0) { FuelNetwork.DropCable(); return; }
+            if (FuelNetwork.CanTakeFrom(this)) FuelNetwork.TakeCable(record.uid);
+            else Game.I.Notify("Branche d'abord cette machine au réseau : elle pourra ensuite en alimenter d'autres.", UI.Orange);
+        }
+
+        GameObject warning;
+        float top = 2f;
+        bool fueled = true;
+        ParticleSystem[] fx;
+        bool fxOn = true;
+
+        void Start()
+        {
+            var b = ModelFit.LocalBounds(transform, transform);
+            top = Mathf.Clamp(b.max.y, 1f, 7f);   // ignore the mirror's sky beam
+            fx = GetComponentsInChildren<ParticleSystem>(true);
+            if (def.id == "fuel_station") SuitDock.OnStation(this);       // its hose: a socket for the suit
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            float warm = Living ? Mathf.Lerp(0.5f, 2f, Mathf.InverseLerp(-60f, 15f, Game.I.TemperatureC)) : 1f;
+            if (Living) warm *= 1f + 0.5f * Game.I.Level("fertiliser");           // nitrogen fertiliser: grows faster
+            record.age += dt * warm;
+            bool powered = Powered;
+            if (!Living && !def.network && powered)
+            {
+                float storm = EventDirector.I ? EventDirector.I.Storm : 0f;
+                record.dust = Mathf.Min(1f, record.dust + dt * (1f / 2400f + storm / 70f));
+            }
+            // a machine only runs plugged into the network; the ergols reach it down the cables
+            fueled = def.fuel <= 0f || (powered && Game.I.BurnFuel(def.fuel * dt));
+            if (powered)
+            {
+                Game.I.Apply(def.effect, def.rate * Multiplier * (fueled ? 1f : 0.4f) * dt);
+                if (def.id == "ammonia") Game.I.AddErgols(0.2f / 60f * Efficiency * dt);   // NH3 -> N2 + H2, sent down the cables
+                if (Living) Game.I.Apply(MachineEffect.AddN2, CompostRate * dt);           // fallen leaves rot: the soil's bacteria release N2
+                if (def.id == "steam")                                                    // burning ergols: vapour
+                {
+                    Game.I.AddVapour(0.02f * Efficiency * (fueled ? 1f : 0.4f) * dt);      // mostly frost while it's this cold
+                }
+                if (spinner) spinner.Rotate(0f, 180f * Efficiency * dt, 0f, Space.Self);
+            }
+            if (fx != null && fxOn != powered)
+            {
+                fxOn = powered;
+                foreach (var p in fx) { if (!p) continue; var em = p.emission; em.enabled = powered; }
+            }
+            if (growth) growth.localScale = Vector3.one * Mathf.Lerp(def.id == "sprout" ? 0.1f : 0.3f, 1f, Grown);
+
+            // blinking warning light when the machine needs cleaning
+            bool warn = !Living && !def.network && record.dust > 0.45f;
+            if (warn && !warning)
+            {
+                warning = Art.Prim(PrimitiveType.Sphere, "DustWarning", transform, Art.Emissive(new Color(1f, 0.5f, 0.1f), new Color(5f, 2f, 0.3f)),
+                    Vector3.up * (top + 0.5f), Vector3.one * 0.35f);
+                Art.NoShadows(warning);
+            }
+            if (warning)
+            {
+                warning.SetActive(warn && Mathf.Repeat(Time.time, 1f) < 0.5f);
+                if (!warn && record.dust < 0.01f) { Destroy(warning); warning = null; }
+            }
+        }
+
+        // ----------------------------------------------------------- models
+
+        public static Machine Spawn(PlacedMachine rec, Transform parent)
+        {
+            var def = GameDB.Item(rec.id);
+            if (rec.uid <= 0) rec.uid = Game.I.Data.nextUid++;          // (old saves: given on load)
+            else Game.I.Data.nextUid = Mathf.Max(Game.I.Data.nextUid, rec.uid + 1);
+            var go = BuildModel(def, parent, out Transform spin, out Transform grow);
+            go.transform.SetPositionAndRotation(rec.pos, Quaternion.Euler(0f, rec.yaw, 0f));
+            var m = go.AddComponent<Machine>();
+            m.def = def;
+            m.record = rec;
+            m.spinner = spin;
+            m.growth = grow;
+            return m;
+        }
+
+        /// Builds the visual (and collider) for a machine type. Also used for the placement ghost.
+        public static GameObject BuildModel(ItemDef def, Transform parent, out Transform spinner, out Transform growth)
+        {
+            spinner = null;
+            growth = null;
+            var root = new GameObject(def.name);
+            root.transform.SetParent(parent, false);
+            var t = root.transform;
+
+            if (TryCustomModel(def, t, out growth)) return root;
+            // hand-built model: Toy adds one tight collider per significant part (no more walking through pumps or legs)
+            if (Toy.Machine(def, t, out spinner, out growth, out _, out _)) return root;
+            var metal = Art.Panel(new Color(0.8f, 0.81f, 0.83f), 0.55f, 0.5f);
+            var dark = Art.Lit(new Color(0.18f, 0.19f, 0.22f), 0.5f, 0.4f);
+            Color c = def.color;
+            var glow = Art.Emissive(c * 0.5f, c * 2.5f);
+            float colliderH = 1.5f, colliderR = 0.9f;
+
+            switch (def.id)
+            {
+                case "algae":
+                    Art.Prim(PrimitiveType.Cylinder, "Base", t, dark, new Vector3(0, 0.15f, 0), new Vector3(1.6f, 0.15f, 1.6f));
+                    Art.Prim(PrimitiveType.Cylinder, "Tank", t, Art.Emissive(new Color(0.2f, 0.6f, 0.25f), new Color(0.3f, 1.4f, 0.4f)),
+                        new Vector3(0, 0.75f, 0), new Vector3(1.3f, 0.5f, 1.3f));
+                    Art.Prim(PrimitiveType.Cylinder, "Rim", t, metal, new Vector3(0, 1.27f, 0), new Vector3(1.4f, 0.04f, 1.4f));
+                    Art.Particles("Bubbles", t, new Vector3(0, 1.3f, 0), new Color(0.7f, 1f, 0.8f, 0.6f), 8f, 0.07f, 0.6f, 2f, -0.03f);
+                    break;
+                case "bacteria":
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float a = i * 120f * Mathf.Deg2Rad;
+                        var p = new Vector3(Mathf.Cos(a) * 0.55f, 0f, Mathf.Sin(a) * 0.55f);
+                        Art.Prim(PrimitiveType.Cylinder, "Vat", t, metal, p + Vector3.up * 0.5f, new Vector3(0.6f, 0.5f, 0.6f));
+                        Art.Prim(PrimitiveType.Sphere, "Culture", t, glow, p + Vector3.up * 1f, new Vector3(0.55f, 0.25f, 0.55f));
+                    }
+                    Art.Particles("Gas", t, new Vector3(0, 1.1f, 0), new Color(0.85f, 0.7f, 1f, 0.35f), 4f, 0.35f, 0.4f, 3f, -0.02f);
+                    break;
+                case "electrolyser":
+                    Art.Prim(PrimitiveType.Cube, "Body", t, metal, new Vector3(0, 0.6f, 0), new Vector3(1.4f, 1.2f, 1f));
+                    Art.Prim(PrimitiveType.Cylinder, "CellA", t, glow, new Vector3(-0.35f, 1.5f, 0), new Vector3(0.35f, 0.4f, 0.35f));
+                    Art.Prim(PrimitiveType.Cylinder, "CellB", t, glow, new Vector3(0.35f, 1.5f, 0), new Vector3(0.35f, 0.4f, 0.35f));
+                    Art.Prim(PrimitiveType.Cube, "Pipe", t, dark, new Vector3(0, 0.15f, 0.7f), new Vector3(0.2f, 0.2f, 0.6f));
+                    Art.Particles("Steam", t, new Vector3(0, 2f, 0), new Color(1f, 1f, 1f, 0.35f), 6f, 0.4f, 0.8f, 2.5f, -0.04f);
+                    colliderH = 2f;
+                    break;
+                case "nitrate_drill":
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var q = Quaternion.Euler(0f, i * 120f, 0f);
+                        Art.Prim(PrimitiveType.Cylinder, "Leg", t, dark, q * new Vector3(0, 1.3f, 0.6f), new Vector3(0.12f, 1.4f, 0.12f),
+                            false, q * Quaternion.Euler(-22f, 0f, 0f));
+                    }
+                    Art.Prim(PrimitiveType.Cube, "Head", t, Art.Lit(c, 0.4f), new Vector3(0, 2.6f, 0), new Vector3(0.7f, 0.5f, 0.7f));
+                    var drill = Art.Prim(PrimitiveType.Cylinder, "Drill", t, metal, new Vector3(0, 1.2f, 0), new Vector3(0.25f, 1.3f, 0.25f));
+                    spinner = drill.transform;
+                    Art.Prim(PrimitiveType.Sphere, "Lamp", t, glow, new Vector3(0, 2.95f, 0), Vector3.one * 0.2f);
+                    Art.Particles("Dust", t, new Vector3(0, 0.1f, 0), new Color(0.8f, 0.5f, 0.35f, 0.4f), 5f, 0.5f, 0.6f, 2f, 0.02f);
+                    colliderH = 3f;
+                    break;
+                case "converter":
+                    Art.Prim(PrimitiveType.Cube, "Block", t, metal, new Vector3(0, 1.2f, 0), new Vector3(3.2f, 2.4f, 2.2f));
+                    Art.Prim(PrimitiveType.Cube, "Stripe", t, glow, new Vector3(0, 1.6f, -1.11f), new Vector3(2.8f, 0.2f, 0.02f));
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        Art.Prim(PrimitiveType.Cylinder, "Stack", t, dark, new Vector3(s * 0.9f, 3.4f, 0.3f), new Vector3(0.6f, 1.1f, 0.6f));
+                        Art.Particles("O2", t, new Vector3(s * 0.9f, 4.5f, 0.3f), new Color(0.6f, 0.9f, 1f, 0.45f), 8f, 0.7f, 1.4f, 3f, -0.05f);
+                    }
+                    var fan = Art.Prim(PrimitiveType.Cube, "Fan", t, dark, new Vector3(0, 2.45f, -0.4f), new Vector3(1.4f, 0.05f, 0.25f));
+                    spinner = fan.transform;
+                    colliderH = 4.5f; colliderR = 1.8f;
+                    break;
+                case "tree":
+                {
+                    var g = new GameObject("Growth").transform;
+                    g.SetParent(t, false);
+                    growth = g;
+                    var bark = Art.Lit(new Color(0.4f, 0.27f, 0.18f), 0.2f);
+                    Art.Prim(PrimitiveType.Cylinder, "Trunk", g, bark, new Vector3(0, 1.5f, 0), new Vector3(0.35f, 1.5f, 0.35f));
+                    var leaf = Art.Lit(new Color(0.3f, 0.65f, 0.3f), 0.25f);
+                    var leaf2 = Art.Lit(new Color(0.45f, 0.75f, 0.35f), 0.25f);
+                    Art.Prim(PrimitiveType.Sphere, "Canopy", g, leaf, new Vector3(0, 3.4f, 0), new Vector3(2.4f, 2f, 2.4f));
+                    Art.Prim(PrimitiveType.Sphere, "Canopy", g, leaf2, new Vector3(0.7f, 3f, 0.3f), Vector3.one * 1.5f);
+                    Art.Prim(PrimitiveType.Sphere, "Canopy", g, leaf2, new Vector3(-0.6f, 3.1f, -0.4f), Vector3.one * 1.4f);
+                    Art.Prim(PrimitiveType.Sphere, "Canopy", g, leaf, new Vector3(0.1f, 4.2f, -0.2f), Vector3.one * 1.3f);
+                    colliderH = 4f; colliderR = 0.4f;
+                    break;
+                }
+                case "sprout":
+                {
+                    var g = new GameObject("Growth").transform;
+                    g.SetParent(t, false);
+                    growth = g;
+                    var leaf = Art.Lit(new Color(0.35f, 0.75f, 0.3f), 0.3f);
+                    var leaf2 = Art.Lit(new Color(0.5f, 0.85f, 0.35f), 0.3f);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        var q = Quaternion.Euler(Random.Range(20f, 50f), i * 72f + Random.Range(-15f, 15f), 0f);
+                        Art.Prim(PrimitiveType.Sphere, "Leaf", g, i % 2 == 0 ? leaf : leaf2, q * Vector3.up * 0.25f, new Vector3(0.15f, 0.45f, 0.08f), false, q);
+                    }
+                    Art.Prim(PrimitiveType.Sphere, "Bud", g, Art.Emissive(new Color(0.9f, 0.4f, 0.8f), new Color(1.5f, 0.4f, 1.2f)), Vector3.up * 0.35f, Vector3.one * 0.12f);
+                    Art.NoShadows(root);
+                    return root;   // no collider: you can walk through sprouts
+                }
+                case "permafrost":
+                {
+                    Art.Prim(PrimitiveType.Cylinder, "Base", t, dark, new Vector3(0, 0.25f, 0), new Vector3(1.8f, 0.25f, 1.8f));
+                    Art.Prim(PrimitiveType.Cube, "Frame", t, metal, new Vector3(0, 1.4f, 0), new Vector3(0.25f, 2.6f, 0.25f));
+                    Art.Prim(PrimitiveType.Cylinder, "Tank", t, Art.Lit(new Color(0.7f, 0.85f, 1f), 0.8f, 0.2f), new Vector3(0.8f, 0.8f, 0f), new Vector3(0.8f, 0.6f, 0.8f));
+                    Art.Prim(PrimitiveType.Cylinder, "Level", t, glow, new Vector3(0.8f, 0.8f, -0.39f), new Vector3(0.2f, 0.5f, 0.02f), false, Quaternion.Euler(90f, 0f, 0f));
+                    var auger = Art.Prim(PrimitiveType.Cylinder, "Auger", t, metal, new Vector3(0, 0.9f, 0), new Vector3(0.3f, 1.1f, 0.3f));
+                    spinner = auger.transform;
+                    Art.Particles("Frost", t, new Vector3(0, 0.2f, 0), new Color(0.85f, 0.95f, 1f, 0.5f), 6f, 0.4f, 0.5f, 2f, -0.02f);
+                    colliderH = 2.8f;
+                    break;
+                }
+                case "humidifier":
+                {
+                    Art.Prim(PrimitiveType.Cylinder, "Body", t, metal, new Vector3(0, 0.9f, 0), new Vector3(1.4f, 0.9f, 1.4f));
+                    Art.Prim(PrimitiveType.Cylinder, "Band", t, glow, new Vector3(0, 1.3f, 0), new Vector3(1.45f, 0.06f, 1.45f));
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var q = Quaternion.Euler(0f, i * 120f, 0f);
+                        Art.Prim(PrimitiveType.Cylinder, "Nozzle", t, dark, q * new Vector3(0f, 2.1f, 0.35f), new Vector3(0.22f, 0.3f, 0.22f));
+                        Art.Particles("Vapour", t, q * new Vector3(0f, 2.5f, 0.35f), new Color(0.95f, 0.97f, 1f, 0.45f), 8f, 0.9f, 1.5f, 3.5f, -0.06f);
+                    }
+                    colliderH = 2.6f;
+                    break;
+                }
+                case "ghg_factory":
+                    Art.Prim(PrimitiveType.Cube, "Hall", t, metal, new Vector3(0, 1f, 0), new Vector3(3f, 2f, 2f));
+                    Art.Prim(PrimitiveType.Cube, "Band", t, glow, new Vector3(0, 1.4f, -1.01f), new Vector3(2.6f, 0.15f, 0.02f));
+                    for (int i = -1; i <= 1; i++)
+                    {
+                        Art.Prim(PrimitiveType.Cylinder, "Chimney", t, dark, new Vector3(i * 0.9f, 2.8f, 0.4f), new Vector3(0.45f, 0.8f, 0.45f));
+                        Art.Particles("Gas", t, new Vector3(i * 0.9f, 3.6f, 0.4f), new Color(1f, 0.5f, 0.8f, 0.4f), 7f, 0.8f, 1.2f, 3.5f, -0.05f);
+                    }
+                    Art.Prim(PrimitiveType.Cylinder, "Tank", t, Art.Lit(new Color(0.9f, 0.4f, 0.7f), 0.5f, 0.3f), new Vector3(1.9f, 0.8f, -0.4f), new Vector3(0.9f, 0.8f, 0.9f));
+                    colliderH = 3.6f; colliderR = 1.6f;
+                    break;
+                case "mirror":
+                {
+                    Art.Prim(PrimitiveType.Cylinder, "Pad", t, dark, new Vector3(0, 0.2f, 0), new Vector3(4f, 0.2f, 4f));
+                    Art.Prim(PrimitiveType.Cylinder, "Mast", t, metal, new Vector3(0, 1.6f, 0), new Vector3(0.4f, 1.4f, 0.4f));
+                    Art.Prim(PrimitiveType.Sphere, "Receiver", t, Art.Emissive(new Color(1f, 0.8f, 0.4f), new Color(6f, 4.5f, 1.5f)), new Vector3(0, 3.2f, 0), new Vector3(1.6f, 0.5f, 1.6f));
+                    for (int i = 0; i < 6; i++)
+                    {
+                        var q = Quaternion.Euler(0f, i * 60f, 0f);
+                        Art.Prim(PrimitiveType.Cube, "Petal", t, Art.Lit(new Color(0.85f, 0.85f, 0.9f), 0.95f, 1f), q * Vector3.forward * 1.3f + Vector3.up * 0.6f,
+                            new Vector3(0.9f, 0.05f, 1.4f), false, q * Quaternion.Euler(-25f, 0f, 0f));
+                    }
+                    // the sunbeam coming down from the orbital mirror
+                    var beamGo = Art.Prim(PrimitiveType.Cylinder, "OrbitalBeam", t, Art.A.glowMaterial, new Vector3(0, 203f, 0), new Vector3(0.9f, 200f, 0.9f));
+                    var mpb = new MaterialPropertyBlock();
+                    mpb.SetColor("_Color", new Color(2.2f, 1.7f, 0.7f));
+                    beamGo.GetComponent<Renderer>().SetPropertyBlock(mpb);
+                    Art.NoShadows(beamGo);
+                    var lg = new GameObject("Heat").AddComponent<Light>();
+                    lg.transform.SetParent(t, false);
+                    lg.transform.localPosition = Vector3.up * 3.5f;
+                    lg.type = LightType.Point; lg.color = new Color(1f, 0.8f, 0.4f); lg.range = 14f; lg.intensity = 4f;
+                    colliderH = 3.6f; colliderR = 2f;
+                    break;
+                }
+                case "ammonia":
+                {
+                    var white = Art.Panel(new Color(0.92f, 0.93f, 0.95f), 0.6f, 0.3f);
+                    Art.Prim(PrimitiveType.Cube, "Skid", t, dark, new Vector3(0, 0.12f, 0), new Vector3(3.2f, 0.24f, 1.8f));
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        Art.Prim(PrimitiveType.Sphere, "Tank", t, white, new Vector3(s * 0.95f, 1.05f, 0.1f), Vector3.one * 1.5f);
+                        Art.Prim(PrimitiveType.Cylinder, "TankBand", t, Art.Lit(c, 0.4f), new Vector3(s * 0.95f, 1.05f, 0.1f), new Vector3(1.53f, 0.06f, 1.53f));
+                        Art.Prim(PrimitiveType.Cylinder, "Pipe", t, metal, new Vector3(s * 0.45f, 1.7f, -0.45f), new Vector3(0.1f, 0.5f, 0.1f), false, Quaternion.Euler(0f, 0f, 90f));
+                    }
+                    Art.Prim(PrimitiveType.Cylinder, "Column", t, metal, new Vector3(0, 1.6f, -0.5f), new Vector3(0.45f, 1.5f, 0.45f));
+                    var coil = Art.Prim(PrimitiveType.Cylinder, "Coil", t, Art.Emissive(new Color(1f, 0.85f, 0.3f), new Color(4f, 2.6f, 0.6f)),
+                        new Vector3(0, 2.2f, -0.5f), new Vector3(0.52f, 0.35f, 0.52f));
+                    spinner = coil.transform;
+                    Art.Prim(PrimitiveType.Cylinder, "Vent", t, dark, new Vector3(0, 3.25f, -0.5f), new Vector3(0.25f, 0.15f, 0.25f));
+                    Art.Particles("N2", t, new Vector3(0, 3.4f, -0.5f), new Color(0.8f, 0.92f, 1f, 0.4f), 9f, 0.7f, 1.3f, 3f, -0.05f);
+                    colliderH = 3.4f; colliderR = 1.6f;
+                    break;
+                }
+                case "steam":
+                {
+                    var white = Art.Panel(new Color(0.93f, 0.93f, 0.91f), 0.55f, 0.25f);
+                    var orange = Art.Lit(new Color(1f, 0.5f, 0.16f), 0.45f);
+                    var bronze = Art.Lit(new Color(0.78f, 0.52f, 0.28f), 0.75f, 0.9f);
+                    Art.Prim(PrimitiveType.Cube, "Base", t, dark, new Vector3(0, 0.15f, 0), new Vector3(3f, 0.3f, 1.8f));
+                    Art.Prim(PrimitiveType.Capsule, "Boiler", t, white, new Vector3(-0.3f, 1.05f, 0), new Vector3(1.3f, 1.1f, 1.3f), false, Quaternion.Euler(0f, 0f, 90f));
+                    for (int b = -1; b <= 1; b++)
+                        Art.Prim(PrimitiveType.Cylinder, "Band", t, orange, new Vector3(-0.3f + b * 0.55f, 1.05f, 0), new Vector3(1.33f, 0.06f, 1.33f), false, Quaternion.Euler(0f, 0f, 90f));
+                    Art.Prim(PrimitiveType.Cylinder, "Chimney", t, bronze, new Vector3(-0.8f, 2.1f, 0), new Vector3(0.32f, 0.6f, 0.32f));
+                    Art.Prim(PrimitiveType.Cylinder, "Piston", t, bronze, new Vector3(0.75f, 1f, 0.45f), new Vector3(0.22f, 0.4f, 0.22f));
+                    Art.Prim(PrimitiveType.Cylinder, "Piston", t, bronze, new Vector3(0.75f, 1f, -0.45f), new Vector3(0.22f, 0.4f, 0.22f));
+                    var wheel = Art.MeshObject("Flywheel", t, Art.Torus, orange, new Vector3(1.25f, 1.1f, 0f), new Vector3(1.1f, 0.6f, 1.1f), Quaternion.Euler(0f, 0f, 90f));
+                    spinner = wheel.transform;
+                    Art.Particles("Steam", t, new Vector3(-0.8f, 2.75f, 0), new Color(1f, 1f, 1f, 0.45f), 10f, 0.7f, 1.4f, 3f, -0.06f);
+                    colliderH = 2.6f; colliderR = 1.5f;
+                    break;
+                }
+                case "reactor":
+                    Art.Prim(PrimitiveType.Cylinder, "Base", t, dark, new Vector3(0, 0.4f, 0), new Vector3(4f, 0.4f, 4f));
+                    Art.Prim(PrimitiveType.Sphere, "Dome", t, metal, new Vector3(0, 1.4f, 0), new Vector3(3.5f, 3f, 3.5f));
+                    var ring = Art.Prim(PrimitiveType.Cylinder, "Ring", t, glow, new Vector3(0, 1.6f, 0), new Vector3(3.7f, 0.08f, 3.7f));
+                    spinner = ring.transform;
+                    Art.Prim(PrimitiveType.Cylinder, "Tower", t, metal, new Vector3(1.5f, 3f, 0), new Vector3(0.5f, 2.2f, 0.5f));
+                    Art.Prim(PrimitiveType.Sphere, "Beacon", t, glow, new Vector3(1.5f, 5.3f, 0), Vector3.one * 0.35f);
+                    Art.Particles("N2", t, new Vector3(1.5f, 5.4f, 0), new Color(1f, 1f, 0.75f, 0.35f), 10f, 0.9f, 1.6f, 3.5f, -0.04f);
+                    var lgo = new GameObject("Glow");
+                    lgo.transform.SetParent(t, false);
+                    lgo.transform.localPosition = Vector3.up * 2.5f;
+                    var l = lgo.AddComponent<Light>();
+                    l.type = LightType.Point; l.color = c; l.range = 12f; l.intensity = 3f;
+                    colliderH = 5.5f; colliderR = 2f;
+                    break;
+            }
+
+            var col = root.AddComponent<CapsuleCollider>();
+            col.height = colliderH;
+            col.radius = colliderR;
+            col.center = Vector3.up * colliderH * 0.5f;
+            return root;
+        }
+
+        /// Uses a model from the ModelLibrary ("machine_<id>", or a random tree for "tree") if available.
+        static bool TryCustomModel(ItemDef def, Transform root, out Transform growth)
+        {
+            growth = null;
+            var lib = ModelLibrary.Current;
+            if (!lib) return false;
+            string key = "machine_" + def.id;
+            Transform holder = root;
+            bool living = def.id == "tree" || def.id == "sprout";
+            if (living)
+            {
+                growth = new GameObject("Growth").transform;
+                growth.SetParent(root, false);
+                holder = growth;
+            }
+
+            Transform model = ModelLibrary.Spawn(key, holder);
+            if (!model && def.id == "tree" && lib.trees.Count > 0 && !Toy.Replaces("machine_tree"))
+            {
+                var prefab = lib.trees[Random.Range(0, lib.trees.Count)];
+                model = ModelFit.Spawn(prefab, holder, ModelLibrary.DefaultFor(key).size * Random.Range(0.85f, 1.15f), true,
+                    Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), 0f, true, true);
+            }
+            if (!model && def.id == "sprout" && lib.plants.Count > 0)
+            {
+                var prefab = lib.plants[Random.Range(0, lib.plants.Count)];
+                model = ModelFit.Spawn(prefab, holder, Random.Range(0.5f, 1.1f), true, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), 0.02f, true, true);
+                return true;   // sprouts have no collider
+            }
+            if (!model)
+            {
+                if (growth) { Object.DestroyImmediate(growth.gameObject); growth = null; }
+                return false;
+            }
+
+            var b = ModelFit.LocalBounds(root, model);
+            if (def.id == "tree")
+            {
+                var col = root.gameObject.AddComponent<CapsuleCollider>();
+                col.height = Mathf.Max(0.5f, b.size.y);
+                col.radius = 0.4f;
+                col.center = new Vector3(0f, b.size.y * 0.5f, 0f);
+            }
+            else ModelFit.AddTightColliders(model);      // exact mesh collision on the generated model
+
+            // Keep the gas FX so the machine still reads as "working".
+            if (def.id != "tree")
+                Art.Particles("Gas", root, Vector3.up * b.max.y, new Color(def.color.r, def.color.g, def.color.b, 0.35f), 6f,
+                    Mathf.Clamp(b.size.x * 0.25f, 0.2f, 0.9f), 1.2f, 3f, -0.04f);
+            return true;
+        }
+    }
+}

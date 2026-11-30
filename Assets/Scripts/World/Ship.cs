@@ -1,0 +1,455 @@
+﻿using UnityEngine;
+
+namespace MarsBloom
+{
+    /// Anything the player can aim at and press E on.
+    public interface IInteractable
+    {
+        string Prompt { get; }
+        bool HoldToUse { get; }        // true: hold E (progress), false: press once
+        float HoldDuration { get; }
+        void Interact();
+    }
+
+    /// Optional second action on the same target, on [R] (e.g. PIP: talk on E, order / refuel on R).
+    public interface ISecondaryInteractable
+    {
+        void Secondary();
+    }
+
+    public class ShipTerminal : MonoBehaviour, IInteractable
+    {
+        public string Prompt => NeedsErgols
+            ? "[E] Terminal de bord — <color=#8fd8ff>transformer l'eau en ergols</color>"
+            : "[E] Terminal de bord — musée, équipement, commande Terre, ergols";
+        public bool HoldToUse => false;
+        public float HoldDuration => 0f;
+        /// Water in the tank but not enough ergols for PIP yet: the terminal opens straight on the ergols tab.
+        static bool NeedsErgols
+        {
+            get { var d = Game.I.Data; return d.water >= 5f && !d.roverFueled && d.hydrogen < Rover.FuelCost; }
+        }
+        public void Interact() => ShipMenu.I.Open(NeedsErgols ? ShipMenu.Tab.Water : ShipMenu.Tab.Sell);
+    }
+
+    /// The lander's hatch: the ramp folds up against the door to shut the cabin (the only shelter in a dust
+    /// storm). Worked from a panel inside beside the door, or from outside on the folded ramp (to open it).
+    public class ShipHatch : MonoBehaviour
+    {
+        public static ShipHatch I;
+        float ramp = 1f, target = 1f, leverAngle = 50f;
+        Renderer lampOpen, lampShut;
+        Transform lever;
+        public bool Closed => target <= 0f && ramp <= 0.001f;
+        public bool Moving => !Mathf.Approximately(ramp, target);
+        public bool Shutting => target <= 0f;
+
+        void Awake() => I = this;
+
+        public void Build(Transform lander)
+        {
+            // panel inside, to the right of the door when facing it
+            var dir = Quaternion.Euler(0f, Ship.DoorAngle + 32f, 0f) * Vector3.forward;
+            var t = new GameObject("HatchPanel").transform;
+            t.SetParent(lander, false);
+            t.localPosition = dir * (Ship.Radius - 0.16f) + Vector3.up * (Ship.FloorY + 1.3f);
+            t.localRotation = Quaternion.LookRotation(dir, Vector3.up);       // its front (-Z) faces the cabin
+            // the hatch console: a dark back plate, a white and orange housing, the status screen, a big lever
+            // in a hazard frame (up = open, down = shut), two signal lamps, the name plate
+            Toy.Shell(t, Toy.Dark, Toy.Shade, new Vector3(0f, 0f, 0.02f), new Vector3(0.56f, 0.86f, 0.05f), 0.05f, 0.4f);
+            Toy.Shell(t, Toy.Orange, Toy.White, new Vector3(0f, 0f, -0.035f), new Vector3(0.46f, 0.76f, 0.08f), 0.06f, 0.22f);
+            Toy.Bolts(t, new Vector3(0f, 0f, -0.002f), 0.38f, 4, 0.03f, new Vector3(90f, 45f, 0f));
+            Toy.Panel(t, new Vector3(0f, 0.22f, -0.08f), new Vector2(0.32f, 0.18f));
+            Toy.Hazard(t, new Vector3(0f, 0.03f, -0.077f), new Vector2(0.36f, 0.06f), 6);
+            Toy.Hazard(t, new Vector3(0f, -0.29f, -0.077f), new Vector2(0.36f, 0.06f), 6);
+            // the lever on its hub
+            Toy.Cyl(t, Toy.Dark, new Vector3(0f, -0.13f, -0.085f), 0.085f, 0.02f, new Vector3(90f, 0f, 0f));
+            Toy.Cyl(t, Toy.Bronze, new Vector3(0f, -0.13f, -0.1f), 0.05f, 0.03f, new Vector3(90f, 0f, 0f));
+            lever = new GameObject("Lever").transform;
+            lever.SetParent(t, false);
+            lever.localPosition = new Vector3(0f, -0.13f, -0.115f);
+            Toy.Box(lever, Toy.Steel, new Vector3(0f, 0.08f, 0f), new Vector3(0.035f, 0.16f, 0.03f), 0.012f);
+            Toy.Pill(lever, Toy.Orange, new Vector3(0f, 0.17f, -0.01f), 0.028f, 0.09f, new Vector3(0f, 0f, 90f));
+            Toy.Ball(lever, Toy.Bronze, Vector3.zero, 0.05f);
+            lampShut = Toy.Ball(t, Toy.Glow(new Color(1f, 0.3f, 0.2f), 3f), new Vector3(-0.15f, -0.13f, -0.08f), 0.045f).GetComponent<Renderer>();
+            lampOpen = Toy.Ball(t, Toy.Glow(new Color(0.35f, 1f, 0.45f), 3f), new Vector3(0.15f, -0.13f, -0.08f), 0.045f).GetComponent<Renderer>();
+            foreach (float x in new[] { -0.15f, 0.15f }) Toy.Ring(t, Toy.Bronze, new Vector3(x, -0.13f, -0.078f), 0.03f, 0.012f, new Vector3(90f, 0f, 0f));
+            Toy.Plate(t, new Vector3(0f, -0.36f, -0.077f), new Vector2(0.2f, 0.045f));
+            var col = t.gameObject.AddComponent<BoxCollider>();
+            col.size = new Vector3(0.6f, 0.9f, 0.25f);
+            t.gameObject.AddComponent<HatchPanel>();
+            // outside: the ramp itself (folded up it is the closed door)
+            var rampGo = Ship.RampPivot ? Ship.RampPivot.Find("Ramp") : null;
+            if (rampGo) rampGo.gameObject.AddComponent<HatchRamp>();
+            Refresh();
+        }
+
+        public void Close()
+        {
+            if (target <= 0f) return;
+            target = 0f;
+            Sfx.Play(Sfx.Whoosh, 0.5f, 0.05f);
+            Game.I.Notify("Fermeture du sas : la cabine est à l'abri de la poussière.", UI.Orange);
+        }
+
+        public void Open()
+        {
+            if (target >= 1f) return;
+            target = 1f;
+            Sfx.Play(Sfx.Whoosh, 0.5f, 0.05f);
+        }
+
+        /// Straight open (the new commander arrives from outside).
+        public void OpenNow()
+        {
+            target = ramp = 1f;
+            Ship.SetRamp(1f);
+            Refresh();
+        }
+
+        void Update()
+        {
+            // the lever swings to its new position first (down = shut, up = open)
+            leverAngle = Mathf.MoveTowards(leverAngle, target <= 0f ? -140f : 50f, Time.deltaTime * 420f);
+            if (lever) lever.localRotation = Quaternion.Euler(0f, 0f, leverAngle);
+            if (IntroSequence.Playing || !Moving) return;
+            ramp = Mathf.MoveTowards(ramp, target, Time.deltaTime * 0.4f);
+            Ship.SetRamp(ramp);
+            if (!Moving)
+            {
+                Sfx.Play(Sfx.Thud, 0.6f, 0.05f);
+                Sfx.Play(Sfx.Hiss, 0.4f, 0.1f);
+                if (target <= 0f) Game.I.Notify("Sas fermé et pressurisé.", UI.Green);
+                Refresh();
+            }
+        }
+
+        void Refresh()
+        {
+            if (lampShut) lampShut.enabled = target <= 0f;
+            if (lampOpen) lampOpen.enabled = target > 0f;
+        }
+    }
+
+    public class HatchPanel : MonoBehaviour, IInteractable
+    {
+        public string Prompt
+        {
+            get
+            {
+                var h = ShipHatch.I;
+                if (!h) return "";
+                if (h.Moving) return h.Shutting ? "Fermeture du sas…" : "Ouverture du sas…";
+                bool storm = EventDirector.I && EventDirector.I.Storm > 0.05f;
+                return h.Closed ? "Sas fermé — [E] Ouvrir le sas"
+                    : "[E] Fermer le sas" + (storm ? UI.Col("  — TEMPÊTE : seule la cabine fermée protège !", UI.Red) : "  — abri contre les tempêtes de poussière");
+            }
+        }
+        public bool HoldToUse => false;
+        public float HoldDuration => 0f;
+        public void Interact()
+        {
+            var h = ShipHatch.I;
+            if (!h || h.Moving) return;
+            if (h.Closed) h.Open(); else h.Close();
+        }
+    }
+
+    public class HatchRamp : MonoBehaviour, IInteractable
+    {
+        public string Prompt => ShipHatch.I && ShipHatch.I.Closed && !(ShipInterior.I && ShipInterior.I.Inside) ? "Sas du vaisseau — [E] Ouvrir" : "";
+        public bool HoldToUse => false;
+        public float HoldDuration => 0f;
+        public void Interact()
+        {
+            if (ShipHatch.I && ShipHatch.I.Closed && !(ShipInterior.I && ShipInterior.I.Inside)) ShipHatch.I.Open();
+        }
+    }
+
+    /// The lander: a hollow, walk-in cabin (ring of hull panels, door, ramp, floor, ceiling).
+    /// The cabin furniture (collection shelves, terminal, hologram) is added by ShipInterior.
+    public static class Ship
+    {
+        public static Transform Root;
+        public const float Radius = 3.9f;       // inner hull radius (enlarged: the folded ramp must fit inside the hull's height)
+        public const float FloorY = 2.6f;       // cabin floor height above the ground
+        public const float CeilingY = 9.4f;     // the ramp (6.25 m) folds up against the door without sticking out
+        public const float DoorAngle = 180f;    // the door faces -Z (towards the spawn)
+
+        public static void Build(Vector3 pos, Transform parent)
+        {
+            var root = new GameObject("Lander").transform;
+            root.SetParent(parent);
+            root.position = pos;
+            Root = root;
+
+            var hull = Art.Panel(new Color(0.9f, 0.9f, 0.88f), 0.5f, 0.25f);
+            var hullDark = Art.Panel(new Color(0.55f, 0.56f, 0.6f), 0.55f, 0.5f);
+            var inner = Art.Panel(new Color(0.82f, 0.83f, 0.84f), 0.35f, 0.1f);
+            var dark = Art.Lit(new Color(0.16f, 0.17f, 0.2f), 0.6f, 0.6f);
+            var gold = Art.Lit(new Color(0.78f, 0.52f, 0.28f), 0.75f, 1f);   // bronze
+            var accent = Art.Lit(new Color(1f, 0.5f, 0.16f), 0.4f);          // mission orange
+            var panel = Art.Lit(new Color(0.1f, 0.16f, 0.35f), 0.9f, 0.4f);
+            var glow = Art.Emissive(new Color(1f, 0.9f, 0.7f), new Color(2.6f, 2f, 1.2f));   // warm cabin light behind the windows
+            var windowIn = Art.Emissive(new Color(0.75f, 0.5f, 0.36f), new Color(0.55f, 0.3f, 0.18f));      // the dusty Martian day seen from inside
+
+            // ---- floor, belly, ceiling, nose
+            var floor = Art.Prim(PrimitiveType.Cylinder, "Floor", root, Art.A.floorMaterial, new Vector3(0f, FloorY - 0.1f, 0f), new Vector3(Radius * 2f + 0.3f, 0.1f, Radius * 2f + 0.3f));
+            AddConvex(floor);
+            Art.Prim(PrimitiveType.Cylinder, "Belly", root, hullDark, new Vector3(0f, FloorY - 0.55f, 0f), new Vector3(Radius * 2f + 0.2f, 0.35f, Radius * 2f + 0.2f));
+            Art.Prim(PrimitiveType.Cylinder, "GoldFoil", root, gold, new Vector3(0f, FloorY - 1.05f, 0f), new Vector3(Radius * 2f - 0.6f, 0.2f, Radius * 2f - 0.6f));
+            Art.Prim(PrimitiveType.Cylinder, "Ceiling", root, inner, new Vector3(0f, CeilingY + 0.05f, 0f), new Vector3(Radius * 2f + 0.2f, 0.05f, Radius * 2f + 0.2f));
+            Art.Prim(PrimitiveType.Sphere, "Nose", root, hull, new Vector3(0f, CeilingY, 0f), new Vector3(Radius * 2f + 0.4f, 4.2f, Radius * 2f + 0.4f));
+            Art.Prim(PrimitiveType.Cylinder, "Antenna", root, dark, new Vector3(1.2f, CeilingY + 3f, 0.5f), new Vector3(0.08f, 1.6f, 0.08f));
+            Art.Prim(PrimitiveType.Sphere, "AntennaTip", root, Art.Emissive(Color.red, new Color(4f, 0.3f, 0.2f)), new Vector3(1.2f, CeilingY + 4.6f, 0.5f), Vector3.one * 0.25f);
+
+            // ---- hull ring with a door gap
+            const int segments = 24;
+            float segW = 2f * Mathf.PI * (Radius + 0.1f) / segments + 0.04f;
+            float wallH = CeilingY - FloorY;
+            for (int i = 0; i < segments; i++)
+            {
+                float ang = i * 360f / segments + 360f / segments * 0.5f;
+                bool door = Mathf.Abs(Mathf.DeltaAngle(ang, DoorAngle)) < 12f;
+                var q = Quaternion.Euler(0f, ang, 0f);
+                Vector3 dir = q * Vector3.forward;
+                if (door)
+                {
+                    // lintel above the doorway
+                    Art.Prim(PrimitiveType.Cube, "Lintel", root, hull, dir * (Radius + 0.1f) + Vector3.up * (FloorY + 2.6f + (wallH - 2.6f) / 2f),
+                        new Vector3(segW, wallH - 2.6f, 0.2f), true, q);
+                    continue;
+                }
+                Art.Prim(PrimitiveType.Cube, "Hull", root, i % 2 == 0 ? hull : Art.Panel(new Color(0.86f, 0.86f, 0.85f), 0.5f, 0.25f),
+                    dir * (Radius + 0.1f) + Vector3.up * (FloorY + wallH / 2f), new Vector3(segW, wallH, 0.2f), true, q);
+                // orange stripe and portholes outside
+                Art.Prim(PrimitiveType.Cube, "Stripe", root, accent, dir * (Radius + 0.21f) + Vector3.up * (FloorY + 3.9f), new Vector3(segW, 0.25f, 0.02f), false, q);
+                if (i % 4 == 1)
+                {
+                    Art.Prim(PrimitiveType.Cube, "Window", root, glow, dir * (Radius + 0.21f) + Vector3.up * (FloorY + 2.9f), new Vector3(0.6f, 0.45f, 0.02f), false, q);
+                    // from the cabin: a framed porthole showing the dim orange daylight, not a glowing white block
+                    Art.Prim(PrimitiveType.Cube, "WindowFrameIn", root, hullDark, dir * (Radius - 0.01f) + Vector3.up * (FloorY + 2.9f), new Vector3(0.72f, 0.57f, 0.02f), false, q);
+                    Art.Prim(PrimitiveType.Cube, "WindowIn", root, windowIn, dir * (Radius - 0.025f) + Vector3.up * (FloorY + 2.9f), new Vector3(0.6f, 0.45f, 0.02f), false, q);
+                }
+            }
+            // door frame
+            var doorQ = Quaternion.Euler(0f, DoorAngle, 0f);
+            Vector3 doorDir = doorQ * Vector3.forward;
+            foreach (float side in new[] { -1f, 1f })
+                Art.Prim(PrimitiveType.Cube, "DoorFrame", root, accent, doorDir * (Radius + 0.2f) + doorQ * Vector3.right * side * 0.98f + Vector3.up * (FloorY + 1.3f),
+                    new Vector3(0.12f, 2.6f, 0.3f), false, doorQ);
+            Art.Prim(PrimitiveType.Cube, "DoorLight", root, Art.Emissive(new Color(1f, 0.8f, 0.5f), new Color(3f, 2.2f, 1.2f)),
+                doorDir * (Radius + 0.22f) + Vector3.up * (FloorY + 2.75f), new Vector3(1.6f, 0.08f, 0.05f), false, doorQ);
+
+            // ---- ramp down to the ground: a telescopic ramp hinged at the door threshold. Its upper leaf is the
+            // door's size (folded up it is the hatch); the extension slides out from under it to reach the ground,
+            // at the angle the terrain asks for; two hydraulic jacks from the hull work the leaf.
+            Vector3 top = doorDir * (Radius + 0.15f) + Vector3.up * (FloorY - 0.05f);
+            rampPivot = new GameObject("RampHinge").transform;
+            rampPivot.SetParent(root, false);
+            rampPivot.localPosition = top;
+            float total = LeafLen + ExtLen;
+            float angle = Mathf.Atan2(FloorY, total) * Mathf.Rad2Deg;
+            var terrain = Terrain.activeTerrain;
+            if (terrain)
+                for (int it = 0; it < 3; it++)
+                {
+                    // where the tip lands, and how high the ground is there (relative to the lander)
+                    Vector3 tipLocal = top + doorDir * (total * Mathf.Cos(angle * Mathf.Deg2Rad));
+                    float g = terrain.SampleHeight(root.TransformPoint(tipLocal)) + terrain.transform.position.y - root.position.y;
+                    float drop = Mathf.Clamp(top.y - g, 0.8f, total * 0.75f);
+                    angle = Mathf.Asin(drop / total) * Mathf.Rad2Deg;
+                }
+            rampDeployed = doorQ * Quaternion.Euler(angle, 0f, 0f);
+            rampStowed = doorQ * Quaternion.Euler(-90f, 0f, 0f);
+            Toy.RampLeaf(rampPivot, LeafLen, LeafWidth);
+            rampExt = new GameObject("RampExt").transform;
+            rampExt.SetParent(rampPivot, false);
+            Toy.RampExtension(rampExt, ExtLen, LeafWidth - 0.16f);
+            var extCol = rampExt.gameObject.AddComponent<BoxCollider>();
+            extCol.center = new Vector3(0f, -0.05f, ExtLen * 0.5f);
+            extCol.size = new Vector3(LeafWidth - 0.16f, 0.1f, ExtLen);
+            // hydraulic jacks, either side of the door: barrel on the hull, rod on the leaf's side
+            jacks = new Transform[4];
+            for (int s = 0; s < 2; s++)
+            {
+                jacks[s * 2] = Toy.JackPart(root, true);
+                jacks[s * 2 + 1] = Toy.JackPart(root, false);
+                Art.Prim(PrimitiveType.Cube, "JackMount", root, hullDark, JackHull(s), new Vector3(0.22f, 0.3f, 0.22f), false, doorQ);
+            }
+
+            // ---- main engine under the belly
+            Art.Prim(PrimitiveType.Cylinder, "EngineMount", root, hullDark, new Vector3(0f, 1.25f, 0f), new Vector3(2.2f, 0.15f, 2.2f));
+            Art.Prim(PrimitiveType.Cylinder, "EngineThroat", root, dark, new Vector3(0f, 1.0f, 0f), new Vector3(0.9f, 0.2f, 0.9f));
+            Art.Prim(PrimitiveType.Cylinder, "EngineBell", root, dark, new Vector3(0f, 0.72f, 0f), new Vector3(1.7f, 0.12f, 1.7f));
+            Art.Prim(PrimitiveType.Cylinder, "EngineGlow", root, Art.Emissive(new Color(1f, 0.5f, 0.2f), new Color(1.5f, 0.5f, 0.15f)),
+                new Vector3(0f, 0.6f, 0f), new Vector3(1.3f, 0.01f, 1.3f));
+
+            // ---- landing gear: every piece starts on the hull and ends on the next piece, so the whole lander reads as one block
+            float beltY = FloorY - 0.75f;   // lower part of the belly ring
+            const float FootR = Radius + 1.75f;  // foot pads out past the hull
+            for (int i = 0; i < 4; i++)
+            {
+                float yaw = 45f + i * 90f;
+                var q = Quaternion.Euler(0f, yaw, 0f);
+                Vector3 outDir = q * Vector3.forward;
+                Vector3 hip = outDir * (Radius - 0.05f) + Vector3.up * beltY;        // on the belly
+                Vector3 ankle = outDir * FootR + Vector3.up * 0.42f;                 // above the foot pad
+                Vector3 braceRoot = outDir * (Radius - 0.9f) + Vector3.up * (FloorY - 1.2f);   // under the gold foil
+                Vector3 knee = Vector3.Lerp(hip, ankle, 0.55f);
+
+                Art.Prim(PrimitiveType.Cube, "LegMount", root, hullDark, hip + outDir * 0.15f, new Vector3(0.75f, 0.7f, 0.6f), false, q);
+                Art.Prim(PrimitiveType.Sphere, "HipJoint", root, dark, hip + outDir * 0.35f, Vector3.one * 0.42f);
+                Strut("Leg", root, dark, hip + outDir * 0.35f, ankle, 0.17f);
+                Strut("Shock", root, gold, hip + outDir * 0.35f, Vector3.Lerp(hip, ankle, 0.42f), 0.24f);     // piston sleeve
+                Strut("Brace", root, dark, braceRoot, knee, 0.09f);
+                Art.Prim(PrimitiveType.Sphere, "KneeJoint", root, dark, knee, Vector3.one * 0.24f);
+                Art.Prim(PrimitiveType.Sphere, "BraceJoint", root, dark, braceRoot, Vector3.one * 0.22f);
+                Art.Prim(PrimitiveType.Sphere, "AnkleJoint", root, gold, ankle, Vector3.one * 0.34f);
+                Strut("FootStem", root, dark, ankle, outDir * FootR + Vector3.up * 0.2f, 0.12f);
+                Art.Prim(PrimitiveType.Cylinder, "Foot", root, gold, outDir * FootR + Vector3.up * 0.12f, new Vector3(1.3f, 0.09f, 1.3f));
+                Art.Prim(PrimitiveType.Cylinder, "FootRim", root, dark, outDir * FootR + Vector3.up * 0.05f, new Vector3(1.4f, 0.04f, 1.4f));
+            }
+
+            // ---- solar wings: a collar on the hull, a hinge pin, and an arm that runs under the whole panel as its spine.
+            // Folded flat against the hull during the descent.
+            solarHinges = new Transform[2];
+            const float hingeY = 4.3f;
+            for (int k = 0; k < 2; k++)
+            {
+                int s = k == 0 ? -1 : 1;
+                var side = Quaternion.Euler(0f, s * 90f, 0f);
+                Art.Prim(PrimitiveType.Cube, "SolarCollar", root, hullDark, new Vector3(s * (Radius + 0.25f), hingeY, 0f), new Vector3(0.35f, 0.75f, 0.9f));
+                Art.Prim(PrimitiveType.Cylinder, "SolarPin", root, dark, new Vector3(s * (Radius + 0.42f), hingeY, 0f), new Vector3(0.22f, 0.5f, 0.22f), false,
+                    Quaternion.Euler(90f, 0f, 0f));
+                var hinge = new GameObject(s < 0 ? "SolarHingeL" : "SolarHingeR").transform;
+                hinge.SetParent(root, false);
+                hinge.localPosition = new Vector3(s * (Radius + 0.42f), hingeY, 0f);
+                // arm: from the pin to the elbow; past the elbow the spine (tilting with the panel) carries it
+                Art.Prim(PrimitiveType.Cube, "SolarArm", hinge, dark, new Vector3(s * 1.3f, 0f, 0f), new Vector3(2.6f, 0.2f, 0.22f));
+                Art.Prim(PrimitiveType.Cube, "SolarElbow", hinge, gold, new Vector3(s * 2.55f, 0f, 0f), new Vector3(0.35f, 0.3f, 0.35f));
+                // panel tilted around its inner edge (sitting on the arm), not around its centre
+                var tilt = new GameObject("SolarTilt").transform;
+                tilt.SetParent(hinge, false);
+                tilt.localPosition = new Vector3(s * 2.55f, 0.12f, 0f);
+                tilt.localRotation = Quaternion.Euler(0f, 0f, s * 8f);
+                Art.Prim(PrimitiveType.Cube, "SolarFrame", tilt, dark, new Vector3(s * 2.35f, 0f, 0f), new Vector3(4.7f, 0.1f, 3.15f));
+                Art.Prim(PrimitiveType.Cube, "SolarPanel", tilt, panel, new Vector3(s * 2.35f, 0.04f, 0f), new Vector3(4.5f, 0.06f, 3f));
+                for (int c = 1; c < 3; c++)
+                    Art.Prim(PrimitiveType.Cube, "SolarRib", tilt, dark, new Vector3(s * (0.1f + c * 1.5f), 0.075f, 0f), new Vector3(0.05f, 0.02f, 3f));
+                Art.Prim(PrimitiveType.Cube, "SolarSpine", tilt, dark, new Vector3(s * 2.3f, -0.07f, 0f), new Vector3(4.7f, 0.14f, 0.2f));
+                solarHinges[k] = hinge;
+            }
+            SetDeploy(1f, 1f);
+
+            // ---- the ergols cable inlet at the foot of the lander (opposite the ramp): the network starts here
+            Toy.ShipInlet(root, FuelNetwork.InletLocal);
+            SuitDock.InletPost(root, new Vector3(0.95f, 0f, 4.45f));        // the suit's charging post beside it
+            // ---- the hatch: a control panel inside, beside the door; the folded ramp shuts the door
+            root.gameObject.AddComponent<ShipHatch>().Build(root);
+
+            var flood = new GameObject("RampLight").AddComponent<Light>();
+            flood.transform.SetParent(root, false);
+            flood.transform.position = root.position + doorDir * 5.5f + Vector3.up * 4f;
+            flood.type = LightType.Point;
+            flood.color = new Color(1f, 0.85f, 0.6f);
+            flood.range = 12f;
+            flood.intensity = 2.5f;
+        }
+
+        static Transform rampPivot;
+        static Transform[] solarHinges;
+        static Quaternion rampDeployed, rampStowed;
+
+        static float solarNow = 1f;
+        /// In the cabin's shelter: the ramp is folded up against the door (the hatch is shut).
+        public static bool HatchClosed => ShipHatch.I && ShipHatch.I.Closed;
+        public static Transform RampPivot => rampPivot;
+        /// The ramp / hatch alone (0 = folded up, shut), the solar wings as they are.
+        public static void SetRamp(float ramp) => SetDeploy(ramp, solarNow);
+
+        const float LeafLen = 2.62f, LeafWidth = 1.8f, ExtLen = 2.45f;
+        static Transform rampExt;
+        static Transform[] jacks;
+
+        /// The bottom end of the deployed ramp (lander space).
+        public static Vector3 RampTipLocal
+        {
+            get
+            {
+                if (!rampPivot) return new Vector3(0f, 0f, -(Radius + 5f));
+                var q = Quaternion.Inverse(rampPivot.parent.rotation) * rampPivot.rotation;
+                return rampPivot.localPosition + (rampDeployed * Vector3.forward) * (LeafLen + ExtLen - 0.15f);
+            }
+        }
+
+        static Vector3 JackHull(int s)
+        {
+            var q = Quaternion.Euler(0f, DoorAngle, 0f);
+            // wide of the door frame (±0.98) and low: seen from the cabin the rods run beside the doorway, not across it
+            return q * Vector3.forward * (Radius + 0.3f) + q * Vector3.right * (s == 0 ? -1.45f : 1.45f) + Vector3.up * (FloorY + 0.9f);
+        }
+
+        /// The jacks follow the leaf: barrel from the hull, rod to the side of the leaf.
+        static void UpdateJacks()
+        {
+            if (jacks == null || !rampPivot || !Root) return;
+            for (int s = 0; s < 2; s++)
+            {
+                Vector3 hull = JackHull(s);
+                Vector3 leaf = Root.InverseTransformPoint(rampPivot.TransformPoint(new Vector3((s == 0 ? -1f : 1f) * (LeafWidth * 0.5f + 0.07f), -0.07f, 1.9f)));
+                Vector3 d = leaf - hull;
+                float len = d.magnitude;
+                if (len < 1e-3f) continue;
+                Vector3 n = d / len;
+                var rot = Quaternion.FromToRotation(Vector3.up, n);
+                float barrel = Mathf.Min(0.85f, len * 0.6f);
+                var b = jacks[s * 2];
+                b.localPosition = hull + n * barrel * 0.5f;
+                b.localRotation = rot;
+                b.localScale = new Vector3(1f, barrel, 1f);
+                var r = jacks[s * 2 + 1];
+                Vector3 r0 = hull + n * barrel * 0.85f;
+                r.localPosition = (r0 + leaf) * 0.5f;
+                r.localRotation = rot;
+                r.localScale = new Vector3(1f, Mathf.Max(0.01f, Vector3.Distance(r0, leaf)), 1f);
+            }
+        }
+
+        /// 0 = folded for flight, 1 = deployed. Ramp/hatch and solar wings animate separately.
+        /// The ramp: the leaf swings down first, then the extension slides out to the ground.
+        public static void SetDeploy(float ramp, float solar)
+        {
+            solarNow = solar;
+            float swing = Mathf.Clamp01(ramp / 0.62f), slide = Mathf.Clamp01((ramp - 0.62f) / 0.38f);
+            if (rampPivot) rampPivot.localRotation = Quaternion.Slerp(rampStowed, rampDeployed, Mathf.SmoothStep(0f, 1f, swing));
+            if (rampExt) rampExt.localPosition = new Vector3(0f, -0.14f, Mathf.Lerp(0.12f, LeafLen - 0.17f, Mathf.SmoothStep(0f, 1f, slide)));
+            UpdateJacks();
+            if (solarHinges == null) return;
+            for (int k = 0; k < solarHinges.Length; k++)
+            {
+                if (!solarHinges[k]) continue;
+                float s = k == 0 ? -1f : 1f;
+                // folded = wing pointing straight up along the hull
+                solarHinges[k].localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(90f * s, 0f, Mathf.SmoothStep(0f, 1f, solar)));
+            }
+        }
+
+        /// Cylinder spanning from a to b (local space of parent).
+        static GameObject Strut(string name, Transform parent, Material m, Vector3 a, Vector3 b, float radius)
+        {
+            Vector3 d = b - a;
+            return Art.Prim(PrimitiveType.Cylinder, name, parent, m, (a + b) * 0.5f, new Vector3(radius * 2f, d.magnitude * 0.5f, radius * 2f),
+                false, Quaternion.FromToRotation(Vector3.up, d));
+        }
+
+        static void AddConvex(GameObject go)
+        {
+            var old = go.GetComponent<Collider>();
+            if (old) Object.DestroyImmediate(old);
+            var mc = go.AddComponent<MeshCollider>();
+            mc.sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
+            mc.convex = true;
+        }
+    }
+}

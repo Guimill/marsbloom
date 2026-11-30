@@ -1,0 +1,293 @@
+[
+ {
+  "id": "namaqualand_boulder_02",
+  "type": "model",
+  "group": "Rocks",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/namaqualand_boulder_02",
+  "license": "CC0"
+ },
+ {
+  "id": "namaqualand_boulder_03",
+  "type": "model",
+  "group": "Rocks",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/namaqualand_boulder_03",
+  "license": "CC0"
+ },
+ {
+  "id": "namaqualand_boulder_04",
+  "type": "model",
+  "group": "Rocks",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/namaqualand_boulder_04",
+  "license": "CC0"
+ },
+ {
+  "id": "namaqualand_boulder_05",
+  "type": "model",
+  "group": "Rocks",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/namaqualand_boulder_05",
+  "license": "CC0"
+ },
+ {
+  "id": "namaqualand_boulder_06",
+  "type": "model",
+  "group": "Rocks",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/namaqualand_boulder_06",
+  "license": "CC0"
+ },
+ {
+  "id": "namaqualand_boulders_01",
+  "type": "model",
+  "group": "Rocks",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/namaqualand_boulders_01",
+  "license": "CC0"
+ },
+ {
+  "id": "namaqualand_rocks_01",
+  "type": "model",
+  "group": "Rocks",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/namaqualand_rocks_01",
+  "license": "CC0"
+ },
+ {
+  "id": "moon_rock_01",
+  "type": "model",
+  "group": "Rocks",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/moon_rock_01",
+  "license": "CC0"
+ },
+ {
+  "id": "moon_rock_03",
+  "type": "model",
+  "group": "Rocks",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/moon_rock_03",
+  "license": "CC0"
+ },
+ {
+  "id": "moon_rock_05",
+  "type": "model",
+  "group": "Rocks",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/moon_rock_05",
+  "license": "CC0"
+ },
+ {
+  "id": "cheiridopsis_succulent",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/cheiridopsis_succulent",
+  "license": "CC0"
+ },
+ {
+  "id": "crystalline_iceplant",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/crystalline_iceplant",
+  "license": "CC0"
+ },
+ {
+  "id": "flower_gazania",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/flower_gazania",
+  "license": "CC0"
+ },
+ {
+  "id": "wild_rooibos_bush",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/wild_rooibos_bush",
+  "license": "CC0"
+ },
+ {
+  "id": "didelta_spinosa",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/didelta_spinosa",
+  "license": "CC0"
+ },
+ {
+  "id": "leipoldtia_schultzei",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/leipoldtia_schultzei",
+  "license": "CC0"
+ },
+ {
+  "id": "flower_ursinia",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/flower_ursinia",
+  "license": "CC0"
+ },
+ {
+  "id": "quiver_tree_01",
+  "type": "model",
+  "group": "Trees",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/quiver_tree_01",
+  "license": "CC0"
+ },
+ {
+  "id": "quiver_tree_02",
+  "type": "model",
+  "group": "Trees",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/quiver_tree_02",
+  "license": "CC0"
+ },
+ {
+  "id": "dead_quiver_trunk",
+  "type": "model",
+  "group": "Props",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/dead_quiver_trunk",
+  "license": "CC0"
+ },
+ {
+  "id": "Barrel_01",
+  "type": "model",
+  "group": "Props",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/Barrel_01",
+  "license": "CC0"
+ },
+ {
+  "id": "metal_tool_chest",
+  "type": "model",
+  "group": "Props",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/metal_tool_chest",
+  "license": "CC0"
+ },
+ {
+  "id": "portable_generator",
+  "type": "model",
+  "group": "Props",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/portable_generator",
+  "license": "CC0"
+ },
+ {
+  "id": "flood_lights",
+  "type": "model",
+  "group": "Props",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/flood_lights",
+  "license": "CC0"
+ },
+ {
+  "id": "industrial_pastic_container",
+  "type": "model",
+  "group": "Props",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/industrial_pastic_container",
+  "license": "CC0"
+ },
+ {
+  "id": "vintage_spacecraft_instrument",
+  "type": "model",
+  "group": "Props",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/vintage_spacecraft_instrument",
+  "license": "CC0"
+ },
+ {
+  "id": "red_sand",
+  "type": "texture",
+  "res": "2k",
+  "url": "https://polyhaven.com/a/red_sand",
+  "license": "CC0"
+ },
+ {
+  "id": "rock_boulder_dry",
+  "type": "texture",
+  "res": "2k",
+  "url": "https://polyhaven.com/a/rock_boulder_dry",
+  "license": "CC0"
+ },
+ {
+  "id": "sparse_grass",
+  "type": "texture",
+  "res": "2k",
+  "url": "https://polyhaven.com/a/sparse_grass",
+  "license": "CC0"
+ },
+ {
+  "id": "metal_plate",
+  "type": "texture",
+  "res": "2k",
+  "url": "https://polyhaven.com/a/metal_plate",
+  "license": "CC0"
+ },
+ {
+  "id": "metal_grate_rusty",
+  "type": "texture",
+  "res": "2k",
+  "url": "https://polyhaven.com/a/metal_grate_rusty",
+  "license": "CC0"
+ },
+ {
+  "id": "shrub_02",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/shrub_02",
+  "license": "CC0"
+ },
+ {
+  "id": "shrub_03",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/shrub_03",
+  "license": "CC0"
+ },
+ {
+  "id": "shrub_04",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/shrub_04",
+  "license": "CC0"
+ },
+ {
+  "id": "flower_empodium",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/flower_empodium",
+  "license": "CC0"
+ },
+ {
+  "id": "weed_plant_02",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/weed_plant_02",
+  "license": "CC0"
+ },
+ {
+  "id": "fern_02",
+  "type": "model",
+  "group": "Plants",
+  "res": "1k",
+  "url": "https://polyhaven.com/a/fern_02",
+  "license": "CC0"
+ }
+]

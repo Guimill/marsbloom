@@ -1,0 +1,468 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace MarsBloom
+{
+    /// Procedurally builds the Martian landscape: terrain with craters, rocks, the lander,
+    /// the crater lake, dormant vegetation and dust.
+    public class WorldBuilder
+    {
+        public const float Size = 900f;
+        public const float Height = 160f;
+        public static readonly Vector3 Center = new Vector3(Size * 0.5f, 0f, Size * 0.5f);
+        public static readonly Vector2 LakeCenter = new Vector2(Size * 0.5f + 160f, Size * 0.5f + 115f);
+        public const float LakeRadius = 90f;
+
+        public Terrain Terrain { get; private set; }
+        public Transform Root { get; private set; }
+        public Vector3 ShipPos { get; private set; }
+        public Vector3 SpawnPos { get; private set; }
+        public float LakeBottom { get; private set; }
+        public Transform Lake { get; private set; }
+        public readonly List<(GameObject go, float threshold)> Vegetation = new List<(GameObject, float)>();
+
+        // Data kept for re-painting the terrain greener as Mars blooms.
+        public float[,] Steepness { get; private set; }
+        public float[,] GreenNoise { get; private set; }
+        public float[,] MacroNoise { get; private set; }
+        public const int AlphaRes = 512;
+
+        struct Crater { public Vector2 c; public float r, depth; }
+        readonly List<Crater> craters = new List<Crater>();
+        readonly System.Random rng = new System.Random(4242);
+
+        float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+
+        /// The builder at work: things placed while the world is still being built (the wrecks laying their debris on
+        /// the terrain) run before World.I exists.
+        public static WorldBuilder Current { get; private set; }
+
+        public void Build()
+        {
+            Current = this;
+            Root = new GameObject("World").transform;
+            BuildTerrain();
+            ShipPos = Ground(Center.x, Center.z);
+            SpawnPos = ShipPos + new Vector3(0f, 0.2f, -14f);
+            Ship.Build(ShipPos, Root);
+            BuildRocks();
+            BuildLake();
+            BuildVegetation();
+            BuildDecor();
+            BuildWrecksAndCrystals();
+            Places.Build(this, rng);
+        }
+
+        ModelLibrary Lib => ModelLibrary.Current;
+
+        /// Scanned boulders, petrified trunks and camp props from the model library.
+        void BuildDecor()
+        {
+            var lib = Lib;
+            if (!lib) return;
+            var parent = new GameObject("Decor").transform;
+            parent.SetParent(Root);
+            Vector2 c = new Vector2(Center.x, Center.z);
+
+            for (int i = 0; lib.rocks.Count > 0 && i < 95; i++)
+            {
+                float a = R(0f, Mathf.PI * 2f), d = R(35f, 420f);
+                float x = Center.x + Mathf.Cos(a) * d, z = Center.z + Mathf.Sin(a) * d;
+                float size = Mathf.Lerp(1.2f, 9f, Mathf.Pow((float)rng.NextDouble(), 2.2f));
+                var rock = ModelFit.Spawn(lib.rocks[rng.Next(lib.rocks.Count)], parent, size, false,
+                    Quaternion.Euler(R(-6f, 6f), 0f, R(-6f, 6f)), 0.012f, true, true);
+                if (!SeatOnSlope(rock, x, z, size, R(0f, 360f), 0.12f)) { Object.Destroy(rock.gameObject); continue; }
+                ModelFit.AddBoxCollider(rock, 0.7f);                 // every rock is solid now (exact mesh collision)
+            }
+
+            for (int i = 0; lib.petrified.Count > 0 && i < 20; i++)
+            {
+                float a = R(0f, Mathf.PI * 2f), d = R(40f, 375f);
+                float x = Center.x + Mathf.Cos(a) * d, z = Center.z + Mathf.Sin(a) * d;
+                if (Normal(x, z).y < 0.88f) continue;
+                var trunk = ModelFit.Spawn(lib.petrified[rng.Next(lib.petrified.Count)], parent, R(1.5f, 3.5f), true,
+                    Quaternion.identity, 0.01f);
+                SeatOnSlope(trunk, x, z, 0.5f, R(0f, 360f), 0.2f, 0.6f, 0f);
+                ModelFit.AddBoxCollider(trunk, 0.6f);
+            }
+
+            // Camp: props in a ring around the lander, leaving the ramp side (-Z) clear.
+            var camp = new GameObject("Camp").transform;
+            camp.SetParent(parent);
+            int campCount = Mathf.Min(16, lib.campProps.Count);
+            for (int i = 0; i < campCount; i++)
+            {
+                float ang = Mathf.Lerp(40f, 320f, i / Mathf.Max(1f, campCount - 1f)) + R(-6f, 6f);
+                float rad = R(9f, 16f);
+                Vector3 off = Quaternion.Euler(0f, ang + 180f, 0f) * Vector3.forward * rad;
+                var prefab = lib.campProps[i % lib.campProps.Count];
+                string n = prefab.name.ToLowerInvariant();
+                float h = n.Contains("hangar") ? 4f : n.Contains("structure") ? 3.2f : n.Contains("wireless") ? 2.6f
+                    : n.Contains("flood") ? 2.6f : n.Contains("large") ? 1.8f : n.Contains("generator") ? 1.1f
+                    : n.Contains("instrument") ? 1.3f : n.Contains("container") ? 1.1f : 1f;
+                var prop = ModelFit.Spawn(prefab, camp, h, true, Quaternion.Euler(0f, R(0f, 360f), 0f));
+                prop.position = Ground(ShipPos.x + off.x, ShipPos.z + off.z);
+                ModelFit.AddBoxCollider(prop, 0.9f);
+                // Camp props are hidden until the "base extension" upgrade reaches their tier.
+                int tier = 1 + Mathf.Min(2, i * 3 / Mathf.Max(1, campCount));
+                CampUnlocker.Register(prop.gameObject, tier);
+            }
+        }
+
+        /// Seats an object on the terrain: tilted to follow the slope, sunk a little more on steep ground
+        /// so no side floats. Returns false (and does nothing) on cliffs.
+        public bool SeatOnSlope(Transform t, float x, float z, float size, float yaw, float sink = 0.12f, float follow = 0.85f, float maxSlope = 0.55f)
+        {
+            var n = Normal(x, z);
+            if (n.y < maxSlope) return false;
+            var up = Vector3.Slerp(Vector3.up, n, follow);
+            t.rotation = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, yaw, 0f) * t.rotation;
+            t.position = Ground(x, z) - up * size * (sink + 0.35f * (1f - n.y));
+            return true;
+        }
+
+        public Vector3 Ground(float x, float z) => new Vector3(x, Terrain.SampleHeight(new Vector3(x, 0f, z)), z);
+
+        public Vector3 Normal(float x, float z) =>
+            Terrain.terrainData.GetInterpolatedNormal(x / Size, z / Size);
+
+        // ---------------------------------------------------------- terrain
+
+        float Fbm(float x, float z, int oct)
+        {
+            float a = 0.5f, f = 1f, s = 0f, n = 0f;
+            for (int i = 0; i < oct; i++)
+            {
+                s += a * Mathf.PerlinNoise(x * f + 31.7f * i, z * f - 17.3f * i);
+                n += a; a *= 0.5f; f *= 2.03f;
+            }
+            return s / n;
+        }
+
+        float CraterHeight(Vector2 p)
+        {
+            float h = 0f;
+            foreach (var c in craters)
+            {
+                float d = Vector2.Distance(p, c.c) / c.r;
+                if (d > 1.8f) continue;
+                float rim = Mathf.Exp(-Mathf.Pow((d - 1f) / 0.22f, 2f)) * c.depth * 0.35f;
+                // big craters have a flat floor, small ones a simple bowl
+                float floorK = c.r > 25f ? 0.45f : 0f;
+                float bd = Mathf.Max(0f, (d - floorK) / (1f - floorK));
+                float bowl = d < 1f ? Mathf.Lerp(-c.depth, 0f, bd * bd) : 0f;
+                // faint ejecta blanket around the rim
+                if (d > 1f) rim += Mathf.Exp(-(d - 1f) * 3f) * c.depth * 0.06f;
+                h += bowl + rim;
+            }
+            return h;
+        }
+
+        void BuildTerrain()
+        {
+            craters.Add(new Crater { c = LakeCenter, r = LakeRadius, depth = 28f });
+            Vector2 mid = new Vector2(Center.x, Center.z);
+            bool Free(Vector2 c, float r) =>
+                Vector2.Distance(c, mid) > 70f + r && Vector2.Distance(c, LakeCenter) > LakeRadius + 20f + r
+                && Vector2.Distance(c, Places.Abs(Places.SanctuaryOff)) > 70f + r && Vector2.Distance(c, Places.Abs(Places.GeysersOff)) > 60f + r
+                && Places.CanyonDistance(c) > 40f + r;
+            // a few big old craters (flat floors), more medium ones
+            for (int i = 0; i < 30; i++)
+            {
+                var c = new Vector2(R(60f, Size - 60f), R(60f, Size - 60f));
+                float r = i < 9 ? R(26f, 60f) : R(9f, 24f);
+                if (!Free(c, r)) continue;
+                craters.Add(new Crater { c = c, r = r, depth = r * (i < 9 ? R(0.14f, 0.22f) : R(0.22f, 0.32f)) });
+            }
+            // fields of small fresh impacts (secondary craters)
+            for (int f = 0; f < 7; f++)
+            {
+                var fc = new Vector2(R(100f, Size - 100f), R(100f, Size - 100f));
+                int n = rng.Next(5, 11);
+                for (int i = 0; i < n; i++)
+                {
+                    var c = fc + new Vector2(R(-45f, 45f), R(-45f, 45f));
+                    float r = R(2.5f, 8f);
+                    if (!Free(c, r)) continue;
+                    craters.Add(new Crater { c = c, r = r, depth = r * R(0.28f, 0.38f) });
+                }
+            }
+
+            const int res = 513;
+            var td = new TerrainData { heightmapResolution = res };
+            td.size = new Vector3(Size, Height, Size);
+            var h = new float[res, res];
+            float flatH = -1f;
+            Vector2 center = new Vector2(Center.x, Center.z);
+
+            for (int iz = 0; iz < res; iz++)
+            for (int ix = 0; ix < res; ix++)
+            {
+                float wx = ix / (res - 1f) * Size, wz = iz / (res - 1f) * Size;
+                var p = new Vector2(wx, wz);
+                // regions: smooth plains vs. rough highlands
+                float plain = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.42f, 0.62f, Mathf.PerlinNoise(wx * 0.0017f + 500f, wz * 0.0017f + 80f)));
+                float m = 45f + 38f * Fbm(wx * 0.0022f, wz * 0.0022f, 5);
+                m = Mathf.Lerp(m, 50f + 8f * Fbm(wx * 0.0012f + 7f, wz * 0.0012f, 2), plain * 0.75f);
+                float ridge = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(wx * 0.004f + 100f, wz * 0.004f) - 1f);
+                m += ridge * ridge * 26f * (1f - plain * 0.85f);
+                // mesas: terraced, flat-topped buttes in some highland spots
+                float mesa = Mathf.InverseLerp(0.68f, 0.8f, Mathf.PerlinNoise(wx * 0.006f + 230f, wz * 0.006f - 40f)) * (1f - plain);
+                if (mesa > 0f)
+                {
+                    float top = m + mesa * 14f;
+                    float step = 7f, q = top / step, f = Mathf.Floor(q);
+                    m = Mathf.Lerp(m, (f + Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 0.8f, q - f))) * step, Mathf.Clamp01(mesa * 1.5f));
+                }
+                // wind ripples on the plains, small bumps elsewhere
+                float dunes = Mathf.Sin((wx * 0.6f + wz * 0.35f) * 0.09f + Mathf.PerlinNoise(wx * 0.01f, wz * 0.01f) * 6f);
+                m += dunes * (0.5f + 0.9f * plain);
+                m += (Fbm(wx * 0.03f, wz * 0.03f, 3) - 0.5f) * 2.2f * (1f - plain * 0.6f);
+                m += CraterHeight(p);
+                // the Eos chasm: a long flat-floored canyon with steep walls
+                float cd = Places.CanyonDistance(p);
+                if (cd < 48f)
+                {
+                    float wall = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(48f, 16f, cd + (Mathf.PerlinNoise(wx * 0.05f, wz * 0.05f) - 0.5f) * 8f));
+                    m -= wall * 24f;
+                }
+                // distant mountains framing the play area
+                float edge = Mathf.Max(Mathf.Abs(wx - Center.x), Mathf.Abs(wz - Center.z)) / (Size * 0.5f);
+                m += Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.7f, 1f, edge)) * 60f * (0.6f + 0.8f * Mathf.PerlinNoise(wx * 0.01f, wz * 0.01f));
+                h[iz, ix] = m;
+            }
+
+            // flatten the landing zone and the sanctuary plaza
+            int ci = (res - 1) / 2;
+            flatH = h[ci, ci];
+            Vector2 sanct = Places.Abs(Places.SanctuaryOff);
+            int si = Mathf.RoundToInt(sanct.y / Size * (res - 1)), sj = Mathf.RoundToInt(sanct.x / Size * (res - 1));
+            float sanctH = h[si, sj];
+            for (int iz = 0; iz < res; iz++)
+            for (int ix = 0; ix < res; ix++)
+            {
+                float wx = ix / (res - 1f) * Size, wz = iz / (res - 1f) * Size;
+                float d = Vector2.Distance(new Vector2(wx, wz), center);
+                float k = Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(22f, 55f, d));
+                float ks = Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(22f, 50f, Vector2.Distance(new Vector2(wx, wz), sanct)));
+                float v = Mathf.Lerp(h[iz, ix], sanctH, ks);
+                h[iz, ix] = Mathf.Clamp01(Mathf.Lerp(v, flatH, k) / Height);
+            }
+            td.SetHeights(0, 0, h);
+
+            // texture layers: 0 dust, 1 rock, 2 green (painted later), 3 cliff (steep slopes)
+            td.terrainLayers = new[] { Art.A.dustLayer, SlopeLayer(Art.A.rockLayer), Art.A.greenLayer, CliffLayer() ?? SlopeLayer(Art.A.rockLayer) };
+            td.alphamapResolution = AlphaRes;
+            Steepness = new float[AlphaRes, AlphaRes];
+            GreenNoise = new float[AlphaRes, AlphaRes];
+            MacroNoise = new float[AlphaRes, AlphaRes];
+            for (int y = 0; y < AlphaRes; y++)
+            for (int x = 0; x < AlphaRes; x++)
+            {
+                float nx = x / (AlphaRes - 1f), ny = y / (AlphaRes - 1f);
+                Steepness[y, x] = td.GetSteepness(nx, ny);
+                GreenNoise[y, x] = Fbm(nx * 14f, ny * 14f, 3);
+                MacroNoise[y, x] = Fbm(nx * 6f + 31.7f, ny * 6f - 12.3f, 3);
+            }
+            PaintTerrain(td, 0f);
+
+            var go = Terrain.CreateTerrainGameObject(td);
+            go.name = "Mars Terrain";
+            go.transform.SetParent(Root);
+            Terrain = go.GetComponent<Terrain>();
+            Terrain.materialTemplate = Art.A.terrainMaterial;
+            Terrain.heightmapPixelError = 5f;
+            Terrain.basemapDistance = 1500f;
+            Terrain.drawInstanced = true;
+
+            LakeBottom = Ground(LakeCenter.x, LakeCenter.y).y;
+        }
+
+        /// Repaints the splatmap; `green` 0..1 spreads vegetation over gentle slopes.
+        public void PaintTerrain(TerrainData td, float green)
+        {
+            var map = new float[AlphaRes, AlphaRes, 4];
+            for (int y = 0; y < AlphaRes; y++)
+            for (int x = 0; x < AlphaRes; x++)
+            {
+                float steep = Steepness[y, x];
+                float rock = Mathf.InverseLerp(18f, 34f, steep);
+                rock = Mathf.Max(rock, Mathf.InverseLerp(0.62f, 0.75f, GreenNoise[y, x]) * 0.6f);
+                float g = Mathf.Clamp01((green * 1.6f - GreenNoise[y, x]) * 3f) * (1f - rock);
+                float dust = Mathf.Max(0f, 1f - rock - g);
+                // slopes: two rock textures mixed over large patches (no visible tiling), the layered cliff
+                // texture taking over on the steepest faces
+                float cliffK = Mathf.Clamp01(Mathf.InverseLerp(30f, 48f, steep) * 0.7f + Mathf.InverseLerp(0.42f, 0.62f, MacroNoise[y, x]) * 0.75f);
+                map[y, x, 0] = dust;
+                map[y, x, 1] = rock * (1f - cliffK);
+                map[y, x, 2] = g;
+                map[y, x, 3] = rock * cliffK;
+            }
+            td.SetAlphamaps(0, 0, map);
+        }
+
+        /// The boulder texture at a larger scale for the slopes (less repetition at a distance).
+        static TerrainLayer SlopeLayer(TerrainLayer src)
+        {
+            if (!src) return src;
+            var l = Object.Instantiate(src);
+            l.tileSize = new Vector2(13f, 13f);
+            return l;
+        }
+
+        /// Layered desert cliff (Poly Haven "cliff_side", CC0) for the steep faces, from Resources/Terrain.
+        static TerrainLayer CliffLayer()
+        {
+            var diff = Resources.Load<Texture2D>("Terrain/cliff_side_diff_2k");
+            if (!diff) return null;
+            return new TerrainLayer
+            {
+                diffuseTexture = diff,
+                normalMapTexture = Resources.Load<Texture2D>("Terrain/cliff_side_nor_gl_2k"),
+                normalScale = 1.2f,
+                tileSize = new Vector2(17f, 17f),
+                tileOffset = new Vector2(3.1f, 7.4f),
+                smoothness = 0.12f,
+                metallic = 0f,
+                diffuseRemapMax = new Vector4(0.92f, 0.78f, 0.7f, 1f),   // warmed towards the Martian red
+            };
+        }
+
+        // ------------------------------------------------------------ props
+
+        public readonly List<Wreck> Wrecks = new List<Wreck>();
+
+        /// Crashed probes and ships (searchable) + alien crystal outcrops.
+        void BuildWrecksAndCrystals()
+        {
+            var lib = Lib;
+            var parent = new GameObject("Wrecks").transform;
+            parent.SetParent(Root);
+            for (int i = 0; i < Wreck.Defs.Count; i++)
+            {
+                for (int tries = 0; tries < 30; tries++)
+                {
+                    float a = (i / (float)Wreck.Defs.Count) * Mathf.PI * 2f + R(-0.3f, 0.3f), d = R(100f, 350f);
+                    float x = Center.x + Mathf.Cos(a) * d, z = Center.z + Mathf.Sin(a) * d;
+                    if (Normal(x, z).y < 0.88f) continue;
+                    if (Vector2.Distance(new Vector2(x, z), LakeCenter) < LakeRadius) continue;
+                    GameObject model = lib && lib.wrecks.Count > 0 ? lib.wrecks[i % lib.wrecks.Count] : null;
+                    Wrecks.Add(Wreck.Spawn(Wreck.Defs[i], Ground(x, z), parent, model, rng));
+                    break;
+                }
+            }
+
+            // (the brown rocks with green crystals were removed from the map at the user's request)
+            if (true) return;
+            var cparent = new GameObject("Crystals").transform;
+            cparent.SetParent(Root);
+            for (int i = 0; i < 32; i++)
+            {
+                float a = R(0f, Mathf.PI * 2f), d = R(60f, 400f);
+                float x = Center.x + Mathf.Cos(a) * d, z = Center.z + Mathf.Sin(a) * d;
+                float size = R(1f, 4.5f);
+                var c = ModelFit.Spawn(lib.crystals[rng.Next(lib.crystals.Count)], cparent, size, true,
+                    Quaternion.Euler(R(-10f, 10f), 0f, R(-10f, 10f)), 0.01f);
+                if (!SeatOnSlope(c, x, z, size, R(0f, 360f), 0.06f, 0.7f)) { Object.Destroy(c.gameObject); continue; }
+                if (size > 1.2f) ModelFit.AddBoxCollider(c, 0.6f);
+            }
+        }
+
+        void BuildRocks()
+        {
+            var parent = new GameObject("Rocks").transform;
+            parent.SetParent(Root);
+            var mats = new[]
+            {
+                Art.Lit(new Color(0.45f, 0.22f, 0.14f), 0.15f), Art.Lit(new Color(0.32f, 0.17f, 0.12f), 0.2f),
+                Art.Lit(new Color(0.58f, 0.33f, 0.2f), 0.12f), Art.Lit(new Color(0.22f, 0.13f, 0.1f), 0.3f),
+            };
+            bool scanned = Lib && Lib.rocks.Count > 0;   // big rocks come from scanned models instead
+            for (int i = 0; i < 800; i++)
+            {
+                float x, z;
+                if (i % 3 == 0 && craters.Count > 1)
+                {
+                    // ejecta: blocks thrown around the rim of a crater
+                    var c = craters[1 + rng.Next(craters.Count - 1)];
+                    float a = R(0f, Mathf.PI * 2f), d = c.r * R(0.95f, 1.7f);
+                    x = c.c.x + Mathf.Cos(a) * d; z = c.c.y + Mathf.Sin(a) * d;
+                }
+                else { x = R(20f, Size - 20f); z = R(20f, Size - 20f); }
+                if (x < 20f || z < 20f || x > Size - 20f || z > Size - 20f) continue;
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(Center.x, Center.z)) < 30f) continue;
+                float s = 0.25f + Mathf.Pow((float)rng.NextDouble(), 3.2f) * (scanned ? 1.2f : 7f);
+                var rock = Art.RockObject("Rock", parent, rng.Next(0, 12), mats[rng.Next(mats.Length)], s > 1.4f);
+                rock.transform.rotation = Quaternion.Euler(R(-6f, 6f), 0f, R(-6f, 6f));
+                if (!SeatOnSlope(rock.transform, x, z, s, R(0f, 360f), 0.15f)) { Object.Destroy(rock); continue; }
+                rock.transform.localScale = new Vector3(s * R(0.8f, 1.3f), s, s * R(0.8f, 1.3f));
+                if (s < 0.6f) rock.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
+        void BuildLake()
+        {
+            var go = Art.Prim(PrimitiveType.Cylinder, "CraterLake", Root, Art.A.waterMaterial,
+                new Vector3(LakeCenter.x, LakeBottom - 3f, LakeCenter.y), new Vector3(LakeRadius * 2.1f, 0.05f, LakeRadius * 2.1f));
+            go.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            Lake = go.transform;
+        }
+
+        void BuildVegetation()
+        {
+            var parent = new GameObject("DormantVegetation").transform;
+            parent.SetParent(Root);
+            var greens = new[]
+            {
+                Art.Lit(new Color(0.25f, 0.55f, 0.2f), 0.2f), Art.Lit(new Color(0.4f, 0.62f, 0.22f), 0.2f),
+                Art.Lit(new Color(0.18f, 0.42f, 0.25f), 0.25f), Art.Lit(new Color(0.55f, 0.6f, 0.25f), 0.2f),
+            };
+            for (int i = 0; i < 450; i++)
+            {
+                float a = R(0f, Mathf.PI * 2f), d = Mathf.Sqrt((float)rng.NextDouble()) * 360f;
+                float x = Center.x + Mathf.Cos(a) * d, z = Center.z + Mathf.Sin(a) * d;
+                var n = Normal(x, z);
+                if (n.y < 0.9f) continue;
+                // realistic scanned plants (Poly Haven), one variant each; the green blobs are only a fallback
+                if (Lib && Lib.plants.Count > 0)
+                {
+                    var plant = ModelFit.Spawn(Lib.plants[rng.Next(Lib.plants.Count)], parent, R(0.3f, 1.1f), true,
+                        Quaternion.Euler(R(-4f, 4f), R(0f, 360f), R(-4f, 4f)), 0.025f, true, true);
+                    plant.position = Ground(x, z);
+                    plant.gameObject.SetActive(false);
+                    Vegetation.Add((plant.gameObject, R(0.12f, 0.95f)));
+                    continue;
+                }
+                var shrub = Art.RockObject("Shrub", parent, rng.Next(0, 12), greens[rng.Next(greens.Length)], false);
+                float s = R(0.4f, 1.6f);
+                shrub.transform.position = Ground(x, z);
+                shrub.transform.localScale = new Vector3(s, s * R(0.6f, 1.2f), s);
+                shrub.transform.rotation = Quaternion.Euler(0f, R(0f, 360f), 0f);
+                shrub.SetActive(false);
+                Vegetation.Add((shrub, R(0.12f, 0.95f)));
+            }
+        }
+
+        // ------------------------------------------------------- dig sites
+
+        public bool RandomSitePosition(Vector3 avoid, out Vector3 pos)
+        {
+            for (int tries = 0; tries < 40; tries++)
+            {
+                // most of the fossils lie in the dust storm round the base (fog of war): headlamps or vacuum to get them
+                float fogR = DustFog.Radius;
+                float a = R(0f, Mathf.PI * 2f);
+                float d = fogR < 330f && rng.NextDouble() < 0.65 ? R(fogR + 20f, 390f) : R(35f, Mathf.Clamp(fogR - 10f, 60f, 350f));
+                float x = Center.x + Mathf.Cos(a) * d, z = Center.z + Mathf.Sin(a) * d;
+                if (Normal(x, z).y < 0.85f) continue;
+                pos = Ground(x, z);
+                if (Vector3.Distance(pos, avoid) < 50f) continue;
+                if (Vector2.Distance(new Vector2(x, z), LakeCenter) < LakeRadius * 0.8f && rng.NextDouble() < 0.7) continue;
+                return true;
+            }
+            pos = Vector3.zero;
+            return false;
+        }
+    }
+}

@@ -1,0 +1,295 @@
+﻿using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MarsBloom
+{
+    /// A buried treasure. Ordinary sites are invisible: the area scanner (UN) finds them and plants a flag,
+    /// then hold E at the flag to dig the find out (the flag goes with it). Ancient signals and meteorite
+    /// craters stay visible; sites uncovered by a dust storm are flagged straight away.
+    public class DigSite : MonoBehaviour, IInteractable
+    {
+        public static readonly List<DigSite> All = new List<DigSite>();
+        public TreasureCategory category;
+        public bool special;            // ancient signal: guaranteed epic/legendary, golden glow on the ground
+        public bool claimedByDrone;
+        bool done;
+        float revealedUntil;
+        GameObject beam;
+        Renderer beamRenderer;
+        MaterialPropertyBlock beamMpb;
+
+        public bool IsDone => done;
+        public bool Hidden { get; private set; }       // invisible until the scanner flags it
+        public bool Flagged { get; private set; }
+        public string Prompt => special
+            ? $"[E maintenu] Fouiller le SIGNAL ANCIEN — {GameDB.CategoryName[(int)category]}"
+            : $"[E maintenu] Déterrer — {GameDB.CategoryName[(int)category]}";
+        public bool HoldToUse => true;
+        public float HoldDuration => (special ? 4f : 2.2f) / (1f + 0.4f * Game.I.Level("excavator"));
+
+        void OnEnable() => All.Add(this);
+        void OnDisable() => All.Remove(this);
+
+        /// Shows a light beam over the site (sonar).
+        public void Reveal(float seconds) => revealedUntil = Mathf.Max(revealedUntil, Time.time + seconds);
+
+        void Update()
+        {
+            bool show = !done && (special || Time.time < revealedUntil);
+            if (show && !beam)
+            {
+                // a glow lying on the ground, never a beam up into the sky: from afar the compass and the map lead there
+                float r = special ? 3.2f : 2.2f;
+                beam = Art.Prim(PrimitiveType.Cylinder, "GroundGlow", transform, Art.A.glowMaterial, Vector3.up * 0.06f, new Vector3(r, 0.02f, r));
+                Object.Destroy(beam.GetComponent<Collider>());
+                Art.NoShadows(beam);
+                beamRenderer = beam.GetComponent<Renderer>();
+                beamMpb = new MaterialPropertyBlock();
+            }
+            if (beam)
+            {
+                beam.SetActive(show);
+                if (show)
+                {
+                    float pulse = 0.75f + 0.25f * Mathf.Sin(Time.time * 4f);
+                    Color c = special ? new Color(3f, 2.2f, 0.6f) : GameDB.CategoryColor[(int)category] * 1.6f;
+                    float fade = special ? 1f : Mathf.Clamp01((revealedUntil - Time.time) / 3f);
+                    beamMpb.SetColor("_Color", c * pulse * fade);
+                    beamRenderer.SetPropertyBlock(beamMpb);
+                }
+            }
+        }
+
+        public static DigSite Spawn(Vector3 pos, TreasureCategory cat, Transform parent, bool special = false)
+        {
+            var go = new GameObject(special ? "AncientSignal" : "DigSite");
+            go.transform.SetParent(parent);
+            go.transform.position = pos;
+            var site = go.AddComponent<DigSite>();
+            site.category = cat;
+            site.special = special;
+
+            bool meteor = cat == TreasureCategory.Meteorite;
+            if (!special && !meteor)
+            {
+                // invisible: nothing on the ground, no collider until the scanner flags it
+                site.Hidden = true;
+                var hc = go.AddComponent<CapsuleCollider>();
+                hc.center = Vector3.up * 1f;
+                hc.radius = 0.45f;
+                hc.height = 2.2f;
+                hc.enabled = false;
+                return site;
+            }
+            var moundColor = meteor ? new Color(0.18f, 0.12f, 0.1f) : special ? new Color(0.35f, 0.3f, 0.28f) : new Color(0.52f, 0.28f, 0.16f);
+            var mound = Art.RockObject("Mound", go.transform, 3, Art.Lit(moundColor, meteor ? 0.4f : 0.1f), false);
+            mound.transform.localScale = meteor ? new Vector3(3.4f, 0.5f, 3.4f) : new Vector3(2.6f, 0.7f, 2.2f);
+            if (meteor)
+            {
+                // still-hot impact: glowing core and smoke
+                Art.Prim(PrimitiveType.Sphere, "HotCore", go.transform, Art.Emissive(new Color(0.3f, 0.1f, 0.05f), new Color(4f, 1.2f, 0.3f)),
+                    Vector3.up * 0.3f, new Vector3(0.9f, 0.6f, 0.9f));
+                Art.Particles("Smoke", go.transform, Vector3.up * 0.6f, new Color(0.2f, 0.17f, 0.15f, 0.5f), 4f, 1.2f, 1.2f, 5f, -0.04f);
+            }
+            if (special)
+            {
+                // a carved monolith sticking out of the ground
+                var stone = Art.Lit(new Color(0.12f, 0.12f, 0.15f), 0.85f, 0.3f);
+                Art.Prim(PrimitiveType.Cube, "Monolith", go.transform, stone, new Vector3(0f, 1.1f, 0f), new Vector3(0.7f, 2.4f, 0.25f), false, Quaternion.Euler(8f, 30f, -6f));
+                Art.Prim(PrimitiveType.Cube, "Glyphs", go.transform, Art.Emissive(new Color(0.6f, 0.5f, 0.1f), new Color(3f, 2.2f, 0.5f)),
+                    new Vector3(0f, 1.3f, 0f), new Vector3(0.72f, 1.6f, 0.05f), false, Quaternion.Euler(8f, 30f, -6f));
+            }
+            var col = go.AddComponent<SphereCollider>();
+            col.center = Vector3.up * 0.4f;
+            col.radius = 1.3f;
+
+            Color cc = GameDB.CategoryColor[(int)cat];
+            var hint = Art.Emissive(cc * 0.6f, cc * 2.5f);
+            for (int i = 0; i < 3; i++)
+            {
+                var shard = Art.Prim(PrimitiveType.Cube, "Hint", go.transform, hint,
+                    new Vector3(Random.Range(-0.6f, 0.6f), 0.35f, Random.Range(-0.5f, 0.5f)),
+                    new Vector3(0.12f, Random.Range(0.25f, 0.5f), 0.12f), false,
+                    Quaternion.Euler(Random.Range(-35f, 35f), Random.Range(0f, 360f), Random.Range(-35f, 35f)));
+                Art.NoShadows(shard);
+            }
+            var ps = Art.Particles("Sparkle", go.transform, Vector3.up * 0.5f, new Color(cc.r, cc.g, cc.b, 0.9f), 6f, 0.08f, 0.6f, 1.6f, -0.05f);
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Sphere;
+            sh.radius = 0.8f;
+            return site;
+        }
+
+        /// The area scanner found it: a flag is planted on the spot (it rises out of the ground).
+        public void Flag()
+        {
+            if (Flagged || done) return;
+            Flagged = true;
+            var col = GetComponent<Collider>();
+            if (col) col.enabled = true;
+            StartCoroutine(PlantFlag());
+        }
+
+        IEnumerator PlantFlag()
+        {
+            var f = new GameObject("Flag").transform;
+            f.SetParent(transform, false);
+            Color cc = GameDB.CategoryColor[(int)category];
+            var glow = Art.Emissive(cc * 0.6f, cc * 3f);
+            // survey marker: a tripod foot, a white pole with orange bands, a beacon head that blinks in the
+            // category's colour, and a pennant with the colour stripe
+            for (int i = 0; i < 3; i++)
+            {
+                var q = Quaternion.Euler(0f, i * 120f, 0f);
+                Art.Prim(PrimitiveType.Cylinder, "Leg", f, Toy.Steel, q * new Vector3(0f, 0.16f, 0.14f), new Vector3(0.025f, 0.2f, 0.025f), false, q * Quaternion.Euler(-35f, 0f, 0f));
+                Art.Prim(PrimitiveType.Sphere, "Foot", f, Toy.Dark, q * new Vector3(0f, 0.02f, 0.26f), new Vector3(0.07f, 0.03f, 0.07f));
+            }
+            Art.Prim(PrimitiveType.Cylinder, "Hub", f, Toy.Dark, new Vector3(0f, 0.32f, 0f), new Vector3(0.09f, 0.05f, 0.09f));
+            Art.Prim(PrimitiveType.Cylinder, "Pole", f, Toy.White, new Vector3(0f, 1.15f, 0f), new Vector3(0.045f, 0.85f, 0.045f));
+            for (int i = 0; i < 3; i++)
+                Art.Prim(PrimitiveType.Cylinder, "Band", f, Toy.Orange, new Vector3(0f, 0.55f + i * 0.3f, 0f), new Vector3(0.05f, 0.05f, 0.05f));
+            // beacon head: a dark housing with a glowing lens in the category's colour, a little antenna
+            Art.Prim(PrimitiveType.Cylinder, "Head", f, Toy.Dark, new Vector3(0f, 2.05f, 0f), new Vector3(0.12f, 0.06f, 0.12f));
+            var lamp = Art.Prim(PrimitiveType.Sphere, "Lamp", f, glow, new Vector3(0f, 2.15f, 0f), Vector3.one * 0.13f).transform;
+            Art.Prim(PrimitiveType.Cylinder, "Antenna", f, Toy.Steel, new Vector3(0.05f, 2.32f, 0f), new Vector3(0.008f, 0.12f, 0.008f));
+            Art.Prim(PrimitiveType.Sphere, "AntennaTip", f, Toy.Orange, new Vector3(0.05f, 2.45f, 0f), Vector3.one * 0.025f);
+            // the pennant: white with a band in the category's colour and a dark hem
+            var cloth = new GameObject("Pennant").transform;
+            cloth.SetParent(f, false);
+            cloth.localPosition = new Vector3(0f, 1.82f, 0f);
+            Art.Prim(PrimitiveType.Cube, "Cloth", cloth, Toy.White, new Vector3(0.3f, 0f, 0f), new Vector3(0.56f, 0.34f, 0.015f));
+            Art.Prim(PrimitiveType.Cube, "Stripe", cloth, Art.Emissive(cc * 0.6f, cc * 1.6f), new Vector3(0.3f, 0f, 0f), new Vector3(0.56f, 0.09f, 0.02f));
+            Art.Prim(PrimitiveType.Cube, "Hem", cloth, Toy.Orange, new Vector3(0.585f, 0f, 0f), new Vector3(0.03f, 0.34f, 0.02f));
+            Art.Prim(PrimitiveType.Cylinder, "Mark", f, Art.Emissive(cc * 0.4f, cc * 1.5f), new Vector3(0f, 0.02f, 0f), new Vector3(0.9f, 0.01f, 0.9f));
+            Art.NoShadows(lamp.gameObject);
+            Sfx.Play(Sfx.Thud, 0.45f, 0.1f);
+            Juice.Dust(transform.position, Vector3.up, new Color(0.72f, 0.45f, 0.32f, 0.6f), 6, 1f);
+            for (float t = 0f; t < 0.45f; t += Time.deltaTime)
+            {
+                f.localPosition = Vector3.down * 2.2f * (1f - t / 0.45f);
+                yield return null;
+            }
+            f.localPosition = Vector3.zero;
+            while (cloth && !done)
+            {
+                cloth.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 1.3f) * 9f, 0f);
+                if (lamp) lamp.localScale = Vector3.one * (Mathf.Repeat(Time.time, 1.4f) < 0.18f ? 0.17f : 0.11f);   // the beacon blinks
+                yield return null;
+            }
+        }
+
+        public void Interact()
+        {
+            if (done) return;
+            done = true;
+            var t = Roll();
+            Game.I.AddTreasure(t);
+            Sfx.Play(Sfx.Found);
+            StartCoroutine(Reveal(t));
+        }
+
+        /// Same as digging it yourself, but the drone did the work.
+        public void CollectByDrone() => Interact();
+
+        TreasureDef Roll()
+        {
+            int scanner = Game.I.Level("scanner");
+            float[] w = { 60f - scanner * 8f, 27f + scanner * 3f, 10f + scanner * 3.5f, 3f + scanner * 1.5f };
+            if (special) w = new[] { 0f, 0f, 70f, 30f };
+            var pool = GameDB.Treasures.FindAll(x => x.category == category);
+            // Prefer undiscovered items a little so the catalogue fills up.
+            float total = 0f;
+            var weights = new float[pool.Count];
+            for (int i = 0; i < pool.Count; i++)
+            {
+                weights[i] = w[(int)pool[i].rarity] * (Game.I.IsDiscovered(pool[i].id) ? 1f : 1.6f);
+                total += weights[i];
+            }
+            float r = Random.value * total;
+            for (int i = 0; i < pool.Count; i++) { r -= weights[i]; if (r <= 0f) return pool[i]; }
+            return pool[0];
+        }
+
+        IEnumerator Reveal(TreasureDef t)
+        {
+            foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = false;
+            GetComponent<Collider>().enabled = false;
+            var c = GameDB.RarityColor[(int)t.rarity];
+            var artifact = ArtifactModel.Build(t, transform);
+            artifact.localPosition = Vector3.up * 1.2f;
+            var lgo = new GameObject("RevealLight");
+            lgo.transform.SetParent(transform, false);
+            lgo.transform.localPosition = Vector3.up * 1.8f;
+            var l = lgo.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = c;
+            l.range = 8f;
+            var burst = Art.Particles("Burst", transform, Vector3.up * 1.2f, c, 0f, 0.12f, 3f, 1.2f, 0.2f);
+            var bs = burst.shape; bs.shapeType = ParticleSystemShapeType.Sphere; bs.radius = 0.3f;
+            burst.Emit(60);
+
+            for (float k = 0f; k < 3f; k += Time.deltaTime)
+            {
+                artifact.Rotate(0f, 120f * Time.deltaTime, 0f, Space.World);
+                artifact.localPosition = Vector3.up * (1.2f + Mathf.Sin(k * 3f) * 0.1f + k * 0.15f);
+                l.intensity = Mathf.Sin(Mathf.Clamp01(k / 3f) * Mathf.PI) * 6f;
+                yield return null;
+            }
+            // Bonus sites (storms, meteors, signals) are not replaced; regular ones are.
+            if (!special && category != TreasureCategory.Meteorite && !bonus) DigSiteSpawner.I.Replace(this);
+            Destroy(gameObject);
+        }
+
+        public bool bonus;
+    }
+
+    /// Keeps a fixed number of dig sites around the map.
+    public class DigSiteSpawner : MonoBehaviour
+    {
+        public static DigSiteSpawner I;
+        public WorldBuilder world;
+        public Transform player;
+        public int count = 32;
+        Transform parent;
+
+        void Awake() => I = this;
+
+        void Start()
+        {
+            parent = new GameObject("DigSites").transform;
+            for (int i = 0; i < count; i++) SpawnOne(world.ShipPos);
+        }
+
+        void SpawnOne(Vector3 avoid)
+        {
+            if (world.RandomSitePosition(avoid, out var p))
+                DigSite.Spawn(p, (TreasureCategory)Random.Range(0, 3), parent);
+        }
+
+        public void Replace(DigSite used) => SpawnOne(player ? player.position : used.transform.position);
+
+        public DigSite SpawnAt(Vector3 pos, TreasureCategory cat, bool special)
+        {
+            var s = DigSite.Spawn(pos, cat, parent, special);
+            s.bonus = true;
+            return s;
+        }
+
+        /// Extra sites close to a point (e.g. uncovered by a dust storm).
+        public void SpawnBonus(int n, Vector3 near, float radius)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                for (int tries = 0; tries < 15; tries++)
+                {
+                    Vector2 o = Random.insideUnitCircle * radius;
+                    float x = Mathf.Clamp(near.x + o.x, 40f, WorldBuilder.Size - 40f), z = Mathf.Clamp(near.z + o.y, 40f, WorldBuilder.Size - 40f);
+                    if (world.Normal(x, z).y < 0.85f || Vector2.Distance(new Vector2(x, z), new Vector2(world.ShipPos.x, world.ShipPos.z)) < 20f) continue;
+                    SpawnAt(world.Ground(x, z), (TreasureCategory)Random.Range(0, 3), false);   // buried: only the scanner flags it
+                    break;
+                }
+            }
+        }
+    }
+}

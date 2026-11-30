@@ -1,0 +1,490 @@
+﻿using System;
+using System.IO;
+using UnityEngine;
+
+namespace MarsBloom
+{
+    /// Central game state: atmosphere model, economy, catalogue, save/load.
+    public class Game : MonoBehaviour
+    {
+        public static Game I { get; private set; }
+        public SaveData Data { get; private set; }
+
+        public event Action<string, Color> Notified;
+        /// Quest news (contracts, mission steps): shown in the contracts panel, top right, never in the middle.
+        public event Action<string, Color> QuestNotified;
+        public event Action<string, string, Color> Banner;    // title, subtitle, color
+        public event Action Changed;                          // economy / inventory changed
+
+        public const float ReportInterval = 60f;
+        static string SavePath => Path.Combine(Application.persistentDataPath, "marsbloom_save.json");
+
+        float autosave = 30f;
+
+        void Awake()
+        {
+            I = this;
+            Data = Ephemeral ? new SaveData() : Load() ?? new SaveData();
+            // wreck contracts were removed (they gave the wrecks away): an old save drops the one it still holds
+            Data.contracts.RemoveAll(c => c.type == ContractType.SearchWreck || c.currency == Currency.Credits);   // UN orders only
+            // a save from before the UN flag mission: it already has its tools (the step list is shifted in Objectives)
+            if (Data.objectivesVersion < 2) Data.flagPlanted = true;
+        }
+
+        void OnDestroy() { if (I == this) I = null; }
+
+        // ------------------------------------------------------- atmosphere
+
+        public float TotalPa => Data.co2 + Data.o2 + Data.n2 + Data.ar;
+        public float Pct(float pa) => pa / Mathf.Max(0.0001f, TotalPa) * 100f;
+        public float PressureKPa => (TotalPa + Data.h2o) / 1000f;
+
+        /// Mean surface temperature (°C): base Mars + greenhouse from pressure and vapour + nukes.
+        /// (The vapour term is kept small: warmer air holds more vapour, and a strong vapour greenhouse would
+        /// run away and leave the humidity target out of reach.)
+        public float TemperatureC => -63f + Data.nukeHeat + 0.05f * Data.h2o + 0.012f * (TotalPa - 610f);
+
+        /// Above this mean temperature, a thick atmosphere radiates the extra heat back to space: the planet
+        /// settles here instead of overheating (which would also make the humidity target impossible).
+        public const float CoolingAbove = 6f;
+
+        /// Gas production slows down then stops near these limits, so a forgotten machine never pushes the
+        /// air past a breathable, winnable mix: N₂ past 75-80 %, O₂ past 25-30 %. Pure O₂ (electrolysis) also
+        /// stops past 3-3.5 kPa: it thickens the air without diluting anything. N₂ never stops for pressure,
+        /// or the 65 % target could end up out of reach.
+        static float Throttle(float pct, float soft) => Mathf.Clamp01((soft + 5f - pct) / 5f);
+        float PressureThrottle => Mathf.Clamp01((3500f - TotalPa) / 500f);
+
+        /// The air temperature at the surface right now: the planet's mean, plus the day/night swing of a thin
+        /// atmosphere (about +20 °C early in the afternoon, -100 °C before dawn at the start; a thicker, wetter
+        /// atmosphere damps the swing as the planet is terraformed).
+        public float SurfaceTempC
+        {
+            get
+            {
+                float k = Mathf.Cos((Data.dayTime - 0.56f) * Mathf.PI * 2f);
+                float amp = 60f * Mathf.Lerp(1f, 0.35f, TerraformIndex);
+                return TemperatureC + 23f + amp * k;
+            }
+        }
+
+        /// Relative humidity (%): vapour pressure vs. a saturation curve that rises with temperature.
+        public float Humidity => Mathf.Clamp(Data.h2o / (6f * Mathf.Exp(0.065f * (TemperatureC + 63f))) * 100f, 0f, 100f);
+
+        /// 0..1 overall terraformation progress, counted from the original Mars (0,13 % O₂, 2,7 % N₂, 3 % humidity):
+        /// a new game reads 0 %, not the 3 % the bare Martian air would otherwise give.
+        public float TerraformIndex =>
+            0.35f * Mathf.InverseLerp(0.13f, GameDB.WinO2, Pct(Data.o2)) +
+            0.35f * Mathf.InverseLerp(2.7f, GameDB.WinN2, Pct(Data.n2)) +
+            0.18f * Mathf.Clamp01((TemperatureC + 63f) / 63f) +
+            0.12f * Mathf.InverseLerp(3.4f, GameDB.WinHumidity, Humidity);
+
+        public void Apply(MachineEffect effect, float amount)
+        {
+            if (amount <= 0f) return;
+            switch (effect)
+            {
+                case MachineEffect.AddO2:
+                    amount *= Throttle(Pct(Data.o2), 25f) * PressureThrottle;
+                    Data.o2 += amount; Data.producedO2 += amount;
+                    Progress(ContractType.ProduceO2, amount); break;
+                case MachineEffect.AddN2:
+                    amount *= Throttle(Pct(Data.n2), 75f);
+                    Data.n2 += amount; Data.producedN2 += amount;
+                    Progress(ContractType.ProduceN2, amount); break;
+                case MachineEffect.ConvertCO2toO2:
+                    float a = Mathf.Min(amount * Mathf.Clamp01((30f - Pct(Data.o2)) / 5f), Mathf.Max(0f, Data.co2 - 1f));
+                    Data.co2 -= a; Data.o2 += a; Data.producedO2 += a;
+                    Progress(ContractType.ProduceO2, a); break;
+                case MachineEffect.AddHeat:
+                    Data.nukeHeat += amount; Data.producedHeat += amount;
+                    Progress(ContractType.RaiseTemp, amount); break;
+                case MachineEffect.AddWater:
+                    Data.water += amount; break;
+                case MachineEffect.AddH2O:
+                    float pa = Mathf.Min(amount, Data.water / 5f);
+                    Data.water -= pa * 5f; AddVapour(pa); break;
+            }
+        }
+
+        /// Nominal output of all installed machines with this effect (Pa/s or °C/s).
+        public float Rate(MachineEffect e)
+        {
+            float r = 0f;
+            foreach (var m in Data.machines)
+            {
+                var d = GameDB.Item(m.id);
+                if (d != null && d.effect == e) r += d.rate;
+            }
+            return r;
+        }
+
+        // ------------------------------------------------------------ water
+
+        /// Burns hydrogen fuel; returns false when the tank is empty.
+        public bool BurnFuel(float kg)
+        {
+            if (kg <= 0f) return true;
+            if (Data.hydrogen < kg) return false;
+            Data.hydrogen -= kg;
+            return true;
+        }
+
+        public void AddWater(float litres)
+        {
+            Data.water += litres;
+            Data.waterMined += litres;
+            Progress(ContractType.MineIce, litres);
+        }
+
+        /// Broken nitrate crust: the nitrogen goes straight into the air.
+        public void ReleaseNitrates(float kg)
+        {
+            if (kg <= 0f) return;
+            if (Data.nitrateMined <= 0f)
+                ShowBanner("AZOTE LIBÉRÉ !", "Les blocs de nitrates relâchent du N₂ dans l'atmosphère quand tu les brises.", new Color(0.8f, 1f, 0.6f));
+            Data.nitrateMined += kg;
+            Apply(MachineEffect.AddN2, kg * 0.2f);
+        }
+
+        /// How many kg of ergols the base can hold: the ship's own tanks, plus every ergols tank on the network.
+        public const float ShipErgols = 25f, TankErgols = 40f;
+        /// The lander's own ergols plant (solar panels + Sabatier reactor), running day and night once restarted
+        /// by the first ergols ever made: kg per sol.
+        public const float ShipErgolsPerSol = 2.4f;
+        public float ErgolCapacity => ShipErgols + TankErgols * FuelNetwork.ConnectedCount("fuel_tank");
+
+        /// Adds ergols to the reserve, up to the capacity (an old save above it keeps what it has). Returns the kg added.
+        public float AddErgols(float kg)
+        {
+            float room = Mathf.Max(0f, ErgolCapacity - Data.hydrogen);
+            kg = Mathf.Clamp(kg, 0f, room);
+            Data.hydrogen += kg;
+            return kg;
+        }
+
+        /// Electrolysis: water -> O2 (released into the air) + H2 fuel.
+        public void Electrolyse(float litres)
+        {
+            litres = Mathf.Min(litres, Data.water, Mathf.Max(0f, ErgolCapacity - Data.hydrogen) / 0.11f);
+            if (litres <= 0.01f)
+            {
+                if (Data.water > 0f) Notify($"Réserves d'ergols pleines ({ErgolCapacity:0} kg) : commande un réservoir d'ergols.", UI.Orange);
+                return;
+            }
+            Data.water -= litres;
+            Apply(MachineEffect.AddO2, litres * 0.15f);
+            AddErgols(litres * 0.11f);
+            Sfx.Play(Sfx.Buy);
+            Changed?.Invoke();
+        }
+
+        /// Share of the water vapour released by the machines that stays in the air: in the deep Martian cold
+        /// almost all of it freezes straight out as frost on the ground (10 % stays at -63 °C, all of it at 0 °C).
+        public float VapourKept => Mathf.Lerp(0.1f, 1f, Mathf.InverseLerp(-63f, 0f, TemperatureC));
+
+        /// Water vapour released into the air (steam, humidifiers, boiling water): what the cold lets through.
+        public float AddVapour(float pa)
+        {
+            pa *= VapourKept;
+            Data.h2o += pa;
+            Data.producedH2O += pa;
+            return pa;
+        }
+
+        /// Boils water into the atmosphere (humidity + greenhouse).
+        public void Vaporise(float litres)
+        {
+            litres = Mathf.Min(litres, Data.water);
+            if (litres <= 0f) return;
+            Data.water -= litres;
+            AddVapour(litres / 5f);
+            Sfx.Play(Sfx.Whoosh);
+            Changed?.Invoke();
+        }
+
+        public void AddAtmosphere(float co2, float h2o, float heat)
+        {
+            Data.co2 += co2;
+            Data.h2o += h2o;
+            Data.nukeHeat += heat;
+        }
+
+        void Update()
+        {
+            Data.playTime += Time.deltaTime;
+            unlockTick -= Time.deltaTime;
+            if (unlockTick <= 0f) { unlockTick = 1f; CheckUnlocks(); }
+
+            // UN periodic report: subsidies proportional to what you produced.
+            Data.reportTimer -= Time.deltaTime;
+            if (Data.reportTimer <= 0f)
+            {
+                Data.reportTimer = ReportInterval;
+                int grant = Mathf.RoundToInt(Data.producedO2 * 2f + Data.producedN2 * 0.8f + Data.producedHeat * 10f + Data.producedH2O * 0.5f);
+                Data.producedO2 = Data.producedN2 = Data.producedHeat = Data.producedH2O = 0f;
+                grant = Mathf.RoundToInt(grant * (1f + 0.1f * Level("camp")));
+                if (grant > 0)
+                {
+                    Data.subsidies += grant;
+                    Notify($"Rapport à l'ONU : +{grant} subventions", UI.Blue);
+                    Sfx.Play(Sfx.Coin);
+                    Changed?.Invoke();
+                }
+            }
+
+            CheckMilestones();
+            if (!Data.plantsAnnounced && Pct(Data.o2) >= GameDB.PlantsO2)
+            {
+                Data.plantsAnnounced = true;
+                ShowBanner("L'ONU LIVRE LES PLANTES", $"{GameDB.PlantsO2:0} % d'oxygène : lanceur de graines OGM et arbres disponibles. L'eau va remplir le grand cratère.", UI.Green);
+                Sfx.Play(Sfx.Fanfare);
+            }
+
+            // A warm, thick atmosphere sheds its extra heat (relaxes back to CoolingAbove in a couple of minutes).
+            float over = TemperatureC - CoolingAbove;
+            if (over > 0f) Data.nukeHeat -= over * 0.01f * Time.deltaTime;
+
+            // Water vapour above saturation freezes out as frost: warm the planet before humidifying it.
+            float sat = 6f * Mathf.Exp(0.065f * (TemperatureC + 63f));
+            if (Data.h2o > sat) Data.h2o -= (Data.h2o - sat) * 0.08f * Time.deltaTime;
+            // near saturation the cold air sheds vapour too (a slow frost-out), so it doesn't sit at 100 %
+            else if (Data.h2o > sat * 0.25f && TemperatureC < -10f) Data.h2o -= (Data.h2o - sat * 0.25f) * 0.01f * Time.deltaTime;
+
+            contractCooldown -= Time.deltaTime;
+            if (Data.contracts.Count < 3 && contractCooldown <= 0f)
+            {
+                contractCooldown = 6f;
+                var c = Contracts.Generate(this);
+                if (c != null)
+                {
+                    Data.contracts.Add(c);
+                    QuestNotify("Nouveau contrat : " + c.title, c.currency == Currency.Credits ? UI.Orange : UI.Blue);
+                    Changed?.Invoke();
+                }
+            }
+
+            if (!Data.won && Pct(Data.o2) >= GameDB.WinO2 && Pct(Data.n2) >= GameDB.WinN2 && TemperatureC >= GameDB.WinTemp && Humidity >= GameDB.WinHumidity)
+            {
+                Data.won = true;
+                ShowBanner("MARS EST RESPIRABLE !", "Tu as terraformé la planète rouge. Elle est bleue maintenant.", UI.Gold);
+                Sfx.Play(Sfx.Fanfare);
+                Save();
+            }
+            if (Data.won && !Data.endingSeen) EndingSequence.TryBegin();
+
+            autosave -= Time.deltaTime;
+            if (autosave <= 0f) { autosave = 30f; Save(); }
+        }
+
+        float contractCooldown = 3f;
+
+        /// Advances every matching active contract.
+        public void Progress(ContractType type, float amount, string target = null)
+        {
+            for (int i = Data.contracts.Count - 1; i >= 0; i--)
+            {
+                var c = Data.contracts[i];
+                if (c.type != type || c.Done) continue;
+                if (!string.IsNullOrEmpty(c.target) && c.target != target) continue;
+                c.progress = Mathf.Min(c.goal, c.progress + amount);
+                if (!c.Done) continue;
+                if (c.currency == Currency.Credits) Data.credits += c.reward; else Data.subsidies += c.reward;
+                Data.contractsDone++;
+                Data.contracts.RemoveAt(i);
+                contractCooldown = 8f;
+                QuestNotify($"Contrat réussi : {c.title}  +{c.reward} {(c.currency == Currency.Credits ? "crédits" : "subventions")}",
+                    c.currency == Currency.Credits ? UI.Orange : UI.Blue);
+                Sfx.Play(Sfx.Fanfare, 0.7f);
+                Changed?.Invoke();
+            }
+        }
+
+        float unlockTick = 2f;
+
+        /// "Something new to buy": every shop item whose requirement just came true is announced once
+        /// (a quest notice + a line from PIP). On the first check of an old save, what is already open is
+        /// marked as seen silently.
+        void CheckUnlocks()
+        {
+            if (UI.Title || IntroSequence.Playing) return;
+            bool silent = !Data.unlocksInit;
+            Data.unlocksInit = true;
+            ItemDef fresh = null; int n = 0;
+            foreach (var d in GameDB.Items)
+            {
+                if (d.requirement == null || Data.unlocksSeen.Contains(d.id)) continue;
+                if (!d.requirement(this)) continue;
+                Data.unlocksSeen.Add(d.id);
+                if (silent) continue;
+                fresh ??= d; n++;
+                string where = d.kind == ItemKind.Placeable || d.kind == ItemKind.Comet || d.kind == ItemKind.Nuke ? "COMMANDE TERRE" : "ÉQUIPEMENT";
+                QuestNotify($"Nouveau à commander : {d.name}  ({where})", UI.Gold);
+            }
+            if (fresh == null) return;
+            Sfx.Play(Sfx.Coin, 0.4f, 0.3f);
+            if (Rover.I) Rover.I.Say(n > 1 ? $"L'ONU débloque {n} nouveautés, dont : {fresh.name}. Va voir au terminal !"
+                                           : $"Nouveau au catalogue : {fresh.name}. Ça pourrait servir !");
+        }
+
+        void CheckMilestones()
+        {
+            while (Data.o2Milestone < GameDB.O2Milestones.Length && Pct(Data.o2) >= GameDB.O2Milestones[Data.o2Milestone])
+            {
+                int r = GameDB.MilestoneRewards[Data.o2Milestone];
+                Data.subsidies += r;
+                ShowBanner($"O₂ {GameDB.O2Milestones[Data.o2Milestone]:0.##} %", $"Palier atteint ! L'ONU t'accorde {r} subventions.", UI.Blue);
+                Data.o2Milestone++;
+                Sfx.Play(Sfx.Fanfare, 0.6f);
+                Changed?.Invoke();
+            }
+            while (Data.n2Milestone < GameDB.N2Milestones.Length && Pct(Data.n2) >= GameDB.N2Milestones[Data.n2Milestone])
+            {
+                int r = GameDB.MilestoneRewards[Data.n2Milestone];
+                Data.subsidies += r;
+                ShowBanner($"N₂ {GameDB.N2Milestones[Data.n2Milestone]:0.##} %", $"Palier atteint ! L'ONU t'accorde {r} subventions.", UI.Blue);
+                Data.n2Milestone++;
+                Sfx.Play(Sfx.Fanfare, 0.6f);
+                Changed?.Invoke();
+            }
+        }
+
+        // ---------------------------------------------------------- economy
+
+        public int Level(string id) => SaveData.Get(Data.levels, id);
+        public int Stock(string id) => SaveData.Get(Data.stock, id);
+        public int Owned(string treasureId) => SaveData.Get(Data.inventory, treasureId);
+        public int DiscoveredCount => Data.discovered.Count;
+        public bool IsDiscovered(string id) => Data.discovered.Contains(id);
+
+        public int Price(ItemDef d) => Mathf.RoundToInt(d.basePrice * Mathf.Pow(d.priceGrowth, Level(d.id)));
+        public int Balance(Currency c) => c == Currency.Credits ? Data.credits : Data.subsidies;
+        public bool Maxed(ItemDef d) => Level(d.id) >= d.maxLevel;
+
+        public bool CanBuy(ItemDef d, out string reason)
+        {
+            reason = null;
+            if (Maxed(d)) { reason = "Niveau max"; return false; }
+            if (!d.requirement(this)) { reason = "Requis : " + d.requirementText; return false; }
+            if (Balance(d.currency) < Price(d)) { reason = "Fonds insuffisants"; return false; }
+            return true;
+        }
+
+        public bool Buy(ItemDef d)
+        {
+            if (!CanBuy(d, out _)) return false;
+            int p = Price(d);
+            if (d.currency == Currency.Credits) Data.credits -= p; else Data.subsidies -= p;
+            SaveData.Add(Data.levels, d.id, 1);
+            Sfx.Play(Sfx.Buy);
+
+            switch (d.kind)
+            {
+                case ItemKind.Placeable:
+                    break;          // ordered from the orbital view (DeployView): the capsule is launched there
+                case ItemKind.Nuke:
+                    NukeSequence.Launch(d.id == "nuke_north");
+                    break;
+                case ItemKind.Comet:
+                    CometSequence.Launch(d.id == "ammonia_asteroid");
+                    break;
+                default:
+                    Notify($"{d.name} — niveau {Level(d.id)}", d.currency == Currency.Credits ? UI.Orange : UI.Blue);
+                    break;
+            }
+            Changed?.Invoke();
+            Save();
+            return true;
+        }
+
+        public void AddTreasure(TreasureDef t)
+        {
+            SaveData.Add(Data.inventory, t.id, 1);
+            Data.treasuresFound++;
+            bool isNew = !Data.discovered.Contains(t.id);
+            if (isNew) Data.discovered.Add(t.id);
+            ShowBanner((isNew ? "NOUVEAU ! " : "") + t.name,
+                $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} crédits au musée",
+                GameDB.RarityColor[(int)t.rarity]);
+            Progress(ContractType.FindCategory, 1f, ((int)t.category).ToString());
+            Changed?.Invoke();
+        }
+
+        /// Sells one treasure. First donation of each kind pays double.
+        public int Sell(string id)
+        {
+            var t = GameDB.Treasure(id);
+            if (t == null || Owned(id) <= 0) return 0;
+            SaveData.Add(Data.inventory, id, -1);
+            int value = t.Value;
+            if (!Data.donated.Contains(id)) { Data.donated.Add(id); value *= 2; Clues.Unlock("don_" + id); }
+            Data.credits += value;
+            Sfx.Play(Sfx.Coin);
+            Progress(ContractType.SellTreasures, 1f);
+            Changed?.Invoke();
+            return value;
+        }
+
+        public bool FirstDonation(string id) => !Data.donated.Contains(id);
+
+        public void RegisterMachine(PlacedMachine m)
+        {
+            Data.machines.Add(m);
+            var def = GameDB.Item(m.id);
+            if (def == null || !def.network)          // relays, tanks and stations are not terraforming machines
+                Progress(m.id == "sprout" ? ContractType.PlantSeeds : ContractType.InstallMachines, 1f);
+            Changed?.Invoke();
+        }
+
+        public void Notify(string msg, Color c) => Notified?.Invoke(msg, c);
+        public void QuestNotify(string msg, Color c) => QuestNotified?.Invoke(msg, c);
+        public void ShowBanner(string title, string sub, Color c) => Banner?.Invoke(title, sub, c);
+        public void RaiseChanged() => Changed?.Invoke();
+
+        // ------------------------------------------------------------- save
+
+        /// Throw-away game state (screenshot tour): never touches the save file.
+        public static bool Ephemeral;
+
+        public void Save()
+        {
+            if (Ephemeral) return;
+            // written to a temp file first, then swapped in: a crash mid-write never corrupts the save,
+            // and the previous save is kept as .bak
+            try
+            {
+                string tmp = SavePath + ".tmp";
+                File.WriteAllText(tmp, JsonUtility.ToJson(Data));
+                if (File.Exists(SavePath)) File.Replace(tmp, SavePath, SavePath + ".bak");
+                else File.Move(tmp, SavePath);
+                Saved?.Invoke();
+            }
+            catch (Exception e) { Debug.LogWarning("Save failed: " + e.Message); }
+        }
+
+        /// Raised after every successful save (the HUD shows the save icon).
+        public static event Action Saved;
+
+        static SaveData Load()
+        {
+            // the save, or if it is unreadable, the previous one
+            foreach (var path in new[] { SavePath, SavePath + ".bak" })
+            {
+                try { if (File.Exists(path)) { var d = JsonUtility.FromJson<SaveData>(File.ReadAllText(path)); if (d != null) return d; } }
+                catch (Exception e) { Debug.LogWarning($"Load failed ({Path.GetFileName(path)}): " + e.Message); }
+            }
+            return null;
+        }
+
+        public static bool SaveExists => !Ephemeral && File.Exists(SavePath);
+
+        public static void DeleteSave()
+        {
+            if (Ephemeral) return;
+            foreach (var path in new[] { SavePath, SavePath + ".bak", SavePath + ".tmp" })     // a new game: no backup to fall back on
+                try { if (File.Exists(path)) File.Delete(path); } catch { }
+        }
+
+        void OnApplicationQuit() { if (!UI.Title) Save(); }   // quitting from the title must not create a save
+    }
+}
