@@ -454,7 +454,7 @@ namespace MarsBloom
                     D.orbitFlagDirs.Add(under);
                     var fo = PlantFlag(under);
                     flagObjs.Add(fo);
-                    StartCoroutine(Pop(fo.transform));
+                    StartCoroutine(Land(fo.transform));
                     shake = Mathf.Max(shake, 0.15f);
                     Sfx.Play(Sfx.Clink, 0.5f, 0.1f);
                     Say("SONDE DE MARQUAGE POSÉE.");
@@ -507,21 +507,66 @@ namespace MarsBloom
             else readout.text = "";
         }
 
-        /// A flag planted: it springs up out of the ground with a little overshoot.
-        IEnumerator Pop(Transform f)
+        /// A marker probe coming down: the capsule drops out of the sky along the vertical, braking hard on its
+        /// retro-rockets (a flickering flame under it) and settling on its legs; at touchdown the flame dies, a ring of
+        /// dust blows out round it, the view gives a little jolt and its orange ring lights up on the ground.
+        IEnumerator Land(Transform f)
         {
-            for (float t = 0f; t < 0.45f && f; t += Time.unscaledDeltaTime)
+            var cap = f ? f.Find("Capsule") : null;
+            var mark = f ? f.Find("Mark") : null;
+            if (!cap) yield break;
+            if (mark) mark.gameObject.SetActive(false);
+            var flame = Art.MeshObject("Flame", cap, Art.Cone, Art.A.glowMaterial, new Vector3(0f, 0.15f, 0f), new Vector3(0.9f, 1.6f, 0.9f), Quaternion.Euler(180f, 0f, 0f));
+            Art.NoShadows(flame);
+            var fr = flame.GetComponent<Renderer>();
+            var mpb = new MaterialPropertyBlock();
+            Vector3 rest = cap.localPosition;
+            const float fall = 1.3f, from = 9f;
+            Sfx.Play(Sfx.Whoosh, 0.35f, 0.1f);
+            for (float t = 0f; t < fall && cap; t += Time.unscaledDeltaTime)
             {
-                float k = t / 0.45f;
-                float s = 1f + 0.35f * Mathf.Sin(k * Mathf.PI) * (1f - k) - (1f - k) * (1f - k) * (1f - k);
-                f.localScale = new Vector3(1f, Mathf.Max(0.01f, s), 1f) * Mathf.Max(0.01f, s);
+                float k = t / fall;
+                float h = from * Mathf.Pow(1f - k, 3f);                       // fast at first, braking to a soft touchdown
+                cap.localPosition = rest + Vector3.up * h;
+                float burn = Mathf.Lerp(0.6f, 1.2f, k) * (0.8f + 0.4f * Random.value);
+                flame.transform.localScale = new Vector3(0.9f, 1.6f * burn, 0.9f);
+                mpb.SetColor("_Color", new Color(3f, 1.6f, 0.6f) * burn);
+                fr.SetPropertyBlock(mpb);
                 yield return null;
             }
-            if (f) f.localScale = Vector3.one;
+            if (!cap) yield break;
+            cap.localPosition = rest;
+            Destroy(flame);
+            // touchdown
+            Sfx.Play(Sfx.Thud, 0.5f, 0.1f);
+            shake = Mathf.Max(shake, 0.25f);
+            var dust = Blast.Emitter("DustRing", f, Blast.Smoke, 30, 0f, true);
+            Blast.Fade(dust, Blast.SmokeFade);
+            Blast.Grow(dust, Blast.Curve(0f, 0.6f, 1f, 1.6f));
+            Blast.Drag(dust, 0.8f);
+            for (int k = 0; k < 18; k++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f);
+                var o = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Blast.Puff1(dust, o * 0.2f + Vector3.up * 0.05f, o * Random.Range(0.6f, 1.1f) + Vector3.up * Random.Range(0f, 0.1f),
+                    Random.Range(0.25f, 0.45f), Random.Range(1.2f, 1.8f), new Color(0.8f, 0.63f, 0.5f, 0.7f));
+            }
+            Destroy(dust.gameObject, 3f);
+            if (mark)
+            {
+                mark.gameObject.SetActive(true);
+                for (float t = 0f; t < 0.35f && mark; t += Time.unscaledDeltaTime)
+                {
+                    float k = t / 0.35f, s2 = 1f + 0.4f * Mathf.Sin(k * Mathf.PI) * (1f - k);
+                    mark.localScale = new Vector3(1.1f * s2 * k, 0.08f, 1.1f * s2 * k);
+                    yield return null;
+                }
+                if (mark) mark.localScale = new Vector3(1.1f, 0.08f, 1.1f);
+            }
         }
 
-        /// A target on the globe: a marker probe set down there, a small Colibri capsule (the UN's delivery capsule)
-        /// with its petals half open like a flower, a thin orange ring glowing on the ground round its feet.
+        /// A target on the globe: a marker probe set down there, a small Colibri capsule (the UN's delivery capsule),
+        /// its petals shut, a thin orange ring glowing on the ground round its feet.
         GameObject PlantFlag(Vector3 dir)
         {
             var f = new GameObject("Probe").transform;
@@ -533,8 +578,6 @@ namespace MarsBloom
             holder.localScale = Vector3.one * 0.32f;
             var parts = Toy.Capsule(0, holder);
             if (parts.shield) parts.shield.gameObject.SetActive(false);          // dropped on the way down
-            for (int i = 0; i < parts.petals.Length; i++)
-                parts.petals[i].localRotation = parts.petalYaw[i] * Quaternion.Euler(62f, 0f, 0f);
             foreach (var c in f.GetComponentsInChildren<Collider>()) Destroy(c);
             var ring = Art.MeshObject("Mark", f, Art.Torus, Art.Emissive(new Color(1f, 0.45f, 0.15f), new Color(2.4f, 0.9f, 0.25f)),
                 new Vector3(0f, 0.03f, 0f), new Vector3(1.1f, 0.08f, 1.1f));
