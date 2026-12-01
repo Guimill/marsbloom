@@ -189,6 +189,14 @@ namespace MarsBloom
             return c / Count;
         }
 
+        /// How far the film reaches from c (its biggest distance).
+        public float Radius(Vector3 c)
+        {
+            float r = 0f;
+            for (int i = 0; i < Count; i++) r = Mathf.Max(r, (x[i] - c).sqrMagnitude);
+            return Mathf.Sqrt(r);
+        }
+
         public float LowestY()
         {
             float y = float.MaxValue;

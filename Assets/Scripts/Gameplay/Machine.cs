@@ -391,16 +391,6 @@ namespace MarsBloom
                         Art.Prim(PrimitiveType.Cube, "Petal", t, Art.Lit(new Color(0.85f, 0.85f, 0.9f), 0.95f, 1f), q * Vector3.forward * 1.3f + Vector3.up * 0.6f,
                             new Vector3(0.9f, 0.05f, 1.4f), false, q * Quaternion.Euler(-25f, 0f, 0f));
                     }
-                    // the sunbeam coming down from the orbital mirror
-                    var beamGo = Art.Prim(PrimitiveType.Cylinder, "OrbitalBeam", t, Art.A.glowMaterial, new Vector3(0, 203f, 0), new Vector3(0.9f, 200f, 0.9f));
-                    var mpb = new MaterialPropertyBlock();
-                    mpb.SetColor("_Color", new Color(2.2f, 1.7f, 0.7f));
-                    beamGo.GetComponent<Renderer>().SetPropertyBlock(mpb);
-                    Art.NoShadows(beamGo);
-                    var lg = new GameObject("Heat").AddComponent<Light>();
-                    lg.transform.SetParent(t, false);
-                    lg.transform.localPosition = Vector3.up * 3.5f;
-                    lg.type = LightType.Point; lg.color = new Color(1f, 0.8f, 0.4f); lg.range = 14f; lg.intensity = 4f;
                     colliderH = 3.6f; colliderR = 2f;
                     break;
                 }

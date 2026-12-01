@@ -36,11 +36,12 @@ namespace MarsBloom
                 Pipe(f, Steel, new Vector3(s * 0.6f, 0.56f, w.z + 0.12f), new Vector3(s * 0.72f, 0.45f, w.z), 0.03f);
                 Pipe(f, Steel, new Vector3(s * 0.6f, 0.56f, w.z - 0.12f), new Vector3(s * 0.72f, 0.45f, w.z), 0.03f);
                 Cyl(f, Bronze, new Vector3(s * 0.66f, 0.62f, w.z), 0.05f, 0.2f);                       // damper
-                for (int k = -1; k <= 1; k++)
+                // the fender: five plates following the wheel's curve (each one tangent to the arc)
+                for (int k = -2; k <= 2; k++)
                 {
-                    float a = k * 40f * Mathf.Deg2Rad;
+                    float a = k * 24f * Mathf.Deg2Rad;
                     Vector3 p = w + new Vector3(0f, Mathf.Cos(a) * 0.52f, Mathf.Sin(a) * 0.52f);
-                    Box(f, Orange, p, new Vector3(0.3f, 0.02f, 0.34f), 0.008f, new Vector3(-k * 40f, 0f, 0f));
+                    Box(f, Orange, p, new Vector3(0.3f, 0.02f, 0.235f), 0.008f, new Vector3(k * 24f, 0f, 0f));
                 }
             }
             // the driver's seat (left)
@@ -66,6 +67,21 @@ namespace MarsBloom
             Panel(f, new Vector3(0f, 1.11f, 0.535f), new Vector2(0.3f, 0.16f), new Vector3(35f, 0f, 0f));      // facing the seats, tilted up
             Pipe(f, Steel, new Vector3(0f, y, 0.18f), new Vector3(0f, 0.95f, 0.22f), 0.02f);
             Box(f, Bronze, new Vector3(0f, 0.97f, 0.22f), new Vector3(0.14f, 0.03f, 0.03f), 0.012f);
+            // the steering wheel before the driver, almost flat like a bus's, on its column from the floor; the wheel
+            // itself ("SteeringWheel/Spin") is not baked: it turns with the front wheels
+            Pipe(f, Steel, new Vector3(-0.34f, y, 0.54f), new Vector3(-0.34f, 1.24f, 0.39f), 0.025f);
+            Cyl(f, Bronze, new Vector3(-0.34f, 1.245f, 0.385f), 0.035f, 0.05f, new Vector3(-12f, 0f, 0f));
+            var steering = Node(t, "SteeringWheel", new Vector3(-0.34f, 1.28f, 0.36f), new Vector3(-12f, 0f, 0f));
+            var spin = Node(steering, "Spin", Vector3.zero);
+            Hoop(spin, Rubber, Vector3.zero, 0.16f, 0.017f);
+            for (int i = 0; i < 3; i++)
+            {
+                var q = Quaternion.Euler(0f, 90f + i * 120f, 0f);
+                Pipe(spin, Steel, Vector3.zero, q * new Vector3(0f, 0f, 0.155f), 0.011f, false);
+            }
+            Cyl(spin, Bronze, Vector3.zero, 0.04f, 0.035f);
+            Cyl(spin, Orange, new Vector3(0f, 0.02f, 0f), 0.025f, 0.012f);
+            Ball(spin, Orange, new Vector3(0.155f, 0.03f, 0f), 0.034f);          // the knob, to turn it with one hand
             // dish antenna and camera on masts
             Pipe(f, Steel, new Vector3(-0.55f, y, 0.9f), new Vector3(-0.55f, 1.6f, 0.9f), 0.025f);
             Ball(f, White, new Vector3(-0.55f, 1.66f, 0.95f), new Vector3(0.62f, 0.12f, 0.62f), new Vector3(-60f, 0f, 0f));

@@ -284,6 +284,7 @@ namespace MarsBloom
 
         public float Progress => progress;
         public float WindSpeed { get; private set; }
+        public static readonly List<BubbleTurbine> All = new List<BubbleTurbine>();
 
         // ---- the membrane, near the player
         const float SimRange = 170f, PinchTime = 0.8f, LooseTime = 4.5f;
@@ -313,10 +314,61 @@ namespace MarsBloom
             yaw = head ? head.eulerAngles.y : 0f;
         }
 
+        void OnEnable() => All.Add(this);
+        void OnDisable() => All.Remove(this);
+
         void OnDestroy()
         {
             Discard(ref bagGo);
             Discard(ref looseGo);
+        }
+
+        static float EqRadius(float volume) => Mathf.Pow(3f * volume / (4f * Mathf.PI), 1f / 3f);
+
+        /// Where the laser meets this turbine's soap: the bubble that just let go, or the film being blown in the
+        /// ring at any stage (flat, a dome, a bubble on its neck). The distance along the ray, or -1.
+        public float LaserHit(Ray ray, float maxDist, out bool looseOne)
+        {
+            looseOne = false;
+            float best = -1f;
+            if (!machine) return best;
+            if (loose != null)
+            {
+                float d = Bubbles.RaySphere(ray, loose.Centroid(), EqRadius(looseV));
+                if (d >= 0f && d <= maxDist) { best = d; looseOne = true; }
+            }
+            if (bag != null && rest <= 0f)
+            {
+                Vector3 c = bag.Centroid();
+                float d = Bubbles.RaySphere(ray, c, bag.Radius(c) * 0.92f);
+                if (d >= 0f && d <= maxDist && (best < 0f || d < best)) { best = d; looseOne = false; }
+            }
+            return best;
+        }
+
+        /// Shot by the laser: the soap film bursts and its gas goes into the air at once; a new film forms in the ring.
+        public void LaserPop(bool looseOne)
+        {
+            if (looseOne)
+            {
+                if (loose == null) return;
+                if (Bubbles.I) Bubbles.I.BurstAt(loose.Centroid(), EqRadius(looseV), looseO2, looseN2);
+                loose = null;
+                Discard(ref looseGo);
+                return;
+            }
+            if (bag == null) return;
+            Vector3 c = bag.Centroid();
+            if (Bubbles.I) Bubbles.I.BurstAt(c, Mathf.Max(0.6f, bag.Radius(c)), o2, n2);
+            o2 = n2 = 0f;
+            Discard(ref bagGo);
+            float R = FilmR * head.lossyScale.x;
+            bag = NewMembrane(out bagGo);
+            SoapMembrane.CapShape(R, 0.05f * R, shapeA);
+            bag.Place(shapeA, head.TransformPoint(ringCenter), head.right, head.up, head.forward);
+            progress = 0f;
+            rest = RestTime;
+            pinch = -1f;
         }
 
         /// Film, dome and bubble for the current progress (0 = flat film, 1 = full bubble about to let go).

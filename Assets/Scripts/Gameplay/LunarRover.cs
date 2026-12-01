@@ -3,7 +3,8 @@
 namespace MarsBloom
 {
     /// The exploration rover: ordered from Earth (one at most), it lands by capsule where the player chooses.
-    /// [E] to climb aboard; at the wheel ZQSD drive (W/S throttle, A/D steer), Space brakes, [E] gets off. It
+    /// [E] to climb aboard; at the wheel ZQSD drive (W/S throttle, S brakes then backs up, A/D steer), Space hops on its
+    /// jetpack, [E] gets off. Taken fast, a crest throws it into the air (Mars's gravity brings it back). It
     /// runs on its own ergols tank (3 kg): to refill it, bring a cable from the lander's inlet or a plugged
     /// machine and plug it into its rear socket ([E] with the cable in hand). It rides the terrain on its four
     /// wheels (pitch and roll follow the ground) and stops against rocks, machines and the lander.
@@ -17,6 +18,14 @@ namespace MarsBloom
 
         public static LunarRover I;
         public static bool Driving => I && I.driver;
+
+        /// The rover's jetpack: [Space] at the wheel makes it hop, once (no flying), on its own ergols. And Mars's
+        /// gravity is all that holds it to the ground: taken fast, the top of a slope or a crest throws it into the air.
+        const float JumpSpeed = 6.5f, JumpFuel = 0.06f, MarsG = 3.71f;
+        bool airborne, jetBuilt;
+        float vy, jetT;
+        ParticleSystem[] jets;
+        Transform steeringWheel;
 
         PlayerMotor driver;
         Transform[] wheels, steer;
@@ -50,6 +59,7 @@ namespace MarsBloom
             go.transform.SetPositionAndRotation(S.pos, Quaternion.Euler(0f, S.yaw, 0f));
             var r = go.AddComponent<LunarRover>();
             Toy.LunarRoverModel(go.transform, out r.wheels, out r.steer, out r.seat, out r.socket);
+            r.steeringWheel = go.transform.Find("SteeringWheel/Spin");
             var col = go.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.78f, 0f);
             col.size = new Vector3(1.9f, 0.75f, 2.9f);
@@ -100,7 +110,7 @@ namespace MarsBloom
             enteredAt = Time.time;
             Sfx.Play(Sfx.Clink, 0.5f, 0.1f);
             if (motorSound == null) motorSound = Sfx.Loop3D(Sfx.JetLoop, transform, 0f, 120f);
-            Game.I.Notify("Au volant : [Z/S] avancer / reculer, [Q/D] tourner, [Espace] freiner, [E] descendre.", UI.Text);
+            Game.I.Notify("Au volant : [Z] avancer, [S] freiner puis reculer, [Q/D] tourner, [Espace] sauter (jetpack), [E] descendre.", UI.Text);
         }
 
         void Unplug(string why)
@@ -147,12 +157,13 @@ namespace MarsBloom
             }
 
             float throttle = 0f, steerIn = 0f;
-            bool brake = false;
+            bool jump = false;
+            if (!jetBuilt) BuildJet();
             if (driver && !UI.Blocking)
             {
-                throttle = Input.GetAxisRaw("Vertical");
+                throttle = Input.GetAxisRaw("Vertical");                     // [S]: brakes, then backs up
                 steerIn = Input.GetAxisRaw("Horizontal");
-                brake = Input.GetKey(KeyCode.Space);
+                jump = Input.GetKeyDown(KeyCode.Space);
                 if (Input.GetKeyDown(KeyCode.E) && Time.time - enteredAt > 0.3f) { GetOff(); return; }
             }
             if (driver && pluggedFrom >= 0 && Mathf.Abs(throttle) > 0.1f) Unplug("Le câble s'est détaché du rover.");
@@ -164,16 +175,26 @@ namespace MarsBloom
                 dryWarn = 8f;
                 Game.I.Notify("Rover à sec : branche-lui un câble d'ergols (pris au vaisseau ou sur une machine branchée).", UI.Orange);
             }
-            if (brake) speed = Mathf.MoveTowards(speed, 0f, BrakeRate * dt);
-            else if (fuel && throttle > 0.1f) speed = Mathf.MoveTowards(speed, MaxSpeed * throttle, (speed < 0f ? BrakeRate : Accel) * dt);
-            else if (fuel && throttle < -0.1f) speed = Mathf.MoveTowards(speed, -3f, (speed > 0f ? BrakeRate : Accel) * dt);
-            else speed = Mathf.MoveTowards(speed, 0f, 1.2f * dt);
-            // gravity along the slope: slower uphill, faster downhill
-            speed -= Mathf.Sin(transform.eulerAngles.x * -Mathf.Deg2Rad) * 3.71f * dt * 0.6f;
-            if (!driver && Mathf.Abs(speed) < 0.05f) speed = 0f;
+            // the jetpack: one hop from the ground, never a flight
+            if (jump && !airborne)
+            {
+                if (S.fuel >= JumpFuel) Hop();
+                else Sfx.Play(Sfx.Zap, 0.3f, 0.1f);
+            }
+            jetT = Mathf.Max(0f, jetT - dt);
+            if (jets != null) foreach (var j in jets) if (j) { var em = j.emission; em.rateOverTime = jetT > 0f ? 90f : 0f; }
+            if (!airborne)                                                     // (in the air the wheels have no grip)
+            {
+                if (fuel && throttle > 0.1f) speed = Mathf.MoveTowards(speed, MaxSpeed * throttle, (speed < 0f ? BrakeRate : Accel) * dt);
+                else if (fuel && throttle < -0.1f) speed = Mathf.MoveTowards(speed, -3f, (speed > 0f ? BrakeRate : Accel) * dt);
+                else speed = Mathf.MoveTowards(speed, 0f, 1.2f * dt);
+                // gravity along the slope: slower uphill, faster downhill
+                speed -= Mathf.Sin(transform.eulerAngles.x * -Mathf.Deg2Rad) * 3.71f * dt * 0.6f;
+                if (!driver && Mathf.Abs(speed) < 0.05f) speed = 0f;
+            }
 
             steerAngle = Mathf.MoveTowards(steerAngle, steerIn * 26f, dt * 90f);
-            float turn = steerIn * TurnRate * Mathf.Clamp01(Mathf.Abs(speed) / 2.5f) * Mathf.Sign(speed) * dt;
+            float turn = airborne ? 0f : steerIn * TurnRate * Mathf.Clamp01(Mathf.Abs(speed) / 2.5f) * Mathf.Sign(speed) * dt;
             if (Mathf.Abs(speed) > 0.01f || Mathf.Abs(turn) > 0f)
             {
                 float yaw = transform.eulerAngles.y + turn;
@@ -189,15 +210,17 @@ namespace MarsBloom
                 p.x = Mathf.Clamp(p.x, 32f, WorldBuilder.Size - 32f);
                 p.z = Mathf.Clamp(p.z, 32f, WorldBuilder.Size - 32f);
                 transform.SetPositionAndRotation(p, Quaternion.Euler(transform.eulerAngles.x, yaw, transform.eulerAngles.z));
-                FitToGround();
+                if (!airborne) FollowGround();
                 if (driver && Mathf.Abs(turn) > 0f) driver.AddYaw(turn);
                 S.fuel = Mathf.Max(0f, S.fuel - BurnPerMetre * step.magnitude * (throttle != 0f ? 1f : 0.2f));
                 // the wheels roll, the front ones steer; dust behind when fast
                 foreach (var w in wheels) if (w) w.Rotate(Vector3.right, speed * dt / Toy.RoverWheelR * Mathf.Rad2Deg, Space.Self);
-                if (Mathf.Abs(speed) > 4f && Random.value < dt * Mathf.Abs(speed) * 1.5f)
+                if (!airborne && Mathf.Abs(speed) > 4f && Random.value < dt * Mathf.Abs(speed) * 1.5f)
                     Juice.Dust(transform.position - transform.forward * 1.2f * Mathf.Sign(speed), Vector3.up, new Color(0.72f, 0.45f, 0.32f, 0.5f), 2, 2f, 1f, 0.05f);
             }
+            if (airborne) Fly(dt);
             foreach (var s in steer) if (s) s.localRotation = Quaternion.Euler(0f, steerAngle, 0f);
+            if (steeringWheel) steeringWheel.localRotation = Quaternion.Euler(0f, steerAngle * 4f, 0f);     // the driver's wheel turns with them
             if (motorSound)
             {
                 motorSound.volume = Mathf.MoveTowards(motorSound.volume, driver ? 0.12f + Mathf.Abs(speed) / MaxSpeed * 0.35f : 0f, dt * 2f);
@@ -261,6 +284,107 @@ namespace MarsBloom
             return false;
         }
 
+        /// The jetpack fires: the rover leaps (its ergols pay for it), a burst of dust under it.
+        void Hop()
+        {
+            vy = GroundVy() + JumpSpeed;
+            airborne = true;
+            jetT = 0.35f;
+            S.fuel = Mathf.Max(0f, S.fuel - JumpFuel);
+            Sfx.Play(Sfx.Whoosh, 0.7f, 0.1f);
+            Sfx.Play(Sfx.Hiss, 0.45f, 0.1f);
+            Juice.Dust(transform.position + Vector3.up * 0.2f, Vector3.up, new Color(0.72f, 0.45f, 0.32f, 0.6f), 14, 4f, 2f, 0.03f);
+            if (driver && CameraFx.I) CameraFx.I.Shake(0.12f, 0.3f);
+        }
+
+        /// In the air: Mars's gravity brings it back down; it levels out, then lands with a thud and a cloud of dust.
+        void Fly(float dt)
+        {
+            vy -= MarsG * dt;
+            var p = transform.position;
+            p.y += vy * dt;
+            var level = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, transform.eulerAngles.y, 0f), dt * 1.5f);
+            if (vy < 0f && p.y <= GroundUnder(p))
+            {
+                airborne = false;
+                transform.position = p;
+                FitToGround();
+                float hard = Mathf.Clamp01(-vy / 8f);
+                vy = 0f;
+                speed *= 0.85f;
+                Sfx.Play(Sfx.Thud, 0.5f + 0.5f * hard, 0.1f);
+                Juice.Dust(transform.position + Vector3.up * 0.2f, Vector3.up, new Color(0.72f, 0.45f, 0.32f, 0.6f), 10, 3f, 2f, 0.03f);
+                if (driver && CameraFx.I) CameraFx.I.Shake(0.1f + 0.3f * hard, 0.35f);
+                return;
+            }
+            transform.SetPositionAndRotation(p, level);
+        }
+
+        /// On the ground the wheels follow it, unless it falls away faster than Mars pulls the rover down (the top of
+        /// a slope taken fast, a crest, a ledge): looking a moment ahead, if its momentum alone would carry it above the
+        /// ground there, the rover takes off with it and flies until it lands (Fly).
+        void FollowGround()
+        {
+            if (Mathf.Abs(speed) > 3f)
+            {
+                const float ahead = 0.22f;
+                float v = GroundVy();
+                Vector3 p = transform.position;
+                Vector3 fwd = Quaternion.Euler(0f, transform.eulerAngles.y, 0f) * Vector3.forward;
+                float carried = p.y + v * ahead - 0.5f * MarsG * ahead * ahead;
+                if (carried > GroundUnder(p + fwd * speed * ahead) + 0.06f)
+                {
+                    airborne = true;
+                    vy = v;
+                    return;
+                }
+            }
+            FitToGround();
+        }
+
+        /// The vertical speed of the rover rolling on the ground: its speed times the slope under its wheels (2 m apart).
+        float GroundVy()
+        {
+            var b = World.I ? World.I.Builder : null;
+            if (b == null) return 0f;
+            var q = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            Vector3 p = transform.position;
+            float H(Vector3 l) { var w = p + q * new Vector3(l.x, 0f, l.z); return b.Ground(w.x, w.z).y; }
+            float front = (H(Toy.RoverWheelPos[0]) + H(Toy.RoverWheelPos[1])) * 0.5f, rear = (H(Toy.RoverWheelPos[2]) + H(Toy.RoverWheelPos[3])) * 0.5f;
+            return speed * (front - rear) * 0.5f;
+        }
+
+        /// The height FitToGround would give at p (the mean under the four wheels).
+        float GroundUnder(Vector3 p)
+        {
+            var b = World.I ? World.I.Builder : null;
+            if (b == null) return p.y;
+            var q = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            float sum = 0f;
+            foreach (var w in Toy.RoverWheelPos) { var g = p + q * new Vector3(w.x, 0f, w.z); sum += b.Ground(g.x, g.z).y; }
+            return sum * 0.25f;
+        }
+
+        /// The jetpack's four nozzles under the chassis, with their flames.
+        void BuildJet()
+        {
+            jetBuilt = true;
+            jets = new ParticleSystem[4];
+            int i = 0;
+            foreach (float x in new[] { -0.5f, 0.5f })
+                foreach (float z in new[] { -0.75f, 0.75f })
+                {
+                    var n = new GameObject("RoverJet").transform;
+                    n.SetParent(transform, false);
+                    n.localPosition = new Vector3(x, 0.42f, z);
+                    Toy.Cyl(n, Toy.Steel, Vector3.zero, 0.07f, 0.12f);
+                    Toy.Cyl(n, Toy.Bronze, new Vector3(0f, -0.07f, 0f), 0.085f, 0.04f);
+                    var fx = Art.Particles("JetFlame", n, new Vector3(0f, -0.1f, 0f), new Color(1f, 0.6f, 0.25f, 0.9f), 0f, 0.35f, 7f, 0.35f, 0f);
+                    fx.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);       // its cone points down
+                    jets[i++] = fx;
+                }
+        }
+
         /// The four wheels on the ground: height from their mean, pitch and roll from front/back and left/right.
         void FitToGround()
         {
@@ -288,7 +412,8 @@ namespace MarsBloom
             get
             {
                 Color c = S.fuel < MaxFuel * 0.15f ? UI.Red : new Color(1f, 0.78f, 0.45f);
-                return $"ROVER  {Mathf.Abs(speed) * 3.6f:0} km/h   ·   " + UI.Col($"ergols {S.fuel:0.00} / {MaxFuel:0} kg", c) + "   ·   [Z/S] [Q/D] conduire  [Espace] frein  [E] descendre";
+                return $"ROVER  {Mathf.Abs(speed) * 3.6f:0} km/h   ·   " + UI.Col($"ergols {S.fuel:0.00} / {MaxFuel:0} kg", c)
+                       + "   ·   [Z] avancer  [S] freiner / reculer  [Q/D] tourner  [Espace] sauter  [E] descendre";
             }
         }
     }

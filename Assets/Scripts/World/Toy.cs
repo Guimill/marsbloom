@@ -2082,17 +2082,10 @@ namespace MarsBloom
                     Ring(dish, Bronze, new Vector3(0f, o - 0.25f, 0f), 0.75f, 0.035f);
                     for (int s = 0; s < 3; s++)
                         Pipe(dish, Bronze, Quaternion.Euler(0f, s * 120f, 0f) * new Vector3(0f, o + 0.15f, 1.3f), new Vector3(0f, o + 1.05f, 0f), 0.02f, false);
-                    Ball(dish, Art.Emissive(new Color(1f, 0.8f, 0.4f), new Color(6f, 4.5f, 1.5f)), new Vector3(0f, o + 1.12f, 0f), 0.3f);
+                    // the receiver at the focus (no ball of light, no beam into the sky)
+                    Cyl(dish, Bronze, new Vector3(0f, o + 1.1f, 0f), 0.1f, 0.14f);
+                    Cyl(dish, Dark, new Vector3(0f, o + 1.18f, 0f), 0.07f, 0.03f);
                     Hoop(dish, Bronze, new Vector3(0f, o + 1.05f, 0f), 0.14f, 0.025f);
-                    var beamGo = Art.Prim(PrimitiveType.Cylinder, "OrbitalBeam", t, Art.A.glowMaterial, new Vector3(0, 203f, 0), new Vector3(0.9f, 200f, 0.9f));
-                    var mpb = new MaterialPropertyBlock();
-                    mpb.SetColor("_Color", new Color(2.2f, 1.7f, 0.7f));
-                    beamGo.GetComponent<Renderer>().SetPropertyBlock(mpb);
-                    Art.NoShadows(beamGo);
-                    var lg = new GameObject("Heat").AddComponent<Light>();
-                    lg.transform.SetParent(t, false);
-                    lg.transform.localPosition = Vector3.up * 3.5f;
-                    lg.type = LightType.Point; lg.color = new Color(1f, 0.8f, 0.4f); lg.range = 14f; lg.intensity = 4f;
                     // control box on its pedestal, console
                     Box(t, Dark, new Vector3(0f, 0.36f, -0.55f), new Vector3(0.42f, 0.14f, 0.26f), 0.04f);
                     Box(t, White, new Vector3(0f, 0.65f, -0.55f), new Vector3(0.5f, 0.45f, 0.3f), 0.1f);

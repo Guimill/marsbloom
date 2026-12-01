@@ -286,7 +286,36 @@ namespace MarsBloom
 
             bool use = Input.GetMouseButton(0);
             if (!laser) { PickSwing(use, ice, hitSomething, hit); return; }
+            // a bubble in the beam's way (even one still being blown in a wind turbine's ring): the laser bursts it
+            float bubble = SoapInBeam(ray, hitSomething ? hit.distance : range, out int which, out var turbine, out bool looseOne);
+            if (bubble >= 0f)
+            {
+                PlacementHint = "Bulle de savon   ·   [clic gauche] l'éclater au laser";
+                if (use)
+                {
+                    LaserUse(true, null, false, hit, ray, bubble, lvl);
+                    if (turbine) turbine.LaserPop(looseOne);
+                    else if (Bubbles.I) Bubbles.I.PopAt(which);
+                    return;
+                }
+            }
             LaserUse(use, ice, hitSomething, hit, ray, range, lvl);
+        }
+
+        /// The nearest soap along the ray within maxDist: a bubble (small or giant), or a wind turbine's film or bubble.
+        static float SoapInBeam(Ray ray, float maxDist, out int which, out BubbleTurbine turbine, out bool looseOne)
+        {
+            turbine = null;
+            looseOne = false;
+            which = 0;
+            float best = Bubbles.I ? Bubbles.I.Nearest(ray, maxDist, out which) : -1f;
+            foreach (var t in BubbleTurbine.All)
+            {
+                if (!t) continue;
+                float d = t.LaserHit(ray, best >= 0f ? best : maxDist, out bool lo);
+                if (d >= 0f && (best < 0f || d < best)) { best = d; turbine = t; looseOne = lo; }
+            }
+            return best;
         }
 
         /// Wind-up, strike, impact, recover - one full cycle per SwingTime while the button is held.
@@ -622,6 +651,9 @@ namespace MarsBloom
         AudioSource gunLoop;
         int shotCount;
         static readonly Vector3 GunHome = new Vector3(0.3f, -0.34f, 0.5f);
+        float barrelAngle;
+        /// Barrels of the gun in hand: 4, 6 or 8.
+        int BarrelCount => wandKey == "tool_bubblegun3" ? 8 : wandKey == "tool_bubblegun2" ? 6 : 4;
         static readonly Quaternion GunHomeRot = Quaternion.Euler(-3f, -5f, 0f);
 
         /// Gas the cannon releases per second of fire at this level (Pa/s): the oxygen the old bubble blower gave,
@@ -641,8 +673,13 @@ namespace MarsBloom
             lvl = GunLevel(lvl);
             bool trigger = Input.GetMouseButton(0) || DevHoldFire;
             if (trigger && spin <= 0.01f) Sfx.Play(Sfx.Charge, 0.22f, 0.1f);
-            spin = Mathf.MoveTowards(spin, trigger ? 1f : 0f, Time.deltaTime * (trigger ? 2.6f : 1.1f));
-            if (barrels) barrels.localRotation *= Quaternion.Euler(0f, 0f, spin * (720f + 120f * lvl) * Time.deltaTime);
+            spin = Mathf.MoveTowards(spin, trigger ? 1f : 0f, Time.deltaTime * (trigger ? 2.6f : 4f));     // released, they stop at once
+            // the barrels turn exactly as fast as the gun fires: a bubble leaves each time a barrel comes past the top
+            float rate = CannonRate(lvl), perShot = 360f / BarrelCount;
+            float turn = spin * rate * perShot * Time.deltaTime;
+            if (barrels) barrels.localRotation *= Quaternion.Euler(0f, 0f, turn);
+            int shots = Mathf.FloorToInt((barrelAngle + turn) / perShot) - Mathf.FloorToInt(barrelAngle / perShot);
+            barrelAngle = Mathf.Repeat(barrelAngle + turn, 360f);
             if (!gunLoop) gunLoop = Sfx.Loop(Sfx.JetLoop);
             if (gunLoop)
             {
@@ -650,20 +687,18 @@ namespace MarsBloom
                 gunLoop.pitch = 0.65f + 0.75f * spin;
             }
 
-            bool firing = trigger && spin > 0.55f;
+            bool firing = trigger && spin > 0.02f;
             wandKick = Mathf.MoveTowards(wandKick, firing ? 1f : 0f, Time.deltaTime * 8f);
             float buzz = firing ? Mathf.Sin(Time.time * 57f) * 0.0035f : 0f;
             wand.localPosition = GunHome + new Vector3(buzz * 0.5f, buzz, -wandKick * 0.03f);
             wand.localRotation = GunHomeRot * Quaternion.Euler(-wandKick * 2f + buzz * 50f, 0f, Mathf.Sin(Time.time * 29f) * wandKick * 1.1f);
 
-            if (!firing) { blowTimer = 0f; return; }
-            float rate = CannonRate(lvl), mean = 0.22f + 0.05f * lvl;
+            if (!firing) return;
+            float mean = 0.22f + 0.05f * lvl;
             float o2Each = CannonO2PerSec(lvl) * 4f / rate;              // one bubble in four is oxygen...
             float n2Each = CannonN2PerSec(lvl) * 4f / (3f * rate);       // ...the other three nitrogen
-            blowTimer -= Time.deltaTime;
-            while (blowTimer <= 0f)
+            for (int s = 0; s < shots; s++)
             {
-                blowTimer += 1f / rate;
                 bool oxygen = (shotCount++ & 3) == 0;
                 Vector3 origin = wand.TransformPoint(wandMouth);
                 Vector3 v = cam.transform.forward * Random.Range(7f, 10f) + Random.insideUnitSphere * 0.7f + Vector3.up * 0.4f;

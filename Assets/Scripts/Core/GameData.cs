@@ -210,7 +210,7 @@ namespace MarsBloom
             // ---------------- ONU : le rover d'exploration (un seul ; livré par capsule, piloté par le joueur)
             new ItemDef { id = "lunar_rover", name = "Rover d'exploration", kind = ItemKind.Placeable, currency = Currency.Subsidies,
                 basePrice = 260, maxLevel = 1, color = new Color(0.85f, 0.87f, 0.9f),
-                desc = "Quatre roues, deux sièges, un réservoir d'ergols de 3 kg : pour aller loin, vite. Se recharge par câble.",
+                desc = "Quatre roues, deux sièges, un réservoir d'ergols de 3 kg et un jetpack sous le châssis pour bondir par-dessus les obstacles : pour aller loin, vite. Se recharge par câble.",
                 requirementText = "N₂ ≥ 6 %", requirement = g => g.Pct(g.Data.n2) >= 6f },
 
             // ---------------- ONU : réseau d'ergols (câbles depuis l'entrée sous le vaisseau)

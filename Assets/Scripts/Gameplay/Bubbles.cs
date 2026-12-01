@@ -172,12 +172,19 @@ namespace MarsBloom
 
         void Burst(int index, G g, bool onVisor)
         {
-            Vector3 p = g.t.position;
-            float r = g.size * 0.5f;
-            Game.I.Apply(MachineEffect.AddO2, g.o2);
-            Game.I.Apply(MachineEffect.AddN2, g.n2);
+            BurstAt(g.t.position, g.size * 0.5f, g.o2, g.n2, onVisor);
+            Destroy(g.t.gameObject);
+            giants.RemoveAt(index);
+        }
+
+        /// A big soap film bursting at p (radius r): its gas let go at once, a shower of small bubbles, the film's spray,
+        /// a flash, the pop. (A giant bursting, or a wind turbine's bubble shot by the laser before it was blown.)
+        public void BurstAt(Vector3 p, float r, float o2, float n2, bool onVisor = false)
+        {
+            Game.I.Apply(MachineEffect.AddO2, o2);
+            Game.I.Apply(MachineEffect.AddN2, n2);
             // a shower of small bubbles flung out of the burst (empty: the gas is released all at once)
-            int n = 12 + Mathf.RoundToInt(g.size * 5f);
+            int n = 12 + Mathf.RoundToInt(r * 10f);
             for (int k = 0; k < n; k++)
             {
                 Vector3 d = Random.onUnitSphere;
@@ -195,8 +202,45 @@ namespace MarsBloom
             if (dist < 45f) Sfx.Play(Sfx.Pop, Mathf.Clamp01(1.1f - dist / 45f), 0.12f);
             if (dist < 14f) Juice.Shake(0.05f * (1f - dist / 14f), 0.25f);
             if (onVisor) HelmetView.Splash(0.35f);
-            Destroy(g.t.gameObject);
-            giants.RemoveAt(index);
+        }
+
+        // ------------------------------------------------------------ the laser
+
+        /// The nearest bubble the ray meets within maxDist, small or giant: its distance along the ray (-1: none).
+        /// `which` >= 0: a small one's index; < 0: a giant's (-1 - index). PopAt bursts it.
+        public float Nearest(Ray ray, float maxDist, out int which)
+        {
+            which = 0;
+            float best = -1f;
+            for (int i = 0; i < live.Count; i++)
+            {
+                float d = RaySphere(ray, live[i].t.position, live[i].size * 0.5f);
+                if (d >= 0f && d <= maxDist && (best < 0f || d < best)) { best = d; which = i; }
+            }
+            for (int i = 0; i < giants.Count; i++)
+            {
+                float d = RaySphere(ray, giants[i].t.position, giants[i].t.localScale.x);       // (unit sphere scaled by its radius)
+                if (d >= 0f && d <= maxDist && (best < 0f || d < best)) { best = d; which = -1 - i; }
+            }
+            return best;
+        }
+
+        public void PopAt(int which)
+        {
+            if (which >= 0) { if (which < live.Count) Pop(which, live[which]); }
+            else { int i = -1 - which; if (i < giants.Count) Burst(i, giants[i], false); }
+        }
+
+        /// Distance along the ray to a sphere's surface (0 from inside it), or -1 if it misses.
+        public static float RaySphere(Ray ray, Vector3 c, float r)
+        {
+            Vector3 oc = c - ray.origin;
+            float t = Vector3.Dot(oc, ray.direction);
+            float d2 = oc.sqrMagnitude - t * t;
+            if (d2 > r * r) return -1f;
+            float h = Mathf.Sqrt(r * r - d2);
+            if (t + h < 0f) return -1f;
+            return Mathf.Max(0f, t - h);
         }
 
 
