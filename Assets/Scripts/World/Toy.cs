@@ -1781,7 +1781,7 @@ namespace MarsBloom
                         var drot = new Vector3(0f, 0f, -90f * s);
                         Turn(t, White, new Vector3(s * 0.62f, 2f, 0f), new[] { V(0f, 0f), V(0.62f, 0f), V(0.62f, 0f), V(0.62f, 0.3f), V(0.68f, 0.38f), V(0.74f, 0.42f), V(0.74f, 0.45f),
                             V(0.68f, 0.45f), V(0.63f, 0.41f), V(0.6f, 0.37f), V(0.6f, 0.37f), V(0f, 0.37f) }, drot, 1f, 48);
-                        Cyl(t, Visor, new Vector3(s * 0.996f, 2f, 0f), 0.58f, 0.008f, new Vector3(0f, 0f, 90f));
+                        Cyl(t, Visor, new Vector3(s * 0.92f, 2f, 0f), 0.58f, 0.008f, new Vector3(0f, 0f, 90f));
                         Hoop(t, Orange, new Vector3(s * 1.06f, 2f, 0f), 0.71f, 0.04f, new Vector3(0f, 0f, 90f));
                         for (int k = 0; k < 12; k++)
                         {
@@ -1794,14 +1794,9 @@ namespace MarsBloom
                             Pipe(t, Shade, new Vector3(s * 1.15f, 2f + g * 0.22f, -zz), new Vector3(s * 1.15f, 2f + g * 0.22f, zz), 0.012f, false);
                         }
                     }
+                    // the two rotors (sculpted, ToyConverter.cs) on the shaft, spinners facing out of the ducts
                     var fans = Node(t, "Fans", new Vector3(0f, 2f, 0f), new Vector3(0f, 0f, 90f));
-                    for (int s = -1; s <= 1; s += 2)
-                    {
-                        for (int b = 0; b < 5; b++)
-                            Box(fans, White, new Vector3(0f, -s * 1.05f, 0f), new Vector3(0.9f, 0.03f, 0.2f), 0.015f, new Vector3(15f, b * 36f, 0f));
-                        Ball(fans, Bronze, new Vector3(0f, -s * 1.05f, 0f), new Vector3(0.22f, 0.12f, 0.22f));
-                        Ball(fans, Orange, new Vector3(0.05f, -s * 1.09f, 0f), new Vector3(0.05f, 0.03f, 0.05f));
-                    }
+                    for (int s = -1; s <= 1; s += 2) ConverterFan(fans, new Vector3(0f, -s * 1.0f, 0f), -s);
                     spinner = fans;
                     // O2 stacks: flared, blue band, clamp
                     for (int s = -1; s <= 1; s += 2)
