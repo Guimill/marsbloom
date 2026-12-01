@@ -127,12 +127,12 @@ namespace MarsBloom
 
         /// The cable inlet under the lander's belly (+Z side, opposite the ramp): a conduit from the belly down to a
         /// ground junction box with its sockets, a hand-wheel valve and a lamp. `at` is the box centre (lander space).
-        public static void ShipInlet(Transform ship, Vector3 at, Quaternion rot = default)
+        public static void ShipInlet(Transform ship, Vector3 at, Quaternion? rot = null)
         {
             var t = new GameObject("CableInlet").transform;
             t.SetParent(ship, false);
             t.localPosition = at;
-            t.localRotation = rot == default ? Quaternion.identity : rot;
+            t.localRotation = rot ?? Quaternion.identity;
             Box(t, Dark, new Vector3(0f, 0.0f, 0f), new Vector3(1.0f, 0.5f, 0.7f), 0.08f);                // sunk a little in the ground
             Shell(t, Orange, White, new Vector3(0f, 0.55f, 0f), new Vector3(0.9f, 0.7f, 0.6f), 0.1f, 0.22f);
             Hatch(t, new Vector3(0f, 0.62f, 0.302f), new Vector2(0.42f, 0.3f), new Vector3(0f, 180f, 0f));
