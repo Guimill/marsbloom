@@ -332,13 +332,18 @@ namespace MarsBloom
             int cols = Mathf.Max(1, Mathf.Min(3, Mathf.FloorToInt((avail + gap) / (505f * 0.85f + gap))));
             float cw = (avail - gap * (cols - 1)) / cols;
 
+            // the tools, one row each: a column per model, left to right; under the model in hand, its tunings
+            var famHead = UI.Label(list, $"OUTILS · MUSÉE   <size=16><color=#ffffff70>{Game.I.Data.credits} crédits disponibles · chaque modèle et ses réglages, le modèle supérieur à droite</color></size>", 22, UI.Orange, TextAnchor.LowerLeft, FontStyle.Bold);
+            UI.Size(famHead, -1, 36);
+            foreach (var fam in Families) FamilyRow(list, fam);
+
             for (int s = 0; s < 2; s++)
             {
                 var cur = s == 0 ? Currency.Credits : Currency.Subsidies;
-                var items = GameDB.Items.FindAll(d => d.currency == cur && !d.hidden && d.kind != ItemKind.Placeable);
+                var items = GameDB.Items.FindAll(d => d.currency == cur && !d.hidden && d.kind != ItemKind.Placeable && d.modOf == null && !IsFamily(d.id));
                 if (items.Count == 0) continue;
                 Color accent = s == 0 ? UI.Orange : UI.Blue;
-                var head = UI.Label(list, s == 0 ? $"MUSÉE · CRÉDITS   <size=16><color=#ffffff70>{Game.I.Data.credits} disponibles</color></size>"
+                var head = UI.Label(list, s == 0 ? $"MUSÉE · AUTRES ÉQUIPEMENTS   <size=16><color=#ffffff70>{Game.I.Data.credits} disponibles</color></size>"
                     : $"ONU · SUBVENTIONS   <size=16><color=#ffffff70>{Game.I.Data.subsidies} disponibles</color></size>", 22, accent, TextAnchor.LowerLeft, FontStyle.Bold);
                 UI.Size(head, -1, 36);
                 int rows = Mathf.CeilToInt(items.Count / (float)cols);
@@ -461,6 +466,97 @@ namespace MarsBloom
                 case "fertiliser": return Thumbs.Machine(GameDB.Item("tree"));
                 case "catalyst": return Thumbs.Machine(GameDB.Item("converter"));
                 default: return null;
+            }
+        }
+
+        // ------------------------------------------------------------ tool families
+
+        /// A tool line in the shop: its upgrade item (each level a new model), the tunings of the model in hand, and
+        /// what each model is called.
+        class Family
+        {
+            public string id, title;
+            public System.Func<int, string> model;
+            public System.Func<int, Texture2D> pic;
+        }
+
+        static readonly Family[] Families =
+        {
+            new Family { id = "bubble_up", title = "Lanceur de bulles",
+                model = l => l <= 0 ? "Baguette v1" : l == 1 ? "Pistolet à deux coups" : l == 2 ? "Mitrailleuse 4 canons" : l == 3 ? "Mitrailleuse 6 canons"
+                           : l == 4 ? "Mitrailleuse 6 canons renforcée" : l == 5 ? "Mitrailleuse 8 canons" : "Mitrailleuse 8 canons renforcée",
+                pic = l => Thumbs.Tool(ToolBelt.LauncherKey(l)) },
+            new Family { id = "laser", title = "Laser de minage",
+                model = l => l <= 0 ? "Pic à glace" : ToolBelt.LaserNames[Mathf.Clamp(l, 1, 5)],
+                pic = l => Thumbs.Tool(l <= 0 ? "tool_icepick" : "tool_laser") },
+            new Family { id = "vacuum_up", title = "Aspirateur atmosphérique",
+                model = l => l <= 0 ? "Aspirateur de série" : $"Turbine {(l == 1 ? "I" : l == 2 ? "II" : "III")}",
+                pic = l => Thumbs.Tool("tool_vacuum") },
+        };
+
+        static bool IsFamily(string id) { foreach (var f in Families) if (f.id == id) return true; return false; }
+
+        /// One tool line: a column per model (owned, in hand, the next one to buy, the ones after it locked);
+        /// under the model in hand, its tunings.
+        void FamilyRow(Transform list, Family fam)
+        {
+            var def = GameDB.Item(fam.id);
+            if (def == null) return;
+            var g = Game.I;
+            int lvl = g.Level(fam.id);
+            var mods = GameDB.Items.FindAll(d => d.modOf == fam.id && !d.hidden);
+            const float tierH = 236f, modH = 112f, gap = 10f;
+            float avail = Mathf.Max(600f, ((RectTransform)content).rect.width - 24f);
+            float colW = Mathf.Min(214f, (avail - gap * def.maxLevel) / (def.maxLevel + 1));      // every model fits the width
+            float rowH = 34f + tierH + (mods.Count > 0 ? gap + mods.Count * (modH + gap) : 0f);
+            var row = UI.Rect("Family_" + fam.id, list);
+            UI.Size(row, -1, rowH);
+            var title = UI.Label(row, $"<b>{fam.title}</b>", 20, UI.Text, TextAnchor.UpperLeft);
+            title.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(900f, 30f));
+            for (int k = 0; k <= def.maxLevel; k++)
+            {
+                float x = k * (colW + gap);
+                bool owned = k < lvl, inHand = k == lvl, next = k == lvl + 1;
+                var card = Card(row);
+                card.rectTransform.Place(new Vector2(0f, 1f), new Vector2(x, -34f), new Vector2(colW, tierH));
+                if (inHand) card.color = Codex.Selected;
+                var box = UI.Rect("Pic", card.transform);
+                box.Place(new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(110f, 110f));
+                var pic = DeployView.Pic(box, fam.pic(k), 2f);
+                if (!inHand && !owned && pic.texture) pic.color = new Color(1f, 1f, 1f, next ? 0.85f : 0.35f);
+                var name = UI.Label(card.transform, $"<b>{fam.model(k)}</b>", 16, k > lvl + 1 ? Codex.Faint : UI.Text, TextAnchor.UpperCenter);
+                name.rectTransform.Stretch(8f, 52f, 8f, 124f);
+                string state = inHand ? UI.Col("EN MAIN", UI.Green) : owned ? UI.Col("dépassé", Codex.Faint) : next ? "" : UI.Col("après le modèle précédent", Codex.Faint);
+                var st = UI.Label(card.transform, state, 14, UI.Dim, TextAnchor.UpperCenter);
+                st.rectTransform.Stretch(8f, 52f, 8f, 168f);
+                if (next)
+                {
+                    bool can = g.CanBuy(def, out string why);
+                    int price = g.Price(def);
+                    var b = UI.Button(card.transform, $"Acheter  {price}", UI.Orange * 0.65f, () => { if (Game.I.Buy(def)) Show(current); }, 17, can);
+                    ((RectTransform)b.transform).Place(new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(colW - 20f, 38f));
+                    if (!can && why != null) { var w = UI.Label(card.transform, UI.Col(why, UI.Red), 13, UI.Red, TextAnchor.LowerCenter); w.rectTransform.Stretch(8f, 50f, 8f, 150f); }
+                }
+                // the tunings of the model in hand, stacked under it
+                if (!inHand) continue;
+                for (int m = 0; m < mods.Count; m++)
+                {
+                    var md = mods[m];
+                    int rank = g.Level(md.id);
+                    var mc = Card(row);
+                    mc.rectTransform.Place(new Vector2(0f, 1f), new Vector2(x, -34f - tierH - gap - m * (modH + gap)), new Vector2(colW, modH));
+                    string dots = "";
+                    for (int r = 0; r < md.maxLevel; r++) dots += r < rank ? "●" : "○";
+                    var t = UI.Label(mc.transform, $"<b>{md.name.Substring(md.name.IndexOf('·') + 1).Trim()}</b>  {UI.Col(dots, UI.Orange)}", 16, UI.Text, TextAnchor.UpperLeft);
+                    t.rectTransform.Stretch(10f, 56f, 10f, 8f);
+                    var dd = UI.Label(mc.transform, UI.NoKeys(md.desc.Split('.')[0]) + ".", 13, UI.Dim, TextAnchor.UpperLeft);
+                    dd.rectTransform.Stretch(10f, 44f, 10f, 30f);
+                    bool maxed = g.Maxed(md);
+                    bool canM = g.CanBuy(md, out _);
+                    var mdef = md;
+                    var mb = UI.Button(mc.transform, maxed ? "MAX" : $"Régler  {g.Price(md)}", UI.Orange * 0.5f, () => { if (Game.I.Buy(mdef)) Show(current); }, 15, canM && !maxed);
+                    ((RectTransform)mb.transform).Place(new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(colW - 20f, 32f));
+                }
             }
         }
 

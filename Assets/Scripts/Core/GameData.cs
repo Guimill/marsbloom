@@ -87,7 +87,7 @@ namespace MarsBloom
         {
             // ---------------- MUSÉE (crédits) : outils
             new ItemDef { id = "bubble_up", name = "Lanceur de bulles+", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
-                basePrice = 60, priceGrowth = 2.6f, maxLevel = 6, color = new Color(0.6f, 0.9f, 1f),
+                basePrice = 100, priceGrowth = 3f, maxLevel = 6, color = new Color(0.6f, 0.9f, 1f),
                 desc = "La baguette v1 du départ devient pistolet à deux coups, puis mitrailleuse rotative (4, puis 6, puis 8 canons) : cadence plus rapide, bulles plus grosses, plus d'O₂ et de N₂. Le bazooka en profite aussi." },
             Mod("bubble_up", "mod_bubble_rate", "Lanceur · cadence", new Color(0.6f, 0.9f, 1f),
                 "+12 % de cadence par cran : les bulles sortent plus vite (le barillet tourne plus vite), et Mars respire d'autant plus.", null),
@@ -107,7 +107,7 @@ namespace MarsBloom
                 desc = "Chauffe le régolithe à 600 °C : ses nitrates se décomposent et libèrent de l'azote. Brûle un peu d'ergols.",
                 requirementText = "3 trésors découverts", requirement = g => g.DiscoveredCount >= 3 },
             new ItemDef { id = "laser", name = "Laser de minage", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
-                basePrice = 220, priceGrowth = 2.3f, maxLevel = 5, color = new Color(1f, 0.3f, 0.3f),
+                basePrice = 350, priceGrowth = 2.6f, maxLevel = 5, color = new Color(1f, 0.3f, 0.3f),
                 desc = "Remplace le pic à glace : fait fondre la glace à distance, bien plus vite. Cinq modèles, chacun plus gros, plus puissant et de plus longue portée : Mk I découpeur (rouge), Mk II foreuse, Mk III fondeuse, Mk IV lance thermique, Mk V lance à plasma (bleu-blanc). Les deux lances font aussi fondre la glace autour du point visé : idéal au cratère de glace.",
                 requirementText = "N₂ ≥ 3 %", requirement = g => g.Pct(g.Data.n2) >= 3f },
             Mod("laser", "mod_laser_power", "Laser · puissance", new Color(1f, 0.3f, 0.3f),
@@ -115,7 +115,7 @@ namespace MarsBloom
             Mod("laser", "mod_laser_reach", "Laser · portée", new Color(1f, 0.3f, 0.3f),
                 "+10 % de portée par cran.", g => g.Level("laser") > 0),
             new ItemDef { id = "vacuum_up", name = "Turbine d'aspirateur", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
-                basePrice = 120, priceGrowth = 2.4f, maxLevel = 3, color = new Color(0.7f, 0.8f, 0.7f),
+                basePrice = 200, priceGrowth = 2.8f, maxLevel = 3, color = new Color(0.7f, 0.8f, 0.7f),
                 desc = "Aspirateur atmosphérique plus puissant et à plus longue portée contre les nuages de CO / CO₂." },
             Mod("vacuum_up", "mod_vacuum_power", "Aspirateur · puissance", new Color(0.7f, 0.8f, 0.7f),
                 "+15 % d'aspiration par cran.", null),
