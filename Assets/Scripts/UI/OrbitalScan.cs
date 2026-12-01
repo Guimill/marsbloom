@@ -12,7 +12,8 @@ namespace MarsBloom
     /// read, and the two signal traces at the bottom (water, nitrogen, read out in %) rise and fall with what lies
     /// under it; the artefacts are not shown (a surprise of the bombs). Plant your flags with a short right click
     /// (again on a flag to pull it out). With orbital bombs
-    /// bought from the UN, a click on a flag drops one: its yield is what the field holds there (water vapour,
+    /// bought from the UN, a click on a flag drops one, and so does [E] while scanning (right under the reticle, once
+    /// per press of the scan): its yield is what the field holds there (water vapour,
     /// nitrogen, a chance at a rare artefact), and the ground round the crater is spent for good.
     public class OrbitalScan : MonoBehaviour
     {
@@ -381,6 +382,8 @@ namespace MarsBloom
             if (Input.GetMouseButtonDown(0)) struckThisPress = false;
             if (Input.GetMouseButtonDown(0) && flag >= 0) { Strike(flag); struckThisPress = true; flag = -1; }
             bool scanning = Input.GetMouseButton(0) && !struckThisPress;
+            // scanning, [E] drops a bomb right under the reticle (no flag needed)
+            if (scanning && Input.GetKeyDown(KeyCode.E)) { StrikeAt(under); struckThisPress = true; scanning = false; }
             var sig = new float[3];
             scanK = Mathf.MoveTowards(scanK, scanning ? 1f : 0f, dt * (scanning ? 5f : 2.5f));
             float strongest = 0f;
@@ -535,15 +538,22 @@ namespace MarsBloom
         void Strike(int flag)
         {
             if (D.orbitBombs <= 0) { Sfx.Play(Sfx.Zap, 0.3f); Say("AUCUNE BOMBE : COMMANDE-EN À L'ONU."); return; }
+            Vector3 dir = D.orbitFlagDirs[flag];
+            D.orbitFlagDirs.RemoveAt(flag);
+            if (flagObjs[flag]) Destroy(flagObjs[flag]);
+            flagObjs.RemoveAt(flag);
+            StrikeAt(dir);
+        }
+
+        /// A bomb straight down on a point of the planet (a flag, or the reticle while scanning).
+        void StrikeAt(Vector3 dir)
+        {
+            if (D.orbitBombs <= 0) { Sfx.Play(Sfx.Zap, 0.3f); Say("AUCUNE BOMBE : COMMANDE-EN À L'ONU."); return; }
             var g = Game.I;
             var d = D;
-            Vector3 dir = d.orbitFlagDirs[flag];
             float water = Field(0, dir), nitro = Field(1, dir), art = Field(2, dir);
             Color c = DominantColor(dir);
             d.orbitBombs--;
-            d.orbitFlagDirs.RemoveAt(flag);
-            if (flagObjs[flag]) Destroy(flagObjs[flag]);
-            flagObjs.RemoveAt(flag);
             d.orbitStrikes.Add(dir);
             Scar(dir, c, true);
             Sfx.Play(Sfx.Thud, 0.8f, 0.1f);
