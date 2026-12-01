@@ -615,11 +615,11 @@ namespace MarsBloom
                 // most of the fossils lie in the dust storm round the base (fog of war): headlamps or vacuum to get them
                 float fogR = DustFog.Radius;
                 float a = R(0f, Mathf.PI * 2f);
-                float d = fogR < 330f && rng.NextDouble() < 0.65 ? R(fogR + 20f, 390f) : R(35f, Mathf.Clamp(fogR - 10f, 60f, 350f));
+                float d = fogR < 330f && rng.NextDouble() < 0.45 ? R(fogR + 20f, 390f) : R(35f, Mathf.Clamp(fogR - 10f, 60f, 350f));
                 float x = Center.x + Mathf.Cos(a) * d, z = Center.z + Mathf.Sin(a) * d;
                 if (Normal(x, z).y < 0.85f) continue;
                 pos = Ground(x, z);
-                if (Vector3.Distance(pos, avoid) < 50f) continue;
+                if (Vector3.Distance(pos, avoid) < 30f) continue;
                 if (Vector2.Distance(new Vector2(x, z), LakeCenter) < LakeRadius * 0.8f && rng.NextDouble() < 0.7) continue;
                 return true;
             }

@@ -21,7 +21,6 @@ namespace MarsBloom
 
         public static readonly List<Wreck> All = new List<Wreck>();
         [System.NonSerialized] public Def def;
-        GameObject beacon;
         ParticleSystem smoke;
 
         bool Searched => Game.I.Data.searchedWrecks.Contains(def.id);
@@ -64,22 +63,8 @@ namespace MarsBloom
             }
             if (!sculpted) ModelFit.AddBoxCollider(body, 0.85f);   // (sculpted wrecks get per-part colliders from their shapes)
 
-            // Smoke column + blinking beacon make it findable from afar.
+            // The smoke column makes it findable from afar.
             w.smoke = Art.Particles("Smoke", go.transform, Vector3.up * 1.5f, new Color(0.18f, 0.15f, 0.14f, 0.55f), 6f, 2.2f, 2f, 9f, -0.05f);
-            // the distress beacon sits on top of the wreck itself (not floating at a fixed height)
-            Vector3 beaconAt;
-            if (sculpted) beaconAt = go.transform.InverseTransformPoint(beaconWorld);      // the mesh is still being computed
-            else
-            {
-                var top = new Bounds(body.position, Vector3.zero);
-                foreach (var r in body.GetComponentsInChildren<Renderer>()) top.Encapsulate(r.bounds);
-                beaconAt = go.transform.InverseTransformPoint(new Vector3(top.center.x, top.max.y + 0.12f, top.center.z));
-            }
-            w.beacon = Art.Prim(PrimitiveType.Sphere, "Beacon", go.transform, Art.Emissive(Color.red, new Color(6f, 0.4f, 0.2f)), beaconAt, Vector3.one * 0.3f);
-            var l = new GameObject("BeaconLight").AddComponent<Light>();
-            l.transform.SetParent(w.beacon.transform, false);
-            l.type = LightType.Point; l.color = new Color(1f, 0.25f, 0.15f); l.range = 10f; l.intensity = 3f;
-            Art.NoShadows(w.beacon);
             return w;
         }
 
@@ -88,14 +73,8 @@ namespace MarsBloom
             if (Searched) Extinguish();
         }
 
-        void Update()
-        {
-            if (beacon) beacon.transform.localScale = Vector3.one * (Mathf.Repeat(Time.time, 1.2f) < 0.15f ? 0.45f : 0.25f);
-        }
-
         void Extinguish()
         {
-            if (beacon) Destroy(beacon);
             if (smoke) { var em = smoke.emission; em.rateOverTime = 1f; }
         }
 

@@ -39,7 +39,7 @@ namespace MarsBloom
 
     public static class GameDB
     {
-        public static readonly int[] RarityValue = { 25, 70, 180, 450 };
+        public static readonly int[] RarityValue = { 15, 45, 120, 300 };
         public static readonly string[] RarityName = { "Commun", "Rare", "Épique", "Légendaire" };
         public static readonly Color[] RarityColor =
         {

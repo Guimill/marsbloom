@@ -64,12 +64,12 @@ namespace MarsBloom
             if (Living || Wind) return "";
             if (FuelNetwork.Carrying >= 0) return "  ·  " + FuelNetwork.PlugPrompt(this);
             if (OnNetwork)
-                return "  ·  " + UI.Col("branchée", UI.Green) + "  ·  [E] prendre un câble" + (CanUnplug ? "  ·  [E maintenu] débrancher" : "");
+                return "  ·  " + UI.Col("branchée", UI.Green) + (GivesCables ? "  ·  [E] prendre un câble" : "") + (CanUnplug ? "  ·  [E maintenu] débrancher" : "");
             if (FuelNetwork.HasFeed(this)) return "  ·  " + UI.Col("À L'ARRÊT : la machine qui l'alimente n'est plus branchée", UI.Red);
             return "  ·  " + UI.Col("NON BRANCHÉE : prends un câble à la prise d'ergols, à l'arrière du vaisseau", UI.Red);
         }
 
-        bool Dusty => !Living && !def.network && record.dust > 0.08f;
+        bool Dusty => !Living && !def.network && record.dust > 0.01f;
 
         /// Compost: a plant's fallen leaves rot in the soil and its bacteria give off nitrogen (Pa/s), more as it grows.
         float CompostRate => Living ? (def.id == "tree" ? 0.004f : 0.0003f) * Grown : 0f;
@@ -150,7 +150,9 @@ namespace MarsBloom
         }
 
         /// A quick [E] on a plugged machine (a cable relay too): takes a cable from it, to plug another machine.
-        public bool CanTap => !Living && !Wind && FuelNetwork.Carrying < 0 && FuelNetwork.CanTakeFrom(this);
+        /// Only the network's relays (cable relays, ergols tanks) hand out cables; the machines don't.
+        bool GivesCables => def.id == "cable_relay" || def.id == "fuel_tank";
+        public bool CanTap => !Living && !Wind && GivesCables && FuelNetwork.Carrying < 0 && FuelNetwork.CanTakeFrom(this);
         public void Tap() => FuelNetwork.TakeCable(record.uid);
 
         /// [R]: lets go of the cable in hand (cables are taken and plugged with [E]).

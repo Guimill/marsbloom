@@ -134,9 +134,8 @@ namespace MarsBloom
             var f = new GameObject("Flag").transform;
             f.SetParent(transform, false);
             Color cc = GameDB.CategoryColor[(int)category];
-            var glow = Art.Emissive(cc * 0.6f, cc * 3f);
-            // survey marker: a tripod foot, a white pole with orange bands, a beacon head that blinks in the
-            // category's colour, and a pennant with the colour stripe
+            // survey marker: a tripod foot, a white pole with orange bands, a dark head with its antenna, and a
+            // pennant with the colour stripe
             for (int i = 0; i < 3; i++)
             {
                 var q = Quaternion.Euler(0f, i * 120f, 0f);
@@ -147,9 +146,8 @@ namespace MarsBloom
             Art.Prim(PrimitiveType.Cylinder, "Pole", f, Toy.White, new Vector3(0f, 1.15f, 0f), new Vector3(0.045f, 0.85f, 0.045f));
             for (int i = 0; i < 3; i++)
                 Art.Prim(PrimitiveType.Cylinder, "Band", f, Toy.Orange, new Vector3(0f, 0.55f + i * 0.3f, 0f), new Vector3(0.05f, 0.05f, 0.05f));
-            // beacon head: a dark housing with a glowing lens in the category's colour, a little antenna
+            // head: a dark housing, a little antenna
             Art.Prim(PrimitiveType.Cylinder, "Head", f, Toy.Dark, new Vector3(0f, 2.05f, 0f), new Vector3(0.12f, 0.06f, 0.12f));
-            var lamp = Art.Prim(PrimitiveType.Sphere, "Lamp", f, glow, new Vector3(0f, 2.15f, 0f), Vector3.one * 0.13f).transform;
             Art.Prim(PrimitiveType.Cylinder, "Antenna", f, Toy.Steel, new Vector3(0.05f, 2.32f, 0f), new Vector3(0.008f, 0.12f, 0.008f));
             Art.Prim(PrimitiveType.Sphere, "AntennaTip", f, Toy.Orange, new Vector3(0.05f, 2.45f, 0f), Vector3.one * 0.025f);
             // the pennant: white with a band in the category's colour and a dark hem
@@ -160,7 +158,6 @@ namespace MarsBloom
             Art.Prim(PrimitiveType.Cube, "Stripe", cloth, Art.Emissive(cc * 0.6f, cc * 1.6f), new Vector3(0.3f, 0f, 0f), new Vector3(0.56f, 0.09f, 0.02f));
             Art.Prim(PrimitiveType.Cube, "Hem", cloth, Toy.Orange, new Vector3(0.585f, 0f, 0f), new Vector3(0.03f, 0.34f, 0.02f));
             Art.Prim(PrimitiveType.Cylinder, "Mark", f, Art.Emissive(cc * 0.4f, cc * 1.5f), new Vector3(0f, 0.02f, 0f), new Vector3(0.9f, 0.01f, 0.9f));
-            Art.NoShadows(lamp.gameObject);
             Sfx.Play(Sfx.Thud, 0.45f, 0.1f);
             Juice.Dust(transform.position, Vector3.up, new Color(0.72f, 0.45f, 0.32f, 0.6f), 6, 1f);
             for (float t = 0f; t < 0.45f; t += Time.deltaTime)
@@ -172,7 +169,6 @@ namespace MarsBloom
             while (cloth && !done)
             {
                 cloth.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 1.3f) * 9f, 0f);
-                if (lamp) lamp.localScale = Vector3.one * (Mathf.Repeat(Time.time, 1.4f) < 0.18f ? 0.17f : 0.11f);   // the beacon blinks
                 yield return null;
             }
         }
@@ -248,7 +244,8 @@ namespace MarsBloom
         public static DigSiteSpawner I;
         [System.NonSerialized] public WorldBuilder world;
         public Transform player;
-        public int count = 32;
+        public int count = 60;
+        const int NearShip = 10;          // always this many within ~100 m of the lander
         Transform parent;
 
         void Awake() => I = this;
@@ -257,6 +254,20 @@ namespace MarsBloom
         {
             parent = new GameObject("DigSites").transform;
             for (int i = 0; i < count; i++) SpawnOne(world.ShipPos);
+            for (int i = 0; i < NearShip; i++) SpawnNearShip();
+        }
+
+        /// A site a short walk from the lander (25-100 m), on fairly flat ground.
+        void SpawnNearShip()
+        {
+            for (int tries = 0; tries < 30; tries++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f), d = Random.Range(25f, 100f);
+                float x = world.ShipPos.x + Mathf.Cos(a) * d, z = world.ShipPos.z + Mathf.Sin(a) * d;
+                if (world.Normal(x, z).y < 0.85f) continue;
+                DigSite.Spawn(world.Ground(x, z), GameDB.RandomDigCategory(), parent);
+                return;
+            }
         }
 
         void SpawnOne(Vector3 avoid)
@@ -265,7 +276,12 @@ namespace MarsBloom
                 DigSite.Spawn(p, GameDB.RandomDigCategory(), parent);
         }
 
-        public void Replace(DigSite used) => SpawnOne(player ? player.position : used.transform.position);
+        public void Replace(DigSite used)
+        {
+            // a find dug near the lander comes back near it: there are always some a short walk away
+            if (World.I && (used.transform.position - World.I.Builder.ShipPos).sqrMagnitude < 110f * 110f) { SpawnNearShip(); return; }
+            SpawnOne(player ? player.position : used.transform.position);
+        }
 
         public DigSite SpawnAt(Vector3 pos, TreasureCategory cat, bool special)
         {

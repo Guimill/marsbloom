@@ -4,25 +4,34 @@ using UnityEngine;
 namespace MarsBloom
 {
     /// The area scanner (UN): like a whistle that calls over a whole area. Aim at the ground and hold the left
-    /// button: a ring spreads on the ground (up to 7.5 m, more with each scanner level). Release: a pulse sweeps
-    /// the area and every buried find inside gets a flag planted on it. Then hold [E] at the flag to dig it out.
+    /// button: the edge of the zone shows on the ground (up to 7.5 m, more with each scanner level). Release: a wave
+    /// runs out over the ground from the centre, a crest and two echoes, rising and falling with every bump and
+    /// hollow of the terrain, and every buried find it passes over gets a flag planted on it. Then hold [E] at the
+    /// flag to dig it out.
     public class AreaScanner : MonoBehaviour
     {
         public static AreaScanner I;
         public string Hint { get; private set; } = "";
 
-        Transform device, ring, disc;
-        Renderer ringR, discR;
-        MaterialPropertyBlock mpb;
+        Transform device;
         float charge, cooldown, hum;
         Vector3 aim, aimNormal = Vector3.up;
 
         public static float MaxRadius => 7.5f + 2.5f * Game.I.Level("scanner");     // base equipment: 7,5 m, +2,5 m per upgrade
         static readonly Color ScanCyan = new Color(0.35f, 0.95f, 1f);
 
+        // the wave: a band draped over the terrain, rebuilt every frame (Seg around, Rows across)
+        const int Seg = 128, Rows = 24;
+        GameObject waveGo;
+        MeshRenderer waveR;
+        Mesh waveMesh;
+        Vector3[] wv;
+        Color[] wc;
+        MaterialPropertyBlock mpb;
+
         void Awake() => I = this;
 
-        /// Builds the hand-held device under the view model and the ground ring.
+        /// Builds the hand-held device under the view model and the wave mesh.
         public void Init(Transform viewRoot)
         {
             device = new GameObject("AreaScanner").transform;
@@ -34,31 +43,62 @@ namespace MarsBloom
             Art.SetLayer(device.gameObject, 2);
             device.gameObject.SetActive(false);   // only in hand when selected (never during the cinematics)
 
-            ring = Art.MeshObject("ScanRing", null, Art.Torus, Art.A.glowMaterial, Vector3.zero, Vector3.one).transform;
-            disc = Art.Prim(PrimitiveType.Cylinder, "ScanDisc", null, Art.A.glowMaterial, Vector3.zero, Vector3.one).transform;
-            Object.Destroy(disc.GetComponent<Collider>());
-            Art.NoShadows(ring.gameObject);
-            Art.NoShadows(disc.gameObject);
-            ringR = ring.GetComponent<Renderer>();
-            discR = disc.GetComponent<Renderer>();
+            waveGo = new GameObject("ScanWave");
+            waveMesh = new Mesh { name = "ScanWave" };
+            waveMesh.MarkDynamic();
+            wv = new Vector3[Seg * Rows];
+            wc = new Color[Seg * Rows];
+            var tris = new int[Seg * (Rows - 1) * 6];
+            int k = 0;
+            for (int i = 0; i < Seg; i++)
+            {
+                int i2 = (i + 1) % Seg;
+                for (int j = 0; j < Rows - 1; j++)
+                {
+                    int a = j * Seg + i, b = j * Seg + i2, c = (j + 1) * Seg + i, d = (j + 1) * Seg + i2;
+                    tris[k++] = a; tris[k++] = c; tris[k++] = b;
+                    tris[k++] = b; tris[k++] = c; tris[k++] = d;
+                }
+            }
+            waveMesh.vertices = wv;
+            waveMesh.colors = wc;
+            waveMesh.triangles = tris;
+            waveGo.AddComponent<MeshFilter>().sharedMesh = waveMesh;
+            waveR = waveGo.AddComponent<MeshRenderer>();
+            var mat = Resources.Load<Material>("Fx/ScanWave");
+            waveR.sharedMaterial = mat ? mat : Art.A.glowMaterial;
+            waveR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            waveR.receiveShadows = false;
             mpb = new MaterialPropertyBlock();
-            ring.gameObject.SetActive(false);
-            disc.gameObject.SetActive(false);
+            waveGo.SetActive(false);
         }
 
-        void SetRing(Vector3 c, Vector3 n, float r, float glow)
+        /// Ground height under (x, z): the terrain's relief.
+        static float GroundY(float x, float z, float near) => World.I ? World.I.Builder.Ground(x, z).y : near;
+
+        /// Drapes the band from radius `inner` to `outer` round c over the ground; `profile` gives each row's glow
+        /// (0..1 across the band, 0 = inner edge) and `lift` how high the crests rise off the ground.
+        void Drape(Vector3 c, float inner, float outer, System.Func<float, float> profile, float bright, float lift)
         {
-            ring.gameObject.SetActive(true);
-            disc.gameObject.SetActive(true);
-            var q = Quaternion.FromToRotation(Vector3.up, n);
-            ring.SetPositionAndRotation(c + n * 0.15f, q);
-            ring.localScale = new Vector3(r * 2f, 0.25f, r * 2f);
-            disc.SetPositionAndRotation(c + n * 0.08f, q);
-            disc.localScale = new Vector3(r * 2f, 0.01f, r * 2f);
-            mpb.SetColor("_Color", ScanCyan * (1.2f + glow));
-            ringR.SetPropertyBlock(mpb);
-            mpb.SetColor("_Color", ScanCyan * (0.12f + glow * 0.2f));
-            discR.SetPropertyBlock(mpb);
+            waveGo.SetActive(true);
+            for (int j = 0; j < Rows; j++)
+            {
+                float t = j / (Rows - 1f);
+                float rr = Mathf.Lerp(inner, outer, t);
+                float a = profile(t);
+                for (int i = 0; i < Seg; i++)
+                {
+                    float ang = i * Mathf.PI * 2f / Seg;
+                    float x = c.x + Mathf.Cos(ang) * rr, z = c.z + Mathf.Sin(ang) * rr;
+                    wv[j * Seg + i] = new Vector3(x, GroundY(x, z, c.y) + 0.06f + lift * a, z);
+                    wc[j * Seg + i] = new Color(1f, 1f, 1f, a * bright);
+                }
+            }
+            waveMesh.vertices = wv;
+            waveMesh.colors = wc;
+            waveMesh.RecalculateBounds();
+            mpb.SetColor("_Color", ScanCyan);
+            waveR.SetPropertyBlock(mpb);
         }
 
         public void Hide() { if (device) device.gameObject.SetActive(false); }
@@ -70,7 +110,7 @@ namespace MarsBloom
             device.gameObject.SetActive(selected && !UI.Cinematic);
             if (!selected || UI.Blocking || !cam)
             {
-                if (!pulsing) { ring.gameObject.SetActive(false); disc.gameObject.SetActive(false); }
+                if (!pulsing) waveGo.SetActive(false);
                 charge = 0f;
                 return;
             }
@@ -83,7 +123,9 @@ namespace MarsBloom
                 if (hasAim) { aim = hit.point; aimNormal = hit.normal; }
                 charge = Mathf.Min(1f, charge + dt / 1.3f);
                 float r = Mathf.Lerp(1.5f, MaxRadius, Mathf.SmoothStep(0f, 1f, charge));
-                SetRing(aim, aimNormal, r, 0.6f * Mathf.Sin(Time.time * 10f) * 0.5f + 0.5f * charge);
+                // the zone's edge: a thin glowing line on the ground, breathing, a faint shimmer inside
+                float beat = 0.6f + 0.4f * Mathf.Sin(Time.time * 10f);
+                Drape(aim, 0f, r, t => Mathf.Exp(-Mathf.Pow((t - 0.97f) / 0.03f, 2f)) + 0.06f * Mathf.Pow(t, 3f), (0.8f + 0.8f * charge) * beat, 0f);
                 hum -= dt;
                 if (hum <= 0f) { hum = 0.18f; Sfx.Play(Sfx.Beep, 0.08f + 0.12f * charge, 0.05f + charge * 0.4f); }
                 Hint = $"Zone de scan : {r:0.0} m — relâche pour scanner";
@@ -93,11 +135,11 @@ namespace MarsBloom
                 float r = Mathf.Lerp(1.5f, MaxRadius, Mathf.SmoothStep(0f, 1f, charge));
                 charge = 0f;
                 cooldown = 0.8f;
-                StartCoroutine(Pulse(aim, aimNormal, r));
+                StartCoroutine(Pulse(aim, r));
             }
             else
             {
-                if (!pulsing) { ring.gameObject.SetActive(false); disc.gameObject.SetActive(false); }
+                if (!pulsing) waveGo.SetActive(false);
                 Hint = hasAim ? $"Scanner de zone — vise le sol, maintiens le clic gauche pour élargir la zone (max {MaxRadius:0.0} m), relâche pour scanner"
                               : "Scanner de zone — vise le sol";
             }
@@ -105,28 +147,46 @@ namespace MarsBloom
 
         bool pulsing;
 
-        IEnumerator Pulse(Vector3 c, Vector3 n, float r)
+        IEnumerator Pulse(Vector3 c, float r)
         {
             pulsing = true;
+            Sfx.Play(Sfx.Whoosh, 0.5f, 0.2f);
+            // the wave runs out from the centre: a crest and two echoes behind it, riding over the ground; each find
+            // is flagged as the crest reaches it
+            const float run = 1.1f, train = 2.6f;
             int found = 0;
+            var pending = new System.Collections.Generic.List<DigSite>();
             foreach (var s in DigSite.All)
             {
                 if (s.IsDone || s.Flagged || !s.Hidden) continue;
                 Vector3 d = s.transform.position - c; d.y = 0f;
-                if (d.magnitude <= r) { s.Flag(); found++; }
+                if (d.magnitude <= r) pending.Add(s);
             }
-            Sfx.Play(Sfx.Whoosh, 0.5f, 0.2f);
-            Sfx.Play(found > 0 ? Sfx.Found : Sfx.Click, found > 0 ? 0.7f : 0.4f, 0f);
-            Game.I.Notify(found > 0 ? $"Scan : {found} trouvaille(s) marquée(s) d'un drapeau" : "Scan : rien d'enfoui ici", found > 0 ? UI.Gold : UI.Dim);
-            // the pulse: a bright ring sweeping out past the edge, then fading
-            for (float t = 0f; t < 0.6f; t += Time.deltaTime)
+            for (float t = 0f; t < run + 0.35f; t += Time.deltaTime)
             {
-                float k = t / 0.6f;
-                SetRing(c, n, r * (0.2f + 0.9f * k), 3f * (1f - k));
+                float k = Mathf.Clamp01(t / run);
+                float front = Mathf.Lerp(0.3f, r, 1f - (1f - k) * (1f - k));          // fast at first, easing out at the edge
+                float fade = 1f - Mathf.InverseLerp(run, run + 0.35f, t);
+                Drape(c, Mathf.Max(0f, front - train), front, u =>
+                {
+                    float w = 0f;
+                    for (int e = 0; e < 3; e++)
+                        w += Mathf.Exp(-Mathf.Pow((u - (0.93f - e * 0.33f)) / 0.07f, 2f)) * (1f - e * 0.35f);
+                    return w;
+                }, 2.2f * fade, 0.3f * fade);
+                for (int i = pending.Count - 1; i >= 0; i--)
+                {
+                    var s = pending[i];
+                    if (!s) { pending.RemoveAt(i); continue; }
+                    Vector3 d = s.transform.position - c; d.y = 0f;
+                    if (d.magnitude <= front) { s.Flag(); found++; pending.RemoveAt(i); Sfx.Play(Sfx.Found, 0.5f, 0.1f); }
+                }
                 yield return null;
             }
-            ring.gameObject.SetActive(false);
-            disc.gameObject.SetActive(false);
+            foreach (var s in pending) if (s) { s.Flag(); found++; }
+            Game.I.Notify(found > 0 ? $"Scan : {found} trouvaille(s) marquée(s) d'un drapeau" : "Scan : rien d'enfoui ici", found > 0 ? UI.Gold : UI.Dim);
+            if (found == 0) Sfx.Play(Sfx.Click, 0.4f, 0f);
+            waveGo.SetActive(false);
             pulsing = false;
         }
     }

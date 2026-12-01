@@ -96,7 +96,7 @@ namespace MarsBloom
 
             // ---- outside frost: grows towards what the vapour gives, otherwise the heated visor thaws it
             // right at a steaming machine the whole visor ends up frozen over
-            float target = warm ? 0f : Mathf.Clamp01(vapour * 1.05f) * frostiness;
+            float target = warm ? 0f : Mathf.Clamp01(vapour * 1.05f) * frostiness * 0.45f;      // a light frost, never a frozen visor
             if (target > 0.02f) lastVapour = Time.time;
             if (target > 0.02f && target >= oF - 0.02f)
             {
@@ -129,7 +129,7 @@ namespace MarsBloom
 
         static void Show(RawImage img, Material mat, float f, float m)
         {
-            f *= Settings.VisorFx;                       // options: visor effects intensity
+            f *= Settings.VisorFx * 0.55f;               // options: visor effects intensity (and toned well down)
             img.enabled = mat && img.texture && f > 0.003f;
             if (!img.enabled) return;
             mat.SetFloat("_Frost", f);
