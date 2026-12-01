@@ -337,12 +337,11 @@ namespace MarsBloom
                 var cur = s == 0 ? Currency.Credits : Currency.Subsidies;
                 var items = GameDB.Items.FindAll(d => d.currency == cur && !d.hidden && d.kind != ItemKind.Placeable);
                 if (items.Count == 0) continue;
-                var featured = s == 1 ? GameDB.Item(BubbleTurbine.Id) : null;        // the newest machine, ordered in COMMANDE TERRE
                 Color accent = s == 0 ? UI.Orange : UI.Blue;
                 var head = UI.Label(list, s == 0 ? $"MUSÉE · CRÉDITS   <size=16><color=#ffffff70>{Game.I.Data.credits} disponibles</color></size>"
                     : $"ONU · SUBVENTIONS   <size=16><color=#ffffff70>{Game.I.Data.subsidies} disponibles</color></size>", 22, accent, TextAnchor.LowerLeft, FontStyle.Bold);
                 UI.Size(head, -1, 36);
-                int rows = Mathf.CeilToInt((items.Count + (featured != null ? 1 : 0)) / (float)cols);
+                int rows = Mathf.CeilToInt(items.Count / (float)cols);
                 var row = UI.Rect("Row", list);
                 UI.Size(row, -1, rows * cardH + (rows - 1) * gap);
                 var grid = row.gameObject.AddComponent<GridLayoutGroup>();
@@ -350,7 +349,6 @@ namespace MarsBloom
                 grid.spacing = new Vector2(gap, gap);
                 grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
                 grid.constraintCount = cols;
-                if (featured != null) OrderCard(row, featured, accent);
                 foreach (var d in items) ShopCard(row, d, accent);
             }
         }
@@ -463,42 +461,6 @@ namespace MarsBloom
                 case "camp": return Thumbs.Capsule(1);
                 default: return null;
             }
-        }
-
-        /// A machine shown among the equipment (the bubble wind turbine): it is ordered in COMMANDE TERRE, where its
-        /// button goes, the machine already picked.
-        void OrderCard(Transform parent, ItemDef d, Color accent)
-        {
-            var card = Card(parent);
-            var stripe = UI.Panel(card.transform, "Stripe", d.color);
-            stripe.rectTransform.Place(new Vector2(0, 0.5f), Vector2.zero, new Vector2(6, 200));
-            var box = UI.Rect("Pic", card.transform);
-            box.Place(new Vector2(0f, 1f), new Vector2(14f, -14f), new Vector2(150f, 150f));
-            DeployView.Pic(box, Thumbs.Machine(d), 4f);
-            const float x0 = 176f;
-            var title = UI.Label(card.transform, $"<b>{d.name}</b>", 21, UI.Text, TextAnchor.UpperLeft);
-            title.rectTransform.Stretch(x0, 160, 90, 12);
-            var tag = UI.Label(card.transform, "NOUVEAU", 13, UI.Green, TextAnchor.UpperRight, FontStyle.Bold);
-            tag.font = Codex.Mono;
-            tag.rectTransform.Stretch(20, 160, 14, 14);
-            int owned = Game.I.Level(d.id);
-            string status = $"Machine livrée par capsule : COMMANDE TERRE{(owned > 0 ? $"  ·  {owned} commandée{(owned > 1 ? "s" : "")}" : "")}";
-            var desc = UI.Label(card.transform, $"{d.desc}\n<size=15>{UI.Col(status, UI.Dim)}</size>", 16, new Color(1, 1, 1, 0.8f), TextAnchor.UpperLeft);
-            desc.rectTransform.Stretch(x0, 56, 14, 46);
-            bool ok = d.requirement == null || d.requirement(Game.I);
-            if (!ok)
-            {
-                var info = UI.Label(card.transform, UI.Col("Requis : " + d.requirementText, UI.Red), 15, UI.Red, TextAnchor.LowerLeft);
-                info.rectTransform.Stretch(x0, 12, 230, 160);
-            }
-            var def = d;
-            var b = UI.Button(card.transform, $"Commander  {Game.I.Price(d)}", accent * 0.65f, () =>
-            {
-                var back = current; var src = source;
-                Close();
-                DeployView.Open(def, src, back);
-            }, 19, ok);
-            ((RectTransform)b.transform).Place(new Vector2(1, 0), new Vector2(-12, 12), new Vector2(200, 42));
         }
 
         void ShopCard(Transform parent, ItemDef d, Color accent)
