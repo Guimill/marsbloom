@@ -57,7 +57,7 @@ namespace MarsBloom
         public void Build(Transform lander)
         {
             // panel inside, to the right of the door when facing it
-            var dir = Quaternion.Euler(0f, Ship.DoorAngle + 32f, 0f) * Vector3.forward;
+            var dir = Quaternion.Euler(0f, Ship.DoorAngle + 20f, 0f) * Vector3.forward;      // just past the door frame (PIP's bay is further on)
             var t = new GameObject("HatchPanel").transform;
             t.SetParent(lander, false);
             t.localPosition = dir * (Ship.Radius - 0.16f) + Vector3.up * (Ship.FloorY + 1.3f);

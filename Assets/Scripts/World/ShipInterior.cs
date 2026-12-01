@@ -106,7 +106,7 @@ namespace MarsBloom
             pod.gameObject.AddComponent<SleepPod>();
 
             // PIP's charging bay, left of the door when entering: he waits there while the commander is aboard
-            var bq = Quaternion.Euler(0f, 222f, 0f);
+            var bq = Quaternion.Euler(0f, 230f, 0f);
             PipBay = new GameObject("PipBay").transform;
             PipBay.SetParent(root, false);
             PipBay.localPosition = bq * Vector3.forward * (Ship.Radius - 1.3f) + Vector3.up * y0;
