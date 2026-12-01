@@ -68,7 +68,7 @@ namespace MarsBloom
                 done = g => MachinesBuilt(g) >= 1, target = Ship, reward = 10 },
             new Step { title = "Libère de l'azote", hint = "Les blocs de nitrates jaune-vert relâchent du N₂ quand on les brise.",
                 done = g => g.Data.nitrateMined > 0f, target = () => NearestRock(true), reward = 10 },
-            new Step { title = "Explore : la carrière de glace", hint = "C'est pour ce cratère que l'ONU t'a posé ici : il cache une immense lentille de glace, ouverte en carrière par les robots précurseurs. Descends par la rampe jusqu'au fond : ses blocs sont la plus grande réserve d'eau de la région.",
+            new Step { title = "Explore : le cratère de glace", hint = "C'est pour ce cratère que l'ONU t'a posé ici : une immense lentille de glace affleure sur ses pentes. Descends-y : tire sur la pente ou sur ses rochers de glace, c'est la plus grande réserve d'eau de la région.",
                 done = g => g.Data.places.Contains("lake"), target = () => PlaceOf("lake"), reward = 20 },
             new Step { title = "Perce la tempête", hint = "Une tempête de poussière entoure la base et cache la plupart des fossiles. Achète les lampes frontales à l'ONU, ou aspire la poussière (aspirateur, touche 3) pour t'y frayer un chemin.",
                 done = g => g.Level("headlamp") > 0 || DustFog.Murk > 0.4f, target = Ship, reward = 10 },

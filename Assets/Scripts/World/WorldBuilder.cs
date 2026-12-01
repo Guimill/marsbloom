@@ -19,7 +19,7 @@ namespace MarsBloom
         public Vector3 ShipPos { get; private set; }
         public Vector3 SpawnPos { get; private set; }
         public float LakeBottom { get; private set; }
-        /// How much of the ice quarry's ice shows at each splatmap texel (0..1).
+        /// How much of the ice crater's ice shows at each splatmap texel (0..1).
         public float[,] IceMask { get; private set; }
         public readonly List<(GameObject go, float threshold)> Vegetation = new List<(GameObject, float)>();
 
@@ -49,7 +49,6 @@ namespace MarsBloom
             SpawnPos = ShipPos + new Vector3(0f, 0.2f, -14f);
             Ship.Build(ShipPos, Root);
             BuildRocks();
-            BuildQuarryWalls();
             BuildVegetation();
             BuildDecor();
             BuildWrecksAndCrystals();
@@ -199,7 +198,6 @@ namespace MarsBloom
                 m += dunes * (0.5f + 0.9f * plain);
                 m += (Fbm(wx * 0.03f, wz * 0.03f, 3) - 0.5f) * 2.2f * (1f - plain * 0.6f);
                 m += CraterHeight(p);
-                m = Quarry(p, m);
                 // the Eos chasm: a long flat-floored canyon with steep walls
                 float cd = Places.CanyonDistance(p);
                 if (cd < 48f)
@@ -231,7 +229,7 @@ namespace MarsBloom
             }
             td.SetHeights(0, 0, h);
 
-            // texture layers: 0 dust, 1 rock, 2 green (painted later), 3 cliff (steep slopes), 4 the quarry's ice
+            // texture layers: 0 dust, 1 rock, 2 green (painted later), 3 cliff (steep slopes), 4 the crater's ice
             td.terrainLayers = new[] { Art.A.dustLayer, SlopeLayer(Art.A.rockLayer), FoamLayer(), CliffLayer() ?? SlopeLayer(Art.A.rockLayer), IceLayer() };
             td.alphamapResolution = AlphaRes;
             Steepness = new float[AlphaRes, AlphaRes];
@@ -247,7 +245,10 @@ namespace MarsBloom
                 MacroNoise[y, x] = Fbm(nx * 6f + 31.7f, ny * 6f - 12.3f, 3);
                 var wp = new Vector2(nx * Size, ny * Size);
                 float qd = Vector2.Distance(wp, LakeCenter) / LakeRadius + (Fbm(nx * 40f, ny * 40f, 2) - 0.5f) * 0.12f;
-                IceMask[y, x] = Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.6f, 0.84f, qd)) * (1f - 0.85f * QuarryRoad(wp));
+                // bare ice all down the inner slopes, in patches on the dusty floor, fading out before the rim
+                float slopes = Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.84f, 0.98f, qd));
+                float floorPatch = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.6f, Fbm(nx * 25f, ny * 25f, 3)));
+                IceMask[y, x] = slopes * Mathf.Lerp(floorPatch, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.38f, 0.58f, qd)));
             }
             PaintTerrain(td, 0f);
 
@@ -282,7 +283,7 @@ namespace MarsBloom
                 map[y, x, 1] = rock * (1f - cliffK);
                 map[y, x, 2] = g;
                 map[y, x, 3] = rock * cliffK;
-                // the quarry: its benches and cut faces are bare ice
+                // the ice crater: its slopes are bare ice
                 float ice = IceMask != null ? IceMask[y, x] : 0f;
                 for (int l = 0; l < 4; l++) map[y, x, l] *= 1f - ice;
                 map[y, x, 4] = ice;
@@ -382,134 +383,26 @@ namespace MarsBloom
             }
         }
 
-        // ---------------------------------------------------------- the ice quarry
+        // ---------------------------------------------------------- the ice crater
 
         /// The big crater by the base hides the largest ice lens of Arcadia Planitia (seen by the orbital radar): it is
-        /// why the UN put the lander down here. The UN's robot precursors opened it as a quarry before the crew came:
-        /// the bowl is cut into benches 4 m high down to a deeper central pit, with a haul road going straight down
-        /// from the rim on the base's side (no benches across it, so the rover and the commander can walk down).
-        float Quarry(Vector2 p, float m)
+        /// why the UN put the lander down here. The ice shows on its inner slopes (and in patches on its dusty floor):
+        /// that bare ice is minable, shot with the laser or hit with the pick, and never runs out (IceRock.CraterIce).
+        /// How much ice shows at a point (0..1), from the splatmap's ice mask.
+        public float IceAt(Vector3 p)
         {
-            float qd = Vector2.Distance(p, LakeCenter) / LakeRadius;
-            if (qd >= 0.97f) return m;
-            m -= 10f * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.5f, qd)));         // the central pit
-            float k = Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.72f, 0.97f, qd)) * (1f - QuarryRoad(p));
-            if (k <= 0f) return m;
-            const float step = 4f;
-            float q = m / step, f = Mathf.Floor(q);
-            float bench = (f + Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.7f, 0.97f, q - f))) * step;
-            return Mathf.Lerp(m, bench, k);
+            if (IceMask == null) return 0f;
+            int x = Mathf.Clamp(Mathf.RoundToInt(p.x / Size * (AlphaRes - 1)), 0, AlphaRes - 1);
+            int y = Mathf.Clamp(Mathf.RoundToInt(p.z / Size * (AlphaRes - 1)), 0, AlphaRes - 1);
+            return IceMask[y, x];
         }
 
-        /// 1 on the quarry's haul road (8 m wide, from the rim on the base's side down to the pit), 0 off it.
-        public static float QuarryRoad(Vector2 p)
-        {
-            Vector2 dir = (new Vector2(Center.x, Center.z) - LakeCenter).normalized;
-            Vector2 o = p - LakeCenter;
-            float t = Vector2.Dot(o, dir);
-            if (t < -8f || t > LakeRadius * 1.15f) return 0f;
-            float side = (o - dir * t).magnitude;
-            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(4f, 7f, side));
-        }
-
-        /// The quarry's benches get their cut ice faces: walking out from the centre along 720 rays, wherever the
-        /// ground climbs from one bench to the next a stretch of sculpted wall (Toy.IceWallSculpture) is set at the
-        /// foot of the riser, facing the pit, its top flush with the upper bench; one every ~4.3 m along each bench
-        /// (they overlap), each turned and set back a little.
-        /// The copies are merged into a few meshes (by sector and material); each stretch keeps a box collider and an
-        /// inexhaustible IceRock (the walls are the quarry's ice: lasered or picked straight from the face).
-        void BuildQuarryWalls()
-        {
-            var parent = new GameObject("QuarryWalls").transform;
-            parent.SetParent(Root);
-            const int Variants = Toy.IceWallVariants, Rays = 720, Sectors = 12;
-            const float Step = 4f, Spacing = 4.3f;
-            var meshes = new Mesh[Variants];
-            var mats = new Material[Variants][];
-            for (int v = 0; v < Variants; v++)
-            {
-                var src = Toy.IceWallSculpture(v).Build("Sdf_IceWall", parent, "ice_wall_" + v);
-                meshes[v] = src.GetComponent<MeshFilter>().sharedMesh;
-                mats[v] = src.GetComponent<MeshRenderer>().sharedMaterials;
-                Object.Destroy(src);
-            }
-            var groups = new Dictionary<(int, Material), List<CombineInstance>>();
-            var lastArc = new Dictionary<int, float>();
-            Matrix4x4 inv = parent.worldToLocalMatrix;
-            for (int i = 0; i < Rays; i++)
-            {
-                float th = i * Mathf.PI * 2f / Rays;
-                var dir = new Vector2(Mathf.Cos(th), Mathf.Sin(th));
-                int prev = int.MinValue;
-                for (float r = LakeRadius * 0.1f; r < LakeRadius * 0.97f; r += 0.5f)
-                {
-                    Vector2 p = LakeCenter + dir * r;
-                    float h = Ground(p.x, p.y).y;
-                    int level = Mathf.FloorToInt(h / Step - 0.5f);     // benches lie at whole steps: a riser crosses the half
-                    bool riser = prev != int.MinValue && level > prev;
-                    prev = level;
-                    if (!riser || QuarryRoad(p) > 0.05f) continue;
-                    Vector2 pl = LakeCenter + dir * (r - 3f), ph = LakeCenter + dir * (r + 3f);
-                    float low = Ground(pl.x, pl.y).y, high = Ground(ph.x, ph.y).y;
-                    if (high - low < 2.2f) continue;                   // the benches fade out near the rim
-                    // the foot of the riser: back down towards the pit while the ground is still above the lower bench
-                    float foot = r;
-                    for (int k = 0; k < 14; k++)
-                    {
-                        Vector2 q = LakeCenter + dir * (foot - 0.25f);
-                        if (Ground(q.x, q.y).y <= low + 0.25f) break;
-                        foot -= 0.25f;
-                    }
-                    float faceR = foot + 0.15f;
-                    float arc = th * faceR;
-                    if (lastArc.TryGetValue(level, out float last) && arc - last < Spacing) continue;
-                    lastArc[level] = arc;
-
-                    Vector2 fp = LakeCenter + dir * faceR;
-                    float wallH = high - low + 0.5f;
-                    var pos = new Vector3(fp.x, low - 0.35f, fp.y);
-                    var rot = Quaternion.LookRotation(new Vector3(-dir.x, 0f, -dir.y)) * Quaternion.Euler(0f, R(-7f, 7f), 0f);
-                    pos -= new Vector3(dir.x, 0f, dir.y) * R(0f, 0.35f);          // a ragged line, not a fence
-                    float sx = R(0.95f, 1.1f);
-                    var scale = new Vector3(sx, wallH / Toy.IceWallH, 1f);
-                    int v = rng.Next(Variants);
-                    int sector = Mathf.Min(Sectors - 1, (int)(th / (Mathf.PI * 2f) * Sectors));
-                    var m = inv * Matrix4x4.TRS(pos, rot, scale);
-                    for (int sm = 0; sm < meshes[v].subMeshCount && sm < mats[v].Length; sm++)
-                    {
-                        var key = (sector, mats[v][sm]);
-                        if (!groups.TryGetValue(key, out var list)) groups[key] = list = new List<CombineInstance>();
-                        list.Add(new CombineInstance { mesh = meshes[v], subMeshIndex = sm, transform = m });
-                    }
-                    // the stretch's collider and its ice
-                    var face = new GameObject("IceFace");
-                    face.transform.SetParent(parent, false);
-                    face.transform.SetPositionAndRotation(pos, rot);
-                    var col = face.AddComponent<BoxCollider>();
-                    col.size = new Vector3(Toy.IceWallW * sx, wallH, Toy.IceWallT);
-                    col.center = new Vector3(0f, wallH * 0.5f, -Toy.IceWallT * 0.5f);
-                    IceRock.AddFace(face);
-                }
-            }
-            foreach (var kv in groups)
-            {
-                var mesh = new Mesh { name = "QuarryWall_" + kv.Key.Item2.name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-                mesh.CombineMeshes(kv.Value.ToArray(), true, true);
-                mesh.RecalculateBounds();
-                var g = new GameObject("QuarryWallMesh");
-                g.transform.SetParent(parent, false);
-                g.AddComponent<MeshFilter>().sharedMesh = mesh;
-                g.AddComponent<MeshRenderer>().sharedMaterial = kv.Key.Item2;
-            }
-        }
-
-        /// True inside the quarry's ice (benches and pit), off its haul road.
-        public static bool InQuarry(Vector2 p, float inner = 0.8f) =>
-            Vector2.Distance(p, LakeCenter) < LakeRadius * inner && QuarryRoad(p) < 0.05f;
+        /// True inside the ice crater, within `inner` of its radius.
+        public static bool InIceCrater(Vector2 p, float inner = 0.9f) => Vector2.Distance(p, LakeCenter) < LakeRadius * inner;
 
         static TerrainLayer iceLayer;
 
-        /// The quarry's ice seen from above: blue-white water ice, dust caught in it in drifts and old layers, a net
+        /// The crater's ice seen from above: blue-white water ice, dust caught in it in drifts and old layers, a net
         /// of fine cracks. Procedural and seamless (periodic value noise).
         static TerrainLayer IceLayer()
         {
@@ -557,10 +450,10 @@ namespace MarsBloom
                     var v = new Vector3(-hx * 0.5f, -hy * 0.5f, 1f).normalized;
                     nrm[y * N + x] = new Color(v.x * 0.5f + 0.5f, v.y * 0.5f + 0.5f, v.z * 0.5f + 0.5f, 1f);
                 }
-            var diff = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, name = "QuarryIce" };
+            var diff = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, name = "CraterIce" };
             diff.SetPixels(col);
             diff.Apply(true);
-            var nor = new Texture2D(N, N, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, name = "QuarryIceNormal" };
+            var nor = new Texture2D(N, N, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, name = "CraterIceNormal" };
             nor.SetPixels(nrm);
             nor.Apply(true);
             iceLayer = new TerrainLayer

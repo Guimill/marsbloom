@@ -291,6 +291,8 @@ namespace MarsBloom
             var ray = new Ray(cam.transform.position, cam.transform.forward);
             bool hitSomething = Physics.Raycast(ray, out var hit, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             if (hitSomething) ice = hit.collider.GetComponentInParent<IceRock>();
+            // the bare ice of the crater's slopes: the ground itself is the ice lens
+            if (hitSomething && !ice && hit.collider is TerrainCollider && World.I && World.I.Builder.IceAt(hit.point) > 0.45f) ice = IceRock.CraterIce;
             PlacementHint = ice ? $"{ice.Label}   ·   [clic gauche maintenu] {(laser ? (ice.nitrate ? "désagréger au laser" : "faire fondre au laser") + " " + LaserNames[Mathf.Clamp(lvl, 1, 5)] : "piocher")}"
                                 : laser ? "Vise un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) (portée " + range.ToString("0") + " m)" : "Approche-toi d'un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) et pioche";
 

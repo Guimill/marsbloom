@@ -8,7 +8,7 @@ namespace MarsBloom
     public class IceRock : MonoBehaviour
     {
         public bool nitrate;
-        public string Label => Face ? "Paroi de glace de la carrière — inépuisable"
+        public string Label => Face ? "Glace du cratère — inépuisable"
             : nitrate ? $"Nitrates — {litres:0} kg restants (libèrent du N₂)" : $"Glace — {litres:0} L restants";
         public static readonly List<IceRock> All = new List<IceRock>();
         public float litres, maxLitres;
@@ -16,8 +16,15 @@ namespace MarsBloom
         Vector3 baseScale;
         float sizeK = 1f, punch, shake;
         public float Size { get; private set; }
-        /// A stretch of the ice quarry's wall: the face of the great ice lens, inexhaustible (no shrink, no wobble).
+        /// The bare ice of the crater's slopes: the great ice lens itself, inexhaustible (no shrink, no wobble).
         public bool Face { get; private set; }
+        /// The one stand-in for all of the crater's bare ice (the terrain there is mined through it).
+        public static IceRock CraterIce { get; private set; }
+        /// A boulder scattered in the ice crater (it comes back in the crater when mined out).
+        public bool InCrater { get; private set; }
+
+        public static void SetCraterIce(IceRock r) => CraterIce = r;
+        public void MarkInCrater() => InCrater = true;
 
         public static IceRock AddFace(GameObject go)
         {
@@ -205,6 +212,12 @@ namespace MarsBloom
             // the start (the commander may not go farther than 50 m from the lander before the first ergols)
             for (int i = 0; i < 2; i++) SpawnCluster(world.ShipPos, 22f, 40f, 1);
             EnsureIceNearShip();
+            // the ice crater: its bare slopes (one stand-in for the terrain's ice), boulders of ice here and there
+            var ci = new GameObject("CraterIce");
+            ci.transform.SetParent(parent);
+            ci.transform.position = world.Ground(WorldBuilder.LakeCenter.x, WorldBuilder.LakeCenter.y);
+            IceRock.SetCraterIce(IceRock.AddFace(ci));
+            for (int i = 0; i < 26; i++) SpawnInCrater();
             // nitrate crusts: break them to release nitrogen
             for (int i = 0; i < 8; i++) SpawnCluster(world.ShipPos, 70f, 360f, -1, true);
             SpawnCluster(world.ShipPos, 30f, 50f, 1, true);
@@ -253,8 +266,31 @@ namespace MarsBloom
             return false;
         }
 
+        /// One ice boulder (or a small group) somewhere on the crater's slopes or floor.
+        bool SpawnInCrater()
+        {
+            for (int tries = 0; tries < 25; tries++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f), d = Mathf.Sqrt(Random.value) * WorldBuilder.LakeRadius * 0.88f;
+                float x = WorldBuilder.LakeCenter.x + Mathf.Cos(a) * d, z = WorldBuilder.LakeCenter.y + Mathf.Sin(a) * d;
+                if (world.Normal(x, z).y < 0.72f) continue;
+                int n = Random.Range(1, 3);
+                for (int k = 0; k < n; k++)
+                {
+                    float ox = x + Random.Range(-4f, 4f), oz = z + Random.Range(-4f, 4f);
+                    float sz = Random.Range(1.2f, 2.8f);
+                    var r = IceRock.Spawn(world.Ground(ox, oz) - Vector3.up * 0.2f, parent, sz, false);
+                    r.MarkInCrater();
+                    world.SeatOnSlope(r.transform, ox, oz, sz, 0f, 0.1f, 0.8f, 0f);
+                }
+                return true;
+            }
+            return false;
+        }
+
         public void Respawn(IceRock used, bool nitrate)
         {
+            if (used.InCrater) { SpawnInCrater(); return; }                  // the crater stays strewn with ice
             // still at the start (no ergols made yet): new ice comes back close to the lander
             if (!nitrate && Game.I && !Game.I.Data.suitOnline) { SpawnCluster(world.ShipPos, 22f, 40f, 1); EnsureIceNearShip(); return; }
             SpawnCluster(player ? player.position : used.transform.position, 70f, 230f, 1, nitrate);
