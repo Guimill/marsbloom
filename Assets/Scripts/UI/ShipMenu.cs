@@ -260,7 +260,7 @@ namespace MarsBloom
         void BuildSell()
         {
             header.text = "Musée de Mars — Département des trouvailles";
-            var g = Grid(new Vector2(375, 118), 4,
+            var g = Grid(new Vector2(375, 130), 4,
                 "Vends tes trésors au musée pour gagner des crédits. La <b>première donation</b> de chaque objet est payée <b>double</b> ! " +
                 "Les objets restent dans ton catalogue même après la vente.");
 
@@ -273,10 +273,14 @@ namespace MarsBloom
                 var card = Card(g);
                 Color rc = GameDB.RarityColor[(int)t.rarity];
                 var stripe = UI.Panel(card.transform, "Stripe", rc);
-                stripe.rectTransform.Place(new Vector2(0, 0.5f), Vector2.zero, new Vector2(6, 118));
+                stripe.rectTransform.Place(new Vector2(0, 0.5f), Vector2.zero, new Vector2(6, 130));
+                // the find itself, in 3D (the same picture as in the catalogue)
+                var picBox = UI.Rect("Pic", card.transform);
+                picBox.Place(new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(108f, 108f));
+                DeployView.Pic(picBox, Thumbs.Treasure(t), 2f);
                 var name = UI.Label(card.transform, $"<b>{t.name}</b>  <size=16>x{n}</size>\n<size=15>{UI.Col(GameDB.RarityName[(int)t.rarity], rc)} · {GameDB.CategoryName[(int)t.category]}</size>",
                     18, UI.Text, TextAnchor.UpperLeft);
-                name.rectTransform.Stretch(18, 50, 12, 10);
+                name.rectTransform.Stretch(128, 50, 12, 10);
                 bool first = Game.I.FirstDonation(t.id);
                 int value = t.Value * (first ? 2 : 1);
                 string id = t.id;
@@ -288,7 +292,7 @@ namespace MarsBloom
             if (total == 0)
             {
                 var e = UI.Label(g, "Aucun trésor dans ton sac.\nSuis le scanner et fouille les monticules lumineux !", 22, UI.Dim, TextAnchor.MiddleCenter);
-                UI.Size(e, 375, 118);
+                UI.Size(e, 375, 130);
             }
             else
             {
