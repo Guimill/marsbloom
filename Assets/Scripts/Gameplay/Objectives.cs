@@ -47,20 +47,20 @@ namespace MarsBloom
 
         public static readonly List<Step> Steps = new List<Step>
         {
-            new Step { title = "Plante le drapeau de l'ONU", hint = "Sors du vaisseau, vise le sol martien où tu veux et clic gauche : le drapeau est planté et ton équipement arrive.",
+            new Step { title = "Plante le drapeau de l'ONU", hint = "Sors du vaisseau et plante le drapeau sur le sol martien, où tu veux : ton équipement arrivera.",
                 done = g => g.Data.flagPlanted, reward = 5 },
-            new Step { title = "Fais respirer Mars", hint = "Avec le pistolet à bulles (touche 1), maintiens le clic gauche : chaque coup lâche une bulle d'O₂ (bleue) et une de N₂ (violette).",
+            new Step { title = "Fais respirer Mars", hint = "Le lanceur de bulles lâche des bulles d'O₂ (bleues) et de N₂ (violettes) qui éclatent dans l'atmosphère.",
                 done = g => g.Data.o2 >= 1.3f, reward = 5 },
             new Step { title = "Première mission : extraire de l'eau", hint = "Les blocs de glace bleu-gris, comme des morceaux de comète, contiennent de l'eau. Pioche-les (touche 2). PIP en fera des ergols.",
                 done = g => g.Data.waterMined >= 15f, progress = g => $"{Mathf.Min(15f, g.Data.waterMined):0} / 15 L", target = () => NearestRock(false), reward = 10 },
             new Step { title = "Réceptionne la machine à vapeur", hint = "L'ONU envoie une machine à vapeur qui tourne aux ergols. Va l'accueillir près du vaisseau.",
                 done = g => g.Data.steamDelivered && I && I.player && Vector3.Distance(I.player.position, SteamDelivery.LandingSpot) < 12f,
                 target = () => SteamDelivery.LandingSpot, reward = 10 },
-            new Step { title = "Branche la machine à vapeur", hint = "Une machine ne tourne que branchée au réseau d'ergols. À l'arrière du vaisseau, [E] sur la prise d'ergols pour prendre un câble, tire-le jusqu'à la machine à vapeur et [E] pour la brancher.",
+            new Step { title = "Branche la machine à vapeur", hint = "Une machine ne tourne que branchée au réseau d'ergols. Prends un câble à la prise d'ergols, à l'arrière du vaisseau, et tire-le jusqu'à la machine à vapeur.",
                 done = g => SteamPlugged(), target = () => FuelNetwork.Carrying >= 0 ? SteamDelivery.LandingSpot : FuelNetwork.InletWorld, reward = 10 },
-            new Step { title = "Fais le plein de PIP", hint = "Au terminal du vaisseau, onglet ERGOLS : l'électrolyse change l'eau en ergols. Puis donne 1,5 kg à PIP avec [R] : il te suivra et commandera du matériel avec son antenne.",
+            new Step { title = "Fais le plein de PIP", hint = "Au terminal du vaisseau, onglet ERGOLS : l'électrolyse change l'eau en ergols. Puis donne 1,5 kg à PIP : il te suivra et commandera du matériel avec son antenne.",
                 done = g => g.Data.roverFueled, progress = g => $"{g.Data.hydrogen:0.0} / 1,5 kg d'ergols", target = () => Rover.I ? Rover.I.transform.position : (Vector3?)null, reward = 10 },
-            new Step { title = "Fouille le sol", hint = "Les fossiles sont enfouis, invisibles. Prends le scanner de zone (touche 4), vise le sol et maintiens le clic gauche, relâche : un drapeau marque chaque trouvaille. Maintiens [E] au drapeau.",
+            new Step { title = "Fouille le sol", hint = "Les fossiles sont enfouis, invisibles. Le scanner de zone plante un drapeau sur chaque trouvaille : fouille au drapeau.",
                 done = g => g.Data.treasuresFound >= 1, reward = 10 },
             new Step { title = "Vends au musée", hint = "Dans le vaisseau, le terminal [E] ouvre le musée : un premier don rapporte le double.",
                 done = g => g.Data.donated.Count >= 1, target = Ship, reward = 10 },
@@ -72,7 +72,7 @@ namespace MarsBloom
                 done = g => g.Data.places.Contains("lake"), target = () => PlaceOf("lake"), reward = 20 },
             new Step { title = "Perce la tempête", hint = "Une tempête de poussière entoure la base et cache la plupart des fossiles. Achète les lampes frontales à l'ONU, ou aspire la poussière (aspirateur, touche 3) pour t'y frayer un chemin.",
                 done = g => g.Level("headlamp") > 0 || DustFog.Murk > 0.4f, target = Ship, reward = 10 },
-            new Step { title = "Fouille une épave", hint = "Une colonne de fumée à l'horizon signale une épave. Approche-toi et maintiens [E] pour la fouiller.",
+            new Step { title = "Fouille une épave", hint = "Une colonne de fumée à l'horizon signale une épave. Approche-toi et fouille-la.",
                 done = g => g.Data.searchedWrecks.Count >= 1, reward = 25 },
             new Step { title = "Atteins 1 % d'O₂", hint = "Bulles, algues, bactéries, convertisseurs : tout ce qui transforme le CO₂.",
                 done = g => Pct(g, g.Data.o2) >= 1f, progress = g => $"{Pct(g, g.Data.o2):0.00} / 1 %", reward = 25 },
@@ -202,7 +202,7 @@ namespace MarsBloom
             }
             title.text = $"PROCHAINE ÉTAPE  <size=15><color=#ffffff88>{g.Data.objective + 1}/{Steps.Count}</color></size>\n<size=19><color=#ffffff>{step.title}</color></size>"
                          + (step.progress != null ? $"  <size=16>{UI.Col(step.progress(g), UI.Gold)}</size>" : "");
-            body.text = step.hint;
+            body.text = UI.NoKeys(step.hint);
         }
     }
 }

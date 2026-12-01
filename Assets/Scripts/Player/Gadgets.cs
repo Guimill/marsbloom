@@ -3,47 +3,32 @@ using UnityEngine;
 
 namespace MarsBloom
 {
-    /// SF gadgets: sonar pulse [F], seed cannon (hotbar), autonomous prospecting drones.
+    /// SF gadgets: seed cannon (hotbar), autonomous prospecting drones.
     public class Gadgets : MonoBehaviour
     {
         public static Gadgets I;
         public Camera cam;
-
-        public float SonarCooldown { get; private set; }
-        public float SonarMaxCooldown => 22f - 4f * Game.I.Level("sonar");
-        public float SonarRange => 90f + 70f * Game.I.Level("sonar");
-        public bool HasSonar => Game.I.Level("sonar") > 0;
 
         public int SeedMax => 6 + 5 * Game.I.Level("seedgun");
         public float Seeds { get; private set; } = 6f;
         float fireCooldown;
 
         readonly List<Drone> drones = new List<Drone>();
-        Material sonarMat;
 
         void Awake() => I = this;
 
         void Start()
         {
-            sonarMat = new Material(Art.A.glowMaterial);
-            sonarMat.SetFloat("_Rim", 1f);
-            sonarMat.SetFloat("_Cull", 0f);
             Seeds = SeedMax;
         }
 
         void Update()
         {
             float dt = Time.deltaTime;
-            SonarCooldown = Mathf.Max(0f, SonarCooldown - dt);
             fireCooldown -= dt;
             int lvl = Game.I.Level("seedgun");
             if (lvl > 0) Seeds = Mathf.Min(SeedMax, Seeds + dt / (2.6f - 0.6f * lvl));
 
-            if (!UI.Blocking && Input.GetKeyDown(KeyCode.F))
-            {
-                if (!HasSonar) Game.I.Notify("Achète le Sonar à impulsion au musée pour utiliser [F].", UI.Dim);
-                else if (SonarCooldown <= 0f) Pulse();
-            }
 
             // keep the drone count in sync with the upgrade level
             int want = Game.I.Level("drone");
@@ -53,38 +38,6 @@ namespace MarsBloom
                 drones.Add(d);
                 Game.I.Notify("Drone de prospection activé.", UI.Blue);
             }
-        }
-
-        // ------------------------------------------------------------ sonar
-
-        void Pulse()
-        {
-            SonarCooldown = SonarMaxCooldown;
-            Sfx.Play(Sfx.Sonar, 0.8f, 0f);
-            int found = 0;
-            foreach (var s in DigSite.All)
-                if (Vector3.Distance(s.transform.position, transform.position) <= SonarRange) { s.Reveal(30f); found++; }
-            Game.I.Notify(found > 0 ? $"Sonar : {found} site{(found > 1 ? "s" : "")} révélé{(found > 1 ? "s" : "")}" : "Sonar : aucun site à portée", UI.Green);
-            StartCoroutine(PulseFx());
-        }
-
-        System.Collections.IEnumerator PulseFx()
-        {
-            var shell = Art.Prim(PrimitiveType.Sphere, "SonarPulse", null, sonarMat, transform.position, Vector3.one);
-            Art.NoShadows(shell);
-            var r = shell.GetComponent<Renderer>();
-            var mpb = new MaterialPropertyBlock();
-            Vector3 origin = transform.position + Vector3.up;
-            for (float t = 0f; t < 1.6f; t += Time.deltaTime)
-            {
-                float k = t / 1.6f;
-                shell.transform.position = origin;
-                shell.transform.localScale = Vector3.one * (SonarRange * 2f * Mathf.Sqrt(k));
-                mpb.SetColor("_Color", new Color(0.4f, 3f, 2.6f) * (1f - k));
-                r.SetPropertyBlock(mpb);
-                yield return null;
-            }
-            Destroy(shell);
         }
 
         // ------------------------------------------------------- seed cannon

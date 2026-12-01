@@ -460,7 +460,7 @@ namespace MarsBloom
                     break;
                 default:
                     if (d.id == "bazooka")
-                        ShowBanner("BAZOOKA À BULLES", "Il est dans ta ceinture d'outils : maintiens le clic pour gonfler la bulle, relâche pour la lancer.", UI.Orange);
+                        ShowBanner("BAZOOKA À BULLES", "Il est dans ta ceinture d'outils.", UI.Orange);
                     else Notify($"{d.name} — niveau {Level(d.id)}", d.currency == Currency.Credits ? UI.Orange : UI.Blue);
                     break;
             }

@@ -160,12 +160,12 @@ namespace MarsBloom
             if (!g.Data.flagPlanted)
             {
                 // the first mission alone on screen: the rest of the tutorial comes once the flag stands
-                g.ShowBanner("PREMIÈRE MISSION", "Plante le drapeau de l'ONU sur le sol martien : sors du vaisseau, vise le sol où tu veux et clic gauche.", UI.Blue);
+                g.ShowBanner("PREMIÈRE MISSION", "Sors du vaisseau et plante le drapeau de l'ONU sur le sol martien, où tu veux.", UI.Blue);
                 return;
             }
-            g.ShowBanner("BIENVENUE SUR MARS", "Maintiens le clic gauche : ton pistolet à bulles tire à chaque coup une bulle d'O₂ et une de N₂, qui éclatent dans l'atmosphère.", UI.Orange);
+            g.ShowBanner("BIENVENUE SUR MARS", "Ton lanceur lâche des bulles d'O₂ et de N₂, qui éclatent dans l'atmosphère.", UI.Orange);
             // (the water mission is now explained by PIP, the rover)
-            g.ShowBanner("FOUILLE LE SOL", "Les fossiles sont enfouis : le scanner de zone (touche 4) les marque d'un drapeau, puis maintiens [E] au drapeau.", UI.Gold);
+            g.ShowBanner("FOUILLE LE SOL", "Les fossiles sont enfouis : le scanner de zone les marque d'un drapeau, il ne reste qu'à fouiller.", UI.Gold);
             g.ShowBanner("TON VAISSEAU", "Monte la rampe pour entrer dans le vaisseau : ta collection y est exposée et le terminal ouvre le musée et l'ONU.", UI.Blue);
             g.ShowBanner("ORDRES DE MISSION", "Ta prochaine étape est en haut à droite. Les contrats de l'ONU sont dans le carnet [J].", UI.Gold);
         }

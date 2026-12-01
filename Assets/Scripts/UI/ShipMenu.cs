@@ -452,7 +452,7 @@ namespace MarsBloom
                 case "vacuum_up": return Thumbs.Tool("tool_vacuum");
                 case "seedgun": return Thumbs.Tool("tool_seedgun");
                 case "excavator": return Thumbs.Tool("tool_icepick");
-                case "scanner": case "sonar": return Thumbs.ForSlot(ToolBelt.ScanTool);
+                case "scanner": return Thumbs.ForSlot(ToolBelt.ScanTool);
                 case "drone": return Thumbs.Drone();
                 case "suit": case "jetpack": case "jet_tank": case "headlamp": return Thumbs.Suit(Suits.Worn);
                 case "rover_boost": return Thumbs.Machine(GameDB.Item(LunarRover.Id));
@@ -489,7 +489,7 @@ namespace MarsBloom
             var tag = UI.Label(card.transform, d.currency == Currency.Credits ? "MUSÉE" : "ONU", 13, accent, TextAnchor.UpperRight, FontStyle.Bold);
             tag.font = Codex.Mono;
             tag.rectTransform.Stretch(20, 160, 14, 14);
-            var desc = UI.Label(card.transform, $"{d.desc}\n<size=15>{UI.Col(status, UI.Dim)}</size>", 16, new Color(1, 1, 1, 0.8f), TextAnchor.UpperLeft);
+            var desc = UI.Label(card.transform, $"{UI.NoKeys(d.desc)}\n<size=15>{UI.Col(status, UI.Dim)}</size>", 16, new Color(1, 1, 1, 0.8f), TextAnchor.UpperLeft);
             desc.rectTransform.Stretch(x0, 56, 14, 46);
 
             bool can = Game.I.CanBuy(d, out string reason);

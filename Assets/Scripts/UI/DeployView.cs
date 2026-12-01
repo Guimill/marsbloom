@@ -90,7 +90,7 @@ namespace MarsBloom
             status = UI.Label(root, "", 21, UI.Text, TextAnchor.LowerCenter, FontStyle.Bold);
             status.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(860f, 30f));
             status.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.8f);
-            var keys = Codex.TsoLine(root, "CLIC G=COMMANDER ICI   TAB=MACHINE SUIVANTE   R=PIVOTER   ZQSD=DÉPLACER   CLIC D=TOURNER   MOLETTE=ZOOM   ÉCHAP=TERMINAL", 16);
+            var keys = Codex.TsoLine(root, "", 16);           // (no key help: the players find out)
             keys.alignment = TextAnchor.MiddleCenter;
             keys.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(1500f, 24f));
             mpb = new MaterialPropertyBlock();
@@ -410,7 +410,7 @@ namespace MarsBloom
             fileName.text = d.name;
             fileEffect.text = EffectText(d);
             fileEffect.color = d.color;
-            fileDesc.text = d.desc;
+            fileDesc.text = UI.NoKeys(d.desc);
             fileGlow.color = new Color(d.color.r, d.color.g, d.color.b, 0.07f);
             var spec = Toy.Capsules[v];
             capsuleName.text = $"CAPSULE\n{spec.name.ToUpperInvariant()}\n<color=#ffffff70>{spec.H:0.#} M · {spec.petals} PÉTALES</color>";

@@ -605,6 +605,21 @@ namespace MarsBloom
                 return;
             }
 
+            // in the lander's cabin the tools stay holstered: only the interactions (terminal, bed, the ramp...)
+            if (ShipInterior.I && ShipInterior.I.Inside)
+            {
+                if (viewRoot) viewRoot.gameObject.SetActive(false);
+                if (beam) beam.gameObject.SetActive(false);
+                if (bazookaBlowing) { bazookaBlowing = false; bazookaCool = 0.3f; }
+                CannonIdle();
+                if (AreaScanner.I) AreaScanner.I.Tick(false, cam);
+                if (vacuumFx) { var vem0 = vacuumFx.emission; vem0.rateOverTime = 0f; }
+                if (suckLoop) suckLoop.volume = Mathf.MoveTowards(suckLoop.volume, 0f, Time.deltaTime * 4f);
+                PlacementHint = "";
+                Interaction();
+                return;
+            }
+
             for (int i = 0; i < Mathf.Min(9, Slots.Count); i++)
                 if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { Selected = i; Sfx.Play(Sfx.Click, 0.5f); }
             float wheel = Input.mouseScrollDelta.y;

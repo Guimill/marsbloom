@@ -124,7 +124,6 @@ namespace MarsBloom
             enteredAt = Time.time;
             Sfx.Play(Sfx.Clink, 0.5f, 0.1f);
             if (motorSound == null) motorSound = Sfx.Loop3D(Sfx.JetLoop, transform, 0f, 120f);
-            Game.I.Notify("Au volant : [Z] avancer, [S] freiner puis reculer, [Q/D] tourner, [Espace] sauter (jetpack), [E] descendre.", UI.Text);
         }
 
         void Unplug(string why)
@@ -427,7 +426,7 @@ namespace MarsBloom
             {
                 Color c = S.fuel < MaxFuel * 0.15f ? UI.Red : new Color(1f, 0.78f, 0.45f);
                 return $"ROVER  {Mathf.Abs(speed) * 3.6f:0} km/h   ·   " + UI.Col($"ergols {S.fuel:0.00} / {MaxFuel:0} kg", c)
-                       + "   ·   [Z] avancer  [S] freiner / reculer  [Q/D] tourner  [Espace] sauter  [E] descendre";
+;
             }
         }
     }

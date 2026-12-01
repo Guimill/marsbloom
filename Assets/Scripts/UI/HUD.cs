@@ -343,6 +343,7 @@ namespace MarsBloom
 
         public void Push(string msg, Color c)
         {
+            msg = UI.NoKeys(msg);
             var t = UI.Label(feed, "› " + msg, 16, c);
             int lines = Mathf.Max(1, Mathf.CeilToInt(System.Text.RegularExpressions.Regex.Replace(msg, "<.*?>", "").Length / 42f));
             UI.Size(t, 380, 21 * lines + 2);
@@ -430,19 +431,17 @@ namespace MarsBloom
             if (p == "" && FuelNetwork.Carrying >= 0)
             {
                 float len = FuelNetwork.CarryLength;
-                p = UI.Col($"CÂBLE EN MAIN  {len:0} / {FuelNetwork.Range:0} m", len > FuelNetwork.Range ? UI.Red : new Color(1f, 0.78f, 0.45f))
-                    + "   ·   vise une machine et [E] pour la brancher   ·   [R] lâcher";
+                p = UI.Col($"CÂBLE EN MAIN  {len:0} / {FuelNetwork.Range:0} m", len > FuelNetwork.Range ? UI.Red : new Color(1f, 0.78f, 0.45f));
             }
             // no tool hints at all (no hand-holding): only the [E] prompt of what you are looking at.
             // One exception, once per game: the UN flag of the first mission says where it can go.
             if (p == "" && belt.SelectedId == ToolBelt.FlagTool) p = belt.PlacementHint;
-            prompt.text = p;
+            prompt.text = UI.NoKeys(p);
             holdBack.gameObject.SetActive(belt.HoldProgress > 0f);
             UI.SetFill(holdFill, belt.HoldProgress);
 
             // the scanner, the signal, wrecks and gas clouds are shown on the minimap (blips, coloured arrows)
-            var gad = Gadgets.I;
-            scanner.text = gad.HasSonar ? (gad.SonarCooldown <= 0f ? "[F] SONAR PRÊT" : $"Sonar  {Mathf.CeilToInt(gad.SonarCooldown)} s") : "";
+            scanner.text = "";
 
             var motor = belt.GetComponent<PlayerMotor>();
             UpdateSuitGauge(motor);

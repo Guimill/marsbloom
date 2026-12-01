@@ -87,7 +87,7 @@ namespace MarsBloom
             Sfx.Play(Sfx.Fanfare, 0.45f, 0f);
             Juice.Shake(0.05f, 0.2f);
             Say("Glou-glou-bip ! Réservoirs pleins ! Je te suis, commandant.");
-            Say("Et mon antenne est en ligne : appuie sur [R] face à moi pour commander du matériel, où que tu sois.");
+            Say("Et mon antenne est en ligne : face à moi, tu peux commander du matériel où que tu sois.");
             mode = Mode.Following;
         }
 
@@ -228,7 +228,7 @@ namespace MarsBloom
             Say("Mauvaise nouvelle : mes réservoirs d'ergols sont vides. Je reste garé ici, au pied de la rampe.");
             Say("Bonne nouvelle : l'ONU nous envoie une machine à vapeur dès qu'on aura de quoi la faire tourner.");
             if (!Game.I.Data.flagPlanted)
-                Say("Mais d'abord, la tradition : plante le drapeau de l'ONU dehors, où tu veux. Vise le sol et clic gauche !");
+                Say("Mais d'abord, la tradition : plante le drapeau de l'ONU dehors, où tu veux !");
             else
                 Say("Première mission : extraire de l'eau ! Pioche les blocs de glace bleu-gris (touche 2). Je la transformerai en ergols.");
         }
@@ -526,6 +526,7 @@ namespace MarsBloom
         /// Queues a line; a line already on screen or waiting is not queued twice (no more parrot loops).
         public void Say(string s)
         {
+            s = UI.NoKeys(s);
             if (s == current || lines.Contains(s) || lines.Count >= 6) return;
             lines.Enqueue(s);
         }

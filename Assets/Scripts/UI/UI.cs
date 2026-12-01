@@ -183,5 +183,35 @@ namespace MarsBloom
 
         public static string Hex(Color c) => ColorUtility.ToHtmlStringRGB(c);
         public static string Col(string s, Color c) => $"<color=#{Hex(c)}>{s}</color>";
+
+        // ---- no key hints: the players find out which key does what by themselves. Every shown text goes through
+        // NoKeys, which strips the key tokens ("[E]", "[clic gauche maintenu]", "(touche 2)", "ZQSD") and tidies up.
+        static readonly System.Text.RegularExpressions.Regex[] keyBits =
+        {
+            new System.Text.RegularExpressions.Regex(@"\s*\((?:[^()]*?,\s*)?touches?\s+[^)]*\)"),
+            new System.Text.RegularExpressions.Regex(@",?\s*touches?\s+\d+"),
+            new System.Text.RegularExpressions.Regex(@"\s*\[[^\]\n]{1,28}\]"),
+            new System.Text.RegularExpressions.Regex(@"\s*\bZQSD(?:\s*/\s*WASD)?\b"),
+        };
+        static readonly System.Text.RegularExpressions.Regex sepRun = new System.Text.RegularExpressions.Regex(@"(?:\s*·\s*){2,}");
+        static readonly System.Text.RegularExpressions.Regex sepEnds = new System.Text.RegularExpressions.Regex(@"^\s*·\s*|\s*[·—:]\s*$");
+        static readonly System.Text.RegularExpressions.Regex dashSep = new System.Text.RegularExpressions.Regex(@"\s*—\s*·\s*");
+        static readonly System.Text.RegularExpressions.Regex spaces = new System.Text.RegularExpressions.Regex(@"[ ]{2,}");
+        static readonly System.Text.RegularExpressions.Regex beforePunct = new System.Text.RegularExpressions.Regex(@" +([,.;!?)])");
+
+        public static string NoKeys(string s)
+        {
+            if (string.IsNullOrEmpty(s) || (s.IndexOf('[') < 0 && s.IndexOf("touche", StringComparison.Ordinal) < 0 && s.IndexOf("ZQSD", StringComparison.Ordinal) < 0)) return s;
+            foreach (var r in keyBits) s = r.Replace(s, "");
+            s = dashSep.Replace(s, " — ");
+            s = sepRun.Replace(s, " · ");
+            s = s.Replace("()", "");
+            s = spaces.Replace(s, " ");
+            s = beforePunct.Replace(s, "$1");
+            s = s.Replace(" · ", "   ·   ");
+            var lines = s.Split('\n');
+            for (int i = 0; i < lines.Length; i++) lines[i] = sepEnds.Replace(lines[i], "");
+            return string.Join("\n", lines).Trim();
+        }
     }
 }

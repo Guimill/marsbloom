@@ -378,7 +378,7 @@ namespace MarsBloom
             Txt(file, isDone ? UI.Col("ACCOMPLIE", UI.Green) + (sel < d.objectiveSols.Count ? $"  <color=#ffffff60>· sol {d.objectiveSols[sel]}</color>" : "")
                              : isNow ? UI.Col("EN COURS", Amber) : UI.Col("À VENIR", Faint), 16, UI.Text, new Vector2(24f, -62f), new Vector2(760f, 22f), TextAnchor.UpperLeft, FontStyle.Bold);
             Txt(file, s2.title, 34, UI.Text, new Vector2(24f, -92f), new Vector2(770f, 50f), TextAnchor.UpperLeft, FontStyle.Bold);
-            Txt(file, s2.hint, 20, new Color(1f, 1f, 1f, 0.85f), new Vector2(24f, -150f), new Vector2(770f, 170f));
+            Txt(file, UI.NoKeys(s2.hint), 20, new Color(1f, 1f, 1f, 0.85f), new Vector2(24f, -150f), new Vector2(770f, 170f));
             float y = -340f;
             if (isNow && s2.progress != null)
             {
@@ -590,7 +590,7 @@ namespace MarsBloom
             Txt(file, UI.Col(en.group, gIdx >= 0 ? Lexicon.GroupColors[gIdx] : Amber) + (en.owned() ? "   " + UI.Col(en.id.StartsWith("tool:") ? "POSSÉDÉ" : en.id.StartsWith("machine:") ? "INSTALLÉ" : "EN SERVICE", Cyan) : ""),
                 15, UI.Text, new Vector2(24f, -360f), new Vector2(fw - 48f, 22f), TextAnchor.UpperLeft, FontStyle.Bold);
             Txt(file, en.name, 28, UI.Text, new Vector2(24f, -384f), new Vector2(fw - 48f, 40f), TextAnchor.UpperLeft, FontStyle.Bold);
-            Txt(file, en.lore, 17, new Color(1f, 1f, 1f, 0.8f), new Vector2(24f, -430f), new Vector2(fw - 48f, 196f));
+            Txt(file, UI.NoKeys(en.lore), 17, new Color(1f, 1f, 1f, 0.8f), new Vector2(24f, -430f), new Vector2(fw - 48f, 196f));
             HLine(file.transform, -640f, Line, 1f, false, 22f);
             float y = -652f;
             foreach (var (label, value) in en.stats())

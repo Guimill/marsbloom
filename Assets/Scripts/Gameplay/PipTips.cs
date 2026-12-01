@@ -87,7 +87,7 @@ namespace MarsBloom
                     $"« {kv.Key.def.name} » ne fait rien : la machine n'est pas branchée ! Prends un câble à la prise sous le vaisseau [E] et branche-la [E].")) return;
             foreach (var m in Machine.All)
                 if (m && !m.Living && m.def != null && !m.def.network && m.record.dust > 0.35f && Tip("dusty",
-                    $"« {m.def.name} » est couverte de poussière : la machine produit moins. Maintiens [E] dessus pour la nettoyer.")) return;
+                    $"« {m.def.name} » est couverte de poussière : la machine produit moins. Nettoie-la.")) return;
             if (D.suitOnline && D.hydrogen < 0.5f && Machine.All.Count > 2 && Tip("ergols_low",
                 "Les réserves d'ergols du vaisseau sont presque vides ! Rapporte de la glace et fais l'électrolyse au terminal (onglet ERGOLS·EAU).")) return;
             if (D.rover.has && D.rover.fuel < 0.05f && Tip("rover_dry",

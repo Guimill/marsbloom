@@ -197,7 +197,6 @@ namespace MarsBloom
             }
             Item(column, HasProgress ? "Nouvelle partie" : "Commencer", OnStart);
             Item(column, "Options", () => OpenPanel(BuildOptions));
-            Item(column, "Commandes", () => OpenPanel(BuildControls));
             Item(column, "Crédits", () => OpenPanel(BuildCredits));
             Item(column, "Quitter", Quit);
 
