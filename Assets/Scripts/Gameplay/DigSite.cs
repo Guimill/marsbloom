@@ -244,8 +244,8 @@ namespace MarsBloom
         public static DigSiteSpawner I;
         [System.NonSerialized] public WorldBuilder world;
         public Transform player;
-        public int count = 60;
-        const int NearShip = 10;          // always this many within ~100 m of the lander
+        public int count = 130;
+        const int NearShip = 20;          // always this many within ~100 m of the lander
         Transform parent;
 
         void Awake() => I = this;
