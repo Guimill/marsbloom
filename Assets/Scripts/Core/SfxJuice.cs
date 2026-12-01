@@ -128,7 +128,7 @@ namespace MarsBloom
                 while (gritTimer <= 0f)
                 {
                     gritTimer += Random.Range(0.4f, 1.6f) / (2f + 26f * grit);
-                    if (Random.value < 0.06f * grit) PlayPitched(Pebble, Random.Range(0.15f, 0.35f) * grit, Random.Range(0.8f, 1.25f));
+                    if (Random.value < 0.06f * grit) PlayPitched(Pebble, Random.Range(0.25f, 0.5f) * grit, Random.Range(0.85f, 1.2f));
                     else PlayPitched(Grit[Random.Range(0, Grit.Length)], Random.Range(0.04f, 0.16f) * (0.4f + 0.6f * grit), Random.Range(0.85f, 1.3f));
                 }
             }
@@ -172,33 +172,45 @@ namespace MarsBloom
             return Make(trimmed);
         }
 
-        /// A grain of dust on the visor: a tiny glassy tick.
+        /// A grain of dust on the visor: a tiny dry snap (a click of bright noise, a glint of glass ringing for a few
+        /// milliseconds) - no tone to it, or it would plop like a pebble in water.
         static AudioClip GritClip(System.Random rng)
         {
-            float dur = 0.035f, f = 3000f + (float)rng.NextDouble() * 4000f;
+            float dur = 0.022f, f = 6000f + (float)rng.NextDouble() * 4000f;
             int n = (int)(dur * SR);
             var d = new float[n];
+            float lp = 0f;
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)SR;
-                d[i] = (((float)rng.NextDouble() * 2f - 1f) * Mathf.Exp(-t * 2500f) * 0.6f + Mathf.Sin(2f * Mathf.PI * f * t) * Mathf.Exp(-t * 320f) * 0.5f);
+                float w = (float)rng.NextDouble() * 2f - 1f;
+                lp += (w - lp) * 0.3f;
+                float hp = w - lp;                                         // only the bright part of the noise
+                d[i] = hp * Mathf.Exp(-t * 1800f) * 0.9f + Mathf.Sin(2f * Mathf.PI * f * t) * Mathf.Exp(-t * 700f) * 0.25f;
             }
             return Make(d);
         }
 
-        /// A little pebble on the helmet: a hard "tok", the glass ringing a moment.
+        /// A little pebble on the helmet: a mini crack - a sharp snap of bright noise, a tiny bounce right after,
+        /// and the visor's hard shell ringing high for a few hundredths of a second.
         static AudioClip PebbleClip()
         {
-            float dur = 0.12f;
+            float dur = 0.08f;
             int n = (int)(dur * SR);
             var d = new float[n];
             var rng = new System.Random(57);
+            float[] ring = { 4300f, 6150f, 8400f, 11200f };
+            float lp = 0f;
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)SR;
-                float tok = Mathf.Sin(2f * Mathf.PI * 1450f * t) * Mathf.Exp(-t * 70f) + Mathf.Sin(2f * Mathf.PI * 3900f * t) * Mathf.Exp(-t * 140f) * 0.4f;
-                float click = t < 0.003f ? ((float)rng.NextDouble() * 2f - 1f) * (1f - t / 0.003f) : 0f;
-                d[i] = (tok * 0.55f + click * 0.6f);
+                float w = (float)rng.NextDouble() * 2f - 1f;
+                lp += (w - lp) * 0.25f;
+                float hp = w - lp;
+                float snap = hp * (Mathf.Exp(-t * 450f) + (t > 0.006f ? 0.45f * Mathf.Exp(-(t - 0.006f) * 900f) : 0f));
+                float shell = 0f;
+                for (int k = 0; k < ring.Length; k++) shell += Mathf.Sin(2f * Mathf.PI * ring[k] * t + k) * Mathf.Exp(-t * (180f + 90f * k)) / (1f + k * 0.5f);
+                d[i] = Mathf.Clamp(snap * 0.95f + shell * 0.22f, -1f, 1f);
             }
             return Make(d);
         }
