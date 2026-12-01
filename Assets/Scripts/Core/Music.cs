@@ -39,7 +39,7 @@ namespace MarsBloom
             switch (layer)
             {
                 case 0: return 1f;
-                case 1: return Mathf.Lerp(1f, 0.08f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.05f, 0.75f, k)));
+                case 1: return Mathf.Lerp(1.7f, 0.12f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.05f, 0.75f, k)));     // loud on the dead planet
                 case 2: return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.6f, k));
                 default: return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.95f, k));
             }

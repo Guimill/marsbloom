@@ -9,7 +9,10 @@ namespace MarsBloom
     public static partial class Sfx
     {
         public static AudioClip Blop, CableTake, CablePlug, CableUnplug, Alarm, ChargeLoop, ChargeDone, ServoLoop;
-        public static AudioClip[] Keys, Chirps;
+        public static AudioClip[] Keys, Chirps, Grit;
+        public static AudioClip GasLoop, Pebble;
+        static AudioSource dustSrc, gasSrc;
+        static float gritTimer;
 
         // pitched one-shots need sources of their own (the shared one has a single pitch)
         static AudioSource[] pool;
@@ -35,6 +38,17 @@ namespace MarsBloom
             ChargeLoop = ChargeLoopClip();
             ChargeDone = Arp(new[] { 783.99f, 1046.5f, 1567.98f }, 0.07f, 0.2f);
             ServoLoop = ServoClip();
+            GasLoop = GasLoopClip();
+            Grit = new AudioClip[6];
+            var grng = new System.Random(91);
+            for (int i = 0; i < Grit.Length; i++) Grit[i] = GritClip(grng);
+            Pebble = PebbleClip();
+            dustSrc = host.AddComponent<AudioSource>();
+            dustSrc.clip = WindLoop; dustSrc.loop = true; dustSrc.playOnAwake = false; dustSrc.spatialBlend = 0f; dustSrc.volume = 0f; dustSrc.pitch = 0.8f;
+            dustSrc.Play();
+            gasSrc = host.AddComponent<AudioSource>();
+            gasSrc.clip = GasLoop; gasSrc.loop = true; gasSrc.playOnAwake = false; gasSrc.spatialBlend = 0f; gasSrc.volume = 0f;
+            gasSrc.Play();
             Chirps = new AudioClip[8];
             var rng = new System.Random(77);
             for (int i = 0; i < Chirps.Length; i++) Chirps[i] = ChirpClip(rng);
@@ -84,9 +98,110 @@ namespace MarsBloom
             }
             chargeWant = 0f;
             Music.Tick(hostGo);
+            Weather(dt);
+        }
+
+        /// What the air sounds like where the commander stands: inside the dust wall round the base (or a dust storm) a
+        /// howling wind and grains of dust and little pebbles ticking on the helmet, the faster the thicker it is;
+        /// inside a gas cloud a thick bubbling hiss. Muffled in the lander's cabin.
+        static void Weather(float dt)
+        {
+            var cam = Camera.main;
+            bool cabin = ShipInterior.I && ShipInterior.I.Inside;
+            bool live = cam && Game.I && !UI.Title && !UI.Cinematic;
+            float murk = live ? DustFog.Murk : 0f;
+            float storm = live && EventDirector.I ? EventDirector.I.Storm : 0f;
+            float gas = 0f;
+            if (live && !cabin) gas = Mathf.Clamp01(GasCloud.FogAt(cam.transform.position, out _, out _) * 1.3f);
+            float muffle = cabin ? 0.12f : 1f;
+            if (dustSrc)
+            {
+                dustSrc.volume = Mathf.MoveTowards(dustSrc.volume, murk * 0.55f * muffle, dt * 0.8f);
+                dustSrc.pitch = Mathf.MoveTowards(dustSrc.pitch, 0.75f + 0.25f * murk, dt * 0.3f);
+            }
+            if (gasSrc) gasSrc.volume = Mathf.MoveTowards(gasSrc.volume, gas * 0.5f, dt * 0.8f);
+            // the grains on the visor: a patter that thickens with the dust, now and then a pebble
+            float grit = cabin ? 0f : Mathf.Max(murk, storm);
+            if (grit > 0.05f)
+            {
+                gritTimer -= dt;
+                while (gritTimer <= 0f)
+                {
+                    gritTimer += Random.Range(0.4f, 1.6f) / (2f + 26f * grit);
+                    if (Random.value < 0.06f * grit) PlayPitched(Pebble, Random.Range(0.15f, 0.35f) * grit, Random.Range(0.8f, 1.25f));
+                    else PlayPitched(Grit[Random.Range(0, Grit.Length)], Random.Range(0.04f, 0.16f) * (0.4f + 0.6f * grit), Random.Range(0.85f, 1.3f));
+                }
+            }
         }
 
         // ------------------------------------------------------------------ the clips
+
+        /// Inside a gas cloud (loops): a thick, dark hiss, bubbling here and there, a slow heavy throb.
+        static AudioClip GasLoopClip()
+        {
+            const float dur = 4f;
+            int n = (int)(dur * SR), fade = SR / 4;
+            var d = new float[n];
+            var rng = new System.Random(31);
+            float y = 0f, y2 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR;
+                y += ((float)rng.NextDouble() * 2f - 1f - y) * 0.18f;
+                y2 += (y - y2) * 0.35f;
+                float throb = 0.7f + 0.3f * Mathf.Sin(2f * Mathf.PI * 0.75f * t);
+                d[i] = y2 * 0.9f * throb;
+            }
+            // the bubbling: little low blips rising in pitch
+            for (int b = 0; b < 26; b++)
+            {
+                int s0 = rng.Next(n);
+                float f0 = 110f + (float)rng.NextDouble() * 160f, amp = 0.15f + (float)rng.NextDouble() * 0.2f;
+                float ph = 0f;
+                for (int i = 0; i < (int)(0.09f * SR); i++)
+                {
+                    float t = i / (float)SR;
+                    ph += 2f * Mathf.PI * f0 * (1f + 3f * t) / SR;
+                    d[(s0 + i) % n] += Mathf.Sin(ph) * Mathf.Exp(-t * 35f) * Mathf.Min(1f, t / 0.004f) * amp;
+                }
+            }
+            for (int i = 0; i < fade; i++) { float k = i / (float)fade; d[i] = d[i] * k + d[n - fade + i] * (1f - k); }
+            var trimmed = new float[n - fade];
+            System.Array.Copy(d, trimmed, n - fade);
+            for (int i = 0; i < trimmed.Length; i++) trimmed[i] = Mathf.Clamp(trimmed[i] * 0.6f, -1f, 1f);
+            return Make(trimmed);
+        }
+
+        /// A grain of dust on the visor: a tiny glassy tick.
+        static AudioClip GritClip(System.Random rng)
+        {
+            float dur = 0.035f, f = 3000f + (float)rng.NextDouble() * 4000f;
+            int n = (int)(dur * SR);
+            var d = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR;
+                d[i] = (((float)rng.NextDouble() * 2f - 1f) * Mathf.Exp(-t * 2500f) * 0.6f + Mathf.Sin(2f * Mathf.PI * f * t) * Mathf.Exp(-t * 320f) * 0.5f);
+            }
+            return Make(d);
+        }
+
+        /// A little pebble on the helmet: a hard "tok", the glass ringing a moment.
+        static AudioClip PebbleClip()
+        {
+            float dur = 0.12f;
+            int n = (int)(dur * SR);
+            var d = new float[n];
+            var rng = new System.Random(57);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR;
+                float tok = Mathf.Sin(2f * Mathf.PI * 1450f * t) * Mathf.Exp(-t * 70f) + Mathf.Sin(2f * Mathf.PI * 3900f * t) * Mathf.Exp(-t * 140f) * 0.4f;
+                float click = t < 0.003f ? ((float)rng.NextDouble() * 2f - 1f) * (1f - t / 0.003f) : 0f;
+                d[i] = (tok * 0.55f + click * 0.6f);
+            }
+            return Make(d);
+        }
 
         /// "Blop": a rounded tone dropping fast, a soft attack and a touch of wet click.
         static AudioClip BlopClip()
