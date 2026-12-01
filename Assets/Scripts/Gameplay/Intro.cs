@@ -17,8 +17,6 @@ namespace MarsBloom
             UI.UpdateCursor();
             var lander = Ship.Root;
             Vector3 final = lander.position;
-            var camp = GameObject.Find("Camp");
-            if (camp) camp.SetActive(false);
             var terminal = lander.Find("Terminal");
             var airlock = lander.Find("AirlockModule");
             if (terminal) terminal.gameObject.SetActive(false);
@@ -95,7 +93,6 @@ namespace MarsBloom
             Destroy(dust.gameObject, 8f);
             Sfx.Play(Sfx.Thud, 1f, 0f);
             for (int i = 0; i < 12; i++) { cam.position += Random.insideUnitSphere * 0.25f * (1f - i / 12f); yield return null; }
-            if (camp) camp.SetActive(true);
             if (terminal) terminal.gameObject.SetActive(true);
             if (airlock) airlock.gameObject.SetActive(true);
 

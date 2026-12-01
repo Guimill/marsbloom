@@ -294,7 +294,6 @@ namespace MarsBloom
                 Data.reportTimer = ReportInterval;
                 int grant = Mathf.RoundToInt(Data.producedO2 * 2f + Data.producedN2 * 0.8f + Data.producedHeat * 10f + Data.producedH2O * 0.5f);
                 Data.producedO2 = Data.producedN2 = Data.producedHeat = Data.producedH2O = 0f;
-                grant = Mathf.RoundToInt(grant * (1f + 0.1f * Level("camp")));
                 if (grant > 0)
                 {
                     Data.subsidies += grant;

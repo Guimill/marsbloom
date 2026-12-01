@@ -44,7 +44,6 @@ namespace MarsBloom
         void Awake()
         {
             Art.Reset();
-            CampUnlocker.Reset();
             Art.A = this;
             UI.Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             UI.Rounded = uiSprite;
@@ -176,7 +175,6 @@ namespace MarsBloom
             gameObject.AddComponent<HelmetView>();          // the helmet's visor frames the view, the HUD is on its glass
             Rover.Spawn(player.transform);
             Preload.All();             // every coded model built now, at launch (nothing left to build in game)
-            gameObject.AddComponent<CampUnlocker>();
 
             gameCam = cam;
             gameHead = head;

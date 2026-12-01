@@ -58,14 +58,13 @@ namespace MarsBloom
 
         ModelLibrary Lib => ModelLibrary.Current;
 
-        /// Scanned boulders, petrified trunks and camp props from the model library.
+        /// Scanned boulders and petrified trunks from the model library (no camp round the lander).
         void BuildDecor()
         {
             var lib = Lib;
             if (!lib) return;
             var parent = new GameObject("Decor").transform;
             parent.SetParent(Root);
-            Vector2 c = new Vector2(Center.x, Center.z);
 
             for (int i = 0; lib.rocks.Count > 0 && i < 95; i++)
             {
@@ -87,28 +86,6 @@ namespace MarsBloom
                     Quaternion.identity, 0.01f);
                 SeatOnSlope(trunk, x, z, 0.5f, R(0f, 360f), 0.2f, 0.6f, 0f);
                 ModelFit.AddBoxCollider(trunk, 0.6f);
-            }
-
-            // Camp: props in a ring around the lander, leaving the ramp side (-Z) clear.
-            var camp = new GameObject("Camp").transform;
-            camp.SetParent(parent);
-            int campCount = Mathf.Min(16, lib.campProps.Count);
-            for (int i = 0; i < campCount; i++)
-            {
-                float ang = Mathf.Lerp(40f, 320f, i / Mathf.Max(1f, campCount - 1f)) + R(-6f, 6f);
-                float rad = R(9f, 16f);
-                Vector3 off = Quaternion.Euler(0f, ang + 180f, 0f) * Vector3.forward * rad;
-                var prefab = lib.campProps[i % lib.campProps.Count];
-                string n = prefab.name.ToLowerInvariant();
-                float h = n.Contains("hangar") ? 4f : n.Contains("structure") ? 3.2f : n.Contains("wireless") ? 2.6f
-                    : n.Contains("flood") ? 2.6f : n.Contains("large") ? 1.8f : n.Contains("generator") ? 1.1f
-                    : n.Contains("instrument") ? 1.3f : n.Contains("container") ? 1.1f : 1f;
-                var prop = ModelFit.Spawn(prefab, camp, h, true, Quaternion.Euler(0f, R(0f, 360f), 0f));
-                prop.position = Ground(ShipPos.x + off.x, ShipPos.z + off.z);
-                ModelFit.AddBoxCollider(prop, 0.9f);
-                // Camp props are hidden until the "base extension" upgrade reaches their tier.
-                int tier = 1 + Mathf.Min(2, i * 3 / Mathf.Max(1, campCount));
-                CampUnlocker.Register(prop.gameObject, tier);
             }
         }
 

@@ -458,7 +458,6 @@ namespace MarsBloom
                 case "rover_boost": return Thumbs.Machine(GameDB.Item(LunarRover.Id));
                 case "fertiliser": return Thumbs.Machine(GameDB.Item("tree"));
                 case "catalyst": return Thumbs.Machine(GameDB.Item("converter"));
-                case "camp": return Thumbs.Capsule(1);
                 default: return null;
             }
         }

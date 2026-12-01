@@ -155,9 +155,6 @@ namespace MarsBloom
                 desc = "Tire des capsules de graines OGM conçues par l'ONU pour Mars : résistantes au froid, aux UV et au sol salé, elles germent dans le régolithe et convertissent le CO₂. Niveaux : +capsules, +cadence.",
                 requirementText = "O₂ ≥ 8 %", requirement = g => g.Pct(g.Data.o2) >= PlantsO2 },
 
-            new ItemDef { id = "camp", name = "Extension de la base", kind = ItemKind.ShipUpgrade, currency = Currency.Subsidies, hidden = true,   // (no longer sold)
-                basePrice = 120, priceGrowth = 2.2f, maxLevel = 3, color = new Color(0.95f, 0.7f, 0.4f),
-                desc = "Installe le camp autour du vaisseau : générateurs et citernes (niv. 1), antennes relais (niv. 2), hangar et ateliers (niv. 3). +10 % de subventions ONU par niveau." },
             new ItemDef { id = "fertiliser", name = "Engrais azoté", kind = ItemKind.ShipUpgrade, currency = Currency.Subsidies,
                 basePrice = 500, priceGrowth = 1.9f, maxLevel = 2, color = new Color(0.55f, 0.9f, 0.4f),
                 desc = "Nourrit les racines des arbres et des pousses : ils grandissent 50 % plus vite par niveau.",
