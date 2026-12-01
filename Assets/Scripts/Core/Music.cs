@@ -146,17 +146,25 @@ namespace MarsBloom
                 }
                 s[0][i] = v * 0.09f;
             }
-            // ---- BASE: far glass bells with their echoes
-            float[] bell = { 587.33f, 698.46f, 783.99f, 880f, 1046.5f, 1174.66f };
-            for (float bt = 2f; bt < L - 1f; bt += 4.5f + (float)rng.NextDouble() * 4.5f)
+            // ---- BASE: a soft wind chime now and then: three to five little tinkling notes, high and quiet, each a small
+            // bell (its inharmonic partials die first), with a faint echo
+            float[] chime = { 1174.66f, 1396.91f, 1567.98f, 1760f, 2093f, 2349.32f };
+            for (float bt = 1.5f; bt < L - 1f; bt += 5f + (float)rng.NextDouble() * 5f)
             {
-                float f = bell[rng.Next(bell.Length)], amp = 0.05f + (float)rng.NextDouble() * 0.04f;
-                for (int e = 0; e < 3; e++)
-                    Note(s[0], bt + e * 0.42f, 3.2f, amp * (e == 0 ? 1f : e == 1 ? 0.38f : 0.15f), t =>
-                        (Mathf.Sin(twoPi * f * t) + 0.4f * Mathf.Sin(twoPi * 2.76f * f * t) * Mathf.Exp(-t * 3f)) * Mathf.Exp(-t * 1.6f) * Mathf.Min(1f, t / 0.004f));
+                int count = 3 + rng.Next(3);
+                float tt = bt;
+                for (int k = 0; k < count; k++)
+                {
+                    float f = chime[rng.Next(chime.Length)], amp = 0.014f + (float)rng.NextDouble() * 0.012f;
+                    for (int e = 0; e < 2; e++)
+                        Note(s[0], tt + e * 0.35f, 2.4f, amp * (e == 0 ? 1f : 0.3f), t =>
+                            (Mathf.Sin(twoPi * f * t) + 0.35f * Mathf.Sin(twoPi * 2.756f * f * t) * Mathf.Exp(-t * 5f)
+                             + 0.15f * Mathf.Sin(twoPi * 5.404f * f * t) * Mathf.Exp(-t * 12f)) * Mathf.Exp(-t * 2.2f) * Mathf.Min(1f, t / 0.002f));
+                    tt += 0.08f + (float)rng.NextDouble() * 0.16f;
+                }
             }
 
-            // ---- DANGER: wind (its ends blended into each other) and the uneasy drone
+            // ---- DANGER: wind (its ends blended into each other), a low soft drone, and the theremin (below)
             {
                 float y = 0f, gust = Q(1f / 18f), gust2 = Q(1f / 7.2f);
                 for (int i = 0; i < n; i++)
@@ -164,16 +172,44 @@ namespace MarsBloom
                     float t = i / (float)Rate;
                     y += ((float)rng.NextDouble() * 2f - 1f - y) * 0.03f;
                     float g = 0.45f + 0.35f * Mathf.Sin(twoPi * gust * t) + 0.2f * Mathf.Sin(twoPi * gust2 * t + 1.3f);
-                    float drone = (Mathf.Sin(twoPi * Q(73.42f) * t) + Mathf.Sin(twoPi * Q(74.2f) * t)) * 0.5f
-                                + Mathf.Sin(twoPi * Q(110f) * t) * 0.25f
-                                + Mathf.Sin(twoPi * Q(116.54f) * t) * 0.06f * (0.5f + 0.5f * Mathf.Sin(twoPi * Q(1f / 24f) * t));
+                    float drone = (Mathf.Sin(twoPi * Q(73.42f) * t) + Mathf.Sin(twoPi * Q(73.8f) * t)) * 0.5f
+                                + Mathf.Sin(twoPi * Q(110f) * t) * 0.15f;
                     float swell = 0.6f + 0.4f * Mathf.Sin(twoPi * Q(1f / 36f) * t);
-                    s[1][i] = y * 0.11f * g + drone * 0.05f * swell;
+                    s[1][i] = y * 0.11f * g + drone * 0.028f * swell;
                 }
                 int fadeN = Rate / 2;
                 var head = new float[fadeN];
                 for (int i = 0; i < fadeN; i++) { float k = i / (float)fadeN; head[i] = s[1][i] * k + s[1][n - fadeN + i] * (1f - k); }
                 for (int i = 0; i < fadeN; i++) s[1][i] = head[i];
+            }
+            // ---- DANGER: the theremin - one long, round, wavering voice gliding from note to note over the chords
+            {
+                float[] line = { 293.66f, 220f, 233.08f, 261.63f, 196f, 220f };
+                var freq = new double[n];
+                double cycles = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / (float)Rate;
+                    int c = Mathf.Min(C - 1, (int)(t / seg));
+                    float into = t - c * seg;
+                    float from = line[(c + C - 1) % C], to = line[c];
+                    float g = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(into / 1.6f));                 // a slow glide
+                    float f = from * Mathf.Pow(to / from, g);
+                    float vib = 1f + 0.009f * Mathf.Sin(twoPi * Q(4.5f) * t) * Mathf.Clamp01((into - 1.2f) / 2f) * Mathf.Clamp01((seg - into) / 1.5f);
+                    freq[i] = f * vib;
+                    cycles += freq[i] / Rate;
+                }
+                double fix = System.Math.Round(cycles) / cycles;                                    // a whole number of cycles: no seam
+                double ph = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / (float)Rate;
+                    float into = t - Mathf.Min(C - 1, (int)(t / seg)) * seg;
+                    float amp = 0.55f + 0.45f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(into / seg));        // each note swells and settles
+                    ph += 2.0 * System.Math.PI * freq[i] * fix / Rate;
+                    float p = (float)(ph % (2.0 * System.Math.PI));
+                    s[1][i] += (Mathf.Sin(p) + 0.07f * Mathf.Sin(2f * p) + 0.02f * Mathf.Sin(3f * p)) * amp * 0.03f;
+                }
             }
 
             // ---- WARMTH: the chords an octave up, and a slow harp arpeggio
