@@ -113,6 +113,26 @@ MonoBehaviour:
     model: {fileID: 0}
     rotation: {x: 0, y: 0, z: 0}
     sizeMultiplier: 1
+  - key: tool_bubblebazooka
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: tool_bubblegun1
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: tool_bubblegun2
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: tool_bubblegun3
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
+  - key: tool_bubblepistol
+    model: {fileID: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    sizeMultiplier: 1
   - key: tool_bubblewand
     model: {fileID: 0}
     rotation: {x: 0, y: 0, z: 0}

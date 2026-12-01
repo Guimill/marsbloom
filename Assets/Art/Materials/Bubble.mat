@@ -25,8 +25,13 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _BandScale: 0.2
+    - _BandSpeed: 0
     - _Intensity: 1.6
+    - _RimWhite: 0
+    - _Specular: 1
     m_Colors:
+    - _FillColor: {r: 0, g: 0, b: 0, a: 0}
     - _Tint: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

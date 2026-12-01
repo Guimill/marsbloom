@@ -376,7 +376,7 @@ namespace MarsBloom
                 if (ang < bestAng) { bestAng = ang; flag = i; }
             }
 
-            // left click on a flag: a bomb. Held down anywhere else: the scan reads the ground and fills in the heat map
+            // left click on a flag: a bomb. Held down anywhere else: the scan reads the ground under the reticle
             if (Input.GetMouseButtonDown(0)) struckThisPress = false;
             if (Input.GetMouseButtonDown(0) && flag >= 0) { Strike(flag); struckThisPress = true; flag = -1; }
             bool scanning = Input.GetMouseButton(0) && !struckThisPress;
