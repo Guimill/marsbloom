@@ -150,6 +150,10 @@ namespace MarsBloom
             new ItemDef { id = "scanner", name = "Scanner de zone+", kind = ItemKind.ShipUpgrade, currency = Currency.Subsidies,
                 basePrice = 60, priceGrowth = 2f, maxLevel = 3, color = new Color(0.4f, 1f, 0.8f),
                 desc = "Amélioration du scanner de zone (touche 4) : zone plus large, trésors plus rares." },
+            new ItemDef { id = OrbitalScan.BombId, name = "Bombe orbitale", kind = ItemKind.ShipUpgrade, currency = Currency.Subsidies,
+                basePrice = 90, priceGrowth = 1f, maxLevel = 999, color = new Color(1f, 0.45f, 0.15f),
+                desc = "Larguée depuis le satellite relais sur une cible marquée d'un drapeau, au terminal (FRAPPE ORBITALE) : sur un champ de glace elle vaporise la glace, sur des nitrates elle libère l'azote, sur un artefact elle le déterre.",
+                requirement = g => !g.Data.endingSeen },
             new ItemDef { id = "mining_tank", name = "Cuve de minage", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
                 basePrice = 60, priceGrowth = 1.8f, maxLevel = 5, color = new Color(0.55f, 0.85f, 1f),
                 desc = "La cuve de ta combinaison garde la glace que tu mines jusqu'au vaisseau (ou un réservoir d'ergols du réseau), qui la stocke sans limite. 40 L au départ, puis 80, 140, 220, 320 et 450 L." },
@@ -393,8 +397,11 @@ namespace MarsBloom
         public int launcherVersion;            // 1: the launcher starts as the v1 wand (older saves: their paid levels move up one)
         public int objectivesVersion = 4;      // 4: the alien storyline (obelisks, sanctuary) was removed
         public bool flagPlanted;
-        public int orbitProbes = 3;                          // orbital scanner launches left (refilled by each dust storm)
-        public List<int> orbitHits = new List<int>();        // orbital deposits already fired on
+        public int orbitProbes = 3;                          // (old saves: the orbital scanner's probes, no longer used)
+        public List<int> orbitHits = new List<int>();        // orbital deposits already struck
+        public List<int> orbitFound = new List<int>();       // orbital deposits found by a scan
+        public List<int> orbitFlags = new List<int>();       // orbital deposits flagged as targets
+        public int orbitBombs;                               // orbital bombs in store (bought from the UN)
         public Vector3 flagPos;
         public float flagYaw;
         public bool suitOnline;          // the suit's life support runs on ergols (from the first ergols ever made)

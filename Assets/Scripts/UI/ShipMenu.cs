@@ -187,13 +187,13 @@ namespace MarsBloom
             acc.rectTransform.Place(new Vector2(0f, 0.5f), Vector2.zero, new Vector2(3f, 54f));
         }
 
-        /// "SCANNER ORBITAL": opens the orbital scanner (the whole planet, probes on the signals).
+        /// "FRAPPE ORBITALE": opens the orbital strike command (scan the planet, flag the sources, bomb them).
         void OrbitTab()
         {
             var b = UI.Button(tabs, "", Codex.Panel, () => { Close(); OrbitalScan.Open(); }, 19);
             UI.Size(b, 260, 54);
             var t = b.GetComponentInChildren<Text>();
-            t.text = $"SCANNER ORBITAL  <size=15><color=#ffffff88>{Game.I.Data.orbitProbes}/{OrbitalScan.MaxProbes}</color></size>";
+            t.text = $"FRAPPE ORBITALE  <size=15><color=#ffffff88>{Game.I.Data.orbitBombs} bombe{(Game.I.Data.orbitBombs > 1 ? "s" : "")}</color></size>";
             t.alignment = TextAnchor.MiddleLeft;
             t.color = UI.Text;
             t.rectTransform.Stretch(24, 0, 8, 0);
@@ -476,6 +476,7 @@ namespace MarsBloom
                 ItemKind.Comet => d.id == "ammonia_asteroid" ? $"Astéroïdes déviés : {lvl}" : $"Comètes déviées : {lvl}/{d.maxLevel}",
                 _ => $"Niveau {lvl}/{d.maxLevel}"
             };
+            if (d.id == OrbitalScan.BombId) status = $"En stock : {Game.I.Data.orbitBombs}";
             // the picture of what you buy (the tool, the suit, the drone...), the text beside it
             var pic = EquipmentPic(d);
             float x0 = 20f;

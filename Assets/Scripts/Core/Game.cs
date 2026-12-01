@@ -465,7 +465,8 @@ namespace MarsBloom
                     CometSequence.Launch(d.id == "ammonia_asteroid");
                     break;
                 default:
-                    if (d.id == "bazooka")
+                    if (d.id == OrbitalScan.BombId) { Data.orbitBombs++; Notify($"Bombe orbitale en stock : {Data.orbitBombs}", UI.Blue); }
+                    else if (d.id == "bazooka")
                         ShowBanner("BAZOOKA À BULLES", "Il est dans ta ceinture d'outils.", UI.Orange);
                     else Notify($"{d.name} — niveau {Level(d.id)}", d.currency == Currency.Credits ? UI.Orange : UI.Blue);
                     break;

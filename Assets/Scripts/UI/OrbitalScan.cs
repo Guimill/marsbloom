@@ -5,31 +5,33 @@ using UnityEngine.UI;
 
 namespace MarsBloom
 {
-    /// The orbital scanner (ship terminal): the whole of Mars seen from the relay satellite, a way to pass the time
-    /// while a dust storm pins the commander in the cabin. Turn the globe, watch the three signal traces at the
-    /// bottom (ice, nitrogen, artefacts) spike as the reticle passes over a hidden deposit, and fire on it:
-    /// a thermal bomb on an ice field (water vapour), an impactor on a nitrate field (nitrogen), a recovery probe
-    /// on an artefact (a rare find for the collection). Launches are limited; every dust storm refills them.
+    /// Orbital strike command (ship terminal): the whole of Mars seen from the relay satellite. Turn the globe; the
+    /// round reticle stays on its middle. A click sends a scan out round the reticle (held down, it keeps scanning):
+    /// the hidden sources it sweeps over light up on the globe (ice, nitrates, artefacts). A short right click on a
+    /// source found plants a flag on it (again to pull it out). With orbital bombs bought from the UN, a click on a
+    /// flag drops one: on an ice field it vaporises the ice (water vapour), on nitrates it frees nitrogen, on an
+    /// artefact it digs out a rare find for the collection.
     public class OrbitalScan : MonoBehaviour
     {
         public static OrbitalScan I;
         public static bool Active => I && I.active;
         /// The frame [Échap] closed it (that key press must not open the pause menu as well).
         public static int ClosedFrame = -1;
-        public const int MaxProbes = 5;
+        public const string BombId = "orbital_bomb";
 
         enum Kind { Ice, Nitrogen, Artifact }
         struct Deposit { public Vector3 dir; public Kind kind; public float strength; }
 
         static readonly string[] KindName = { "GLACE", "AZOTE", "ARTEFACT" };
         static readonly Color[] KindColor = { new Color(0.45f, 0.85f, 1f), new Color(0.55f, 1f, 0.45f), new Color(1f, 0.8f, 0.3f) };
-        static readonly string[] Payload = { "BOMBE THERMIQUE", "IMPACTEUR", "SONDE DE RÉCUPÉRATION" };
 
         // ---- the planet, far from the world (only the orbit camera sees it)
         static readonly Vector3 Origin = new Vector3(0f, -12000f, 0f);
         const float Radius = 16f;
         const float CamDist = 75f;      // the whole globe in view, clear of the panels: a round planet
-        const float ShiftY = 0.15f;     // the globe sits a little above the middle of the screen (the signal traces below it)
+        const float ShiftY = 0.15f;     // the globe sits a little above the middle of the screen
+        const float ScanReach = 22f;    // degrees of arc a scan sweeps round the reticle
+        const float AimReach = 4.5f;    // degrees: what counts as "under the reticle"
         float shake;
 
         bool active;
@@ -39,15 +41,16 @@ namespace MarsBloom
         List<Deposit> deposits;
         Quaternion spin = Quaternion.Euler(20f, 0f, 0f);
         Vector2 spinVel;
+        readonly Dictionary<int, Transform> blips = new Dictionary<int, Transform>();
+        readonly Dictionary<int, GameObject> flags = new Dictionary<int, GameObject>();
 
         // ---- UI
-        Text probesText, readout, keysLine, log;
-        RectTransform reticle;
-        Image[] reticleParts;
-        const int Bars = 96;
-        readonly Image[,] bars = new Image[3, Bars];
-        readonly float[,] trace = new float[3, Bars];
-        float traceTimer, beepTimer;
+        Text bombsText, readout, log;
+        RectTransform reticle, wave;
+        RawImage reticleImg, waveImg;
+        float waveT = -1f, scanTimer, rightDownAt;
+        Vector2 rightDownPos;
+        bool rightDrag;
         readonly List<string> lines = new List<string>();
 
         public static void Open()
@@ -58,8 +61,8 @@ namespace MarsBloom
 
         // ------------------------------------------------------------------ the hidden deposits
 
-        /// Always the same planet for a given game: the deposits are drawn from a fixed seed; the ones already
-        /// fired on are kept in the save.
+        /// Always the same planet for a given game: the deposits are drawn from a fixed seed; the ones found, flagged
+        /// and struck are kept in the save.
         void MakeDeposits()
         {
             deposits = new List<Deposit>();
@@ -74,7 +77,10 @@ namespace MarsBloom
             }
         }
 
-        bool Spent(int i) => Game.I.Data.orbitHits.Contains(i);
+        static GameData D => Game.I.Data;
+        bool Spent(int i) => D.orbitHits.Contains(i);
+        bool Found(int i) => D.orbitFound.Contains(i);
+        bool Flagged(int i) => D.orbitFlags.Contains(i);
 
         // ------------------------------------------------------------------ building
 
@@ -108,9 +114,38 @@ namespace MarsBloom
             Art.MeshObject("Mars", globe, TitleScreen.SphereMesh(128, 64), mat, Vector3.zero, Vector3.one * Radius);
             markers = new GameObject("Markers").transform;
             markers.SetParent(globe, false);
-            for (int i = 0; i < deposits.Count; i++) if (Spent(i)) Scar(i, false);
+            for (int i = 0; i < deposits.Count; i++)
+            {
+                if (Spent(i)) { Scar(i, false); continue; }
+                if (Found(i)) Blip(i);
+                if (Flagged(i)) PlantFlag(i);
+            }
 
             BuildUI();
+        }
+
+        /// A round ring (the reticle and the scan wave): a soft circle line with four short ticks.
+        static Texture2D ringTex;
+        static Texture2D RingTexture()
+        {
+            if (ringTex) return ringTex;
+            const int N = 256;
+            ringTex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "OrbitRing" };
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(1f - Mathf.Abs(r - 0.92f) / 0.025f);
+                    // four ticks pointing in, at the compass points
+                    bool tick = (Mathf.Abs(dx) < 0.012f || Mathf.Abs(dy) < 0.012f) && r > 0.74f && r < 0.9f;
+                    if (tick) a = Mathf.Max(a, 0.9f);
+                    px[y * N + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                }
+            ringTex.SetPixels32(px);
+            ringTex.Apply();
+            return ringTex;
         }
 
         void BuildUI()
@@ -118,67 +153,37 @@ namespace MarsBloom
             var c = HUD.CreateCanvas("OrbitalScan", 16);
             canvas = c.gameObject;
             var root = canvas.transform;
-            Codex.Header(root, "SCANNER ORBITAL  <size=18><color=#ffffff88>//  SATELLITE RELAIS ONU · MARS ENTIÈRE</color></size>");
+            Codex.Header(root, "FRAPPE ORBITALE  <size=18><color=#ffffff88>//  SATELLITE RELAIS ONU · MARS ENTIÈRE</color></size>");
 
-            // reticle: four brackets and a dot, in the middle of the globe
+            // the round reticle and its centre dot, on the middle of the globe; the scan wave grows out of it
             reticle = UI.Rect("Reticle", root);
-            reticle.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(70f, 70f));
-            Codex.Brackets(reticle, 16f);
+            reticle.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(84f, 84f));
+            reticleImg = reticle.gameObject.AddComponent<RawImage>();
+            reticleImg.texture = RingTexture();
+            reticleImg.raycastTarget = false;
             var dot = UI.Panel(reticle, "Dot", Color.white);
             dot.sprite = null;
+            dot.raycastTarget = false;
             dot.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4f, 4f));
-            reticleParts = reticle.GetComponentsInChildren<Image>();
+            wave = UI.Rect("ScanWave", reticle);
+            wave.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(84f, 84f));
+            waveImg = wave.gameObject.AddComponent<RawImage>();
+            waveImg.texture = RingTexture();
+            waveImg.raycastTarget = false;
+            waveImg.color = Color.clear;
 
             readout = UI.Label(root, "", 22, UI.Text, TextAnchor.UpperCenter, FontStyle.Bold);
-            readout.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, -60f), new Vector2(700f, 60f));
+            readout.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(700f, 60f));
             readout.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.9f);
 
-            // the three signal traces, bottom centre
-            var graph = Codex.Frame(root, "Signals");
-            graph.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 48f), new Vector2(980f, 230f));
-            var head = Codex.TsoLine(graph.transform, "SPECTROMÈTRE ─── SIGNAUX SOUS LE RÉTICULE", 15);
-            head.rectTransform.Place(new Vector2(0f, 1f), new Vector2(16f, -8f), new Vector2(900f, 22f));
-            const float rowH = 56f, barW = 8f;
-            for (int k = 0; k < 3; k++)
-            {
-                float y = -40f - k * (rowH + 6f);
-                var lbl = UI.Label(graph.transform, KindName[k], 15, KindColor[k], TextAnchor.MiddleLeft, FontStyle.Bold);
-                lbl.font = Codex.Mono;
-                lbl.rectTransform.Place(new Vector2(0f, 1f), new Vector2(16f, y), new Vector2(110f, rowH));
-                var baseLine = UI.Panel(graph.transform, "Base", new Color(1f, 1f, 1f, 0.08f));
-                baseLine.sprite = null;
-                baseLine.rectTransform.Place(new Vector2(0f, 1f), new Vector2(130f, y - rowH + 1f), new Vector2(Bars * barW, 1f));
-                for (int b = 0; b < Bars; b++)
-                {
-                    var bar = UI.Panel(graph.transform, "Bar", KindColor[k]);
-                    bar.sprite = null;
-                    bar.raycastTarget = false;
-                    var rt = bar.rectTransform;
-                    rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-                    rt.pivot = new Vector2(0f, 0f);
-                    rt.anchoredPosition = new Vector2(130f + b * barW, y - rowH);
-                    rt.sizeDelta = new Vector2(barW - 2f, 1f);
-                    bars[k, b] = bar;
-                }
-            }
-
-            // right: probes left, the log of launches
-            var side = Codex.Frame(root, "Probes");
-            side.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(-30f, 40f), new Vector2(380f, 420f));
-            probesText = UI.Label(side.transform, "", 30, UI.Gold, TextAnchor.UpperLeft, FontStyle.Bold);
-            probesText.rectTransform.Place(new Vector2(0f, 1f), new Vector2(18f, -14f), new Vector2(350f, 80f));
-            var legend = UI.Label(side.transform,
-                UI.Col("GLACE", KindColor[0]) + " → bombe thermique : vapeur d'eau\n" +
-                UI.Col("AZOTE", KindColor[1]) + " → impacteur : azote\n" +
-                UI.Col("ARTEFACT", KindColor[2]) + " → sonde : trésor rare", 16, UI.Text, TextAnchor.UpperLeft);
-            legend.rectTransform.Place(new Vector2(0f, 1f), new Vector2(18f, -100f), new Vector2(350f, 80f));
+            // right: the bombs in store, the log
+            var side = Codex.Frame(root, "Strike");
+            side.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(-30f, 40f), new Vector2(380f, 360f));
+            bombsText = UI.Label(side.transform, "", 28, UI.Gold, TextAnchor.UpperLeft, FontStyle.Bold);
+            bombsText.rectTransform.Place(new Vector2(0f, 1f), new Vector2(18f, -14f), new Vector2(350f, 80f));
             log = UI.Label(side.transform, "", 15, Codex.Faint, TextAnchor.UpperLeft);
             log.font = Codex.Mono;
-            log.rectTransform.Place(new Vector2(0f, 1f), new Vector2(18f, -190f), new Vector2(350f, 220f));
-
-            keysLine = Codex.TsoLine(root, "ZQSD / CLIC D=TOURNER MARS   CLIC G=LANCER SUR LE SIGNAL   ÉCHAP=TERMINAL", 16);
-            keysLine.alignment = TextAnchor.MiddleCenter;
-            keysLine.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(1500f, 24f));
+            log.rectTransform.Place(new Vector2(0f, 1f), new Vector2(18f, -100f), new Vector2(350f, 250f));
             canvas.SetActive(false);
         }
 
@@ -193,7 +198,7 @@ namespace MarsBloom
             UI.MenuOpen = true;
             UI.UpdateCursor();
             Sfx.Play(Sfx.Whoosh, 0.4f, 0.1f);
-            Say(Game.I.Data.orbitProbes > 0 ? "LIAISON ÉTABLIE. BALAYAGE EN COURS." : "AUCUNE SONDE : RECHARGE À LA PROCHAINE TEMPÊTE.");
+            Say("LIAISON ÉTABLIE.");
         }
 
         /// Lifts the picture (an off-centre projection: the camera still looks straight at the planet, so the point
@@ -207,7 +212,15 @@ namespace MarsBloom
             float h = ((RectTransform)canvas.transform).rect.height;
             float y = h * 0.5f * ShiftY;
             reticle.anchoredPosition = new Vector2(0f, y);
-            readout.rectTransform.anchoredPosition = new Vector2(0f, y - 60f);
+            readout.rectTransform.anchoredPosition = new Vector2(0f, y - 70f);
+        }
+
+        /// Screen pixels (canvas units) of `deg` degrees of arc seen at the middle of the globe.
+        float ArcPixels(float deg)
+        {
+            float h = ((RectTransform)canvas.transform).rect.height;
+            float halfView = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * (CamDist - Radius);
+            return Radius * Mathf.Sin(deg * Mathf.Deg2Rad) / halfView * h * 0.5f;
         }
 
         void End()
@@ -225,7 +238,7 @@ namespace MarsBloom
         void Say(string s)
         {
             lines.Insert(0, $"SOL {Game.I.Data.sol:000}> {s}");
-            if (lines.Count > 9) lines.RemoveAt(lines.Count - 1);
+            if (lines.Count > 11) lines.RemoveAt(lines.Count - 1);
             log.text = string.Join("\n", lines);
         }
 
@@ -238,92 +251,162 @@ namespace MarsBloom
             if (UI.Paused) return;
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace)) { End(); return; }
             Frame();
-            // a launch shakes the view a little
             shake = Mathf.Max(0f, shake - dt);
             cam.transform.localPosition = new Vector3(0f, 0f, -CamDist) + (shake > 0f ? Random.insideUnitSphere * 0.35f * shake : Vector3.zero);
 
-            // turning the planet: keys (ZQSD / WASD / arrows) or the right mouse button, with a little inertia
+            // turning the planet: keys, or dragging with the right button, with a little inertia
             Vector2 input = Vector2.zero;
             if (Input.GetKey(KeyCode.Z) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) input.y += 1f;
             if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) input.y -= 1f;
             if (Input.GetKey(KeyCode.Q) || Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) input.x -= 1f;
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) input.x += 1f;
             Vector2 target = input * 55f;
-            if (Input.GetMouseButton(1)) target = new Vector2(-Input.GetAxis("Mouse X"), -Input.GetAxis("Mouse Y")) * 0.6f / Mathf.Max(dt, 0.001f);
+            if (Input.GetMouseButtonDown(1)) { rightDownAt = Time.unscaledTime; rightDownPos = Input.mousePosition; rightDrag = false; }
+            if (Input.GetMouseButton(1))
+            {
+                if (((Vector2)Input.mousePosition - rightDownPos).sqrMagnitude > 36f) rightDrag = true;
+                if (rightDrag) target = new Vector2(-Input.GetAxis("Mouse X"), -Input.GetAxis("Mouse Y")) * 0.6f / Mathf.Max(dt, 0.001f);
+            }
             spinVel = Vector2.Lerp(spinVel, target, 1f - Mathf.Exp(-dt * 8f));
             spin = Quaternion.AngleAxis(spinVel.x * dt, Vector3.up) * Quaternion.AngleAxis(-spinVel.y * dt, Vector3.right) * spin;
             globe.localRotation = spin;
 
-            // what is under the reticle: the point of the globe facing the camera, in the planet's frame
+            // what lies under the reticle: the nearest source found (and not struck yet), if close enough
             Vector3 under = Quaternion.Inverse(spin) * Vector3.back;
-            var sig = new float[3];
-            int best = -1; float bestAng = 999f;
+            int aimed = -1; float bestAng = AimReach;
             for (int i = 0; i < deposits.Count; i++)
             {
-                if (Spent(i)) continue;
-                var dp = deposits[i];
-                float ang = Vector3.Angle(under, dp.dir);
-                float width = dp.kind == Kind.Artifact ? 5f : 8f;
-                sig[(int)dp.kind] = Mathf.Max(sig[(int)dp.kind], dp.strength * Mathf.Exp(-(ang / width) * (ang / width)));
-                if (ang < bestAng) { bestAng = ang; best = i; }
-            }
-            bool locked = best >= 0 && bestAng < (deposits[best].kind == Kind.Artifact ? 2.6f : 4f);
-
-            // the traces scroll; a small noise floor keeps them alive
-            traceTimer -= dt;
-            if (traceTimer <= 0f)
-            {
-                traceTimer = 0.035f;
-                for (int k = 0; k < 3; k++)
-                {
-                    for (int b = 0; b < Bars - 1; b++) trace[k, b] = trace[k, b + 1];
-                    trace[k, Bars - 1] = Mathf.Clamp01(sig[k] * (0.85f + 0.3f * Random.value) + Random.value * 0.06f);
-                    for (int b = 0; b < Bars; b++)
-                    {
-                        float v = trace[k, b];
-                        bars[k, b].rectTransform.sizeDelta = new Vector2(6f, 1f + v * 54f);
-                        var col = KindColor[k]; col.a = 0.25f + 0.75f * v * (0.4f + 0.6f * b / (float)Bars);
-                        bars[k, b].color = col;
-                    }
-                }
-            }
-            // the scanner beeps faster as a signal grows
-            float strongest = Mathf.Max(sig[0], Mathf.Max(sig[1], sig[2]));
-            beepTimer -= dt;
-            if (strongest > 0.15f && beepTimer <= 0f)
-            {
-                beepTimer = Mathf.Lerp(0.7f, 0.08f, strongest);
-                Sfx.Play(Sfx.Beep, 0.08f + 0.2f * strongest, 0f);
+                if (Spent(i) || !Found(i)) continue;
+                float ang = Vector3.Angle(under, deposits[i].dir);
+                if (ang < bestAng) { bestAng = ang; aimed = i; }
             }
 
-            var d = Game.I.Data;
-            probesText.text = $"SONDES  {d.orbitProbes} / {MaxProbes}\n<size=15><color=#ffffff80>rechargées à chaque tempête de poussière</color></size>";
-            Color rc = locked ? KindColor[(int)deposits[best].kind] : new Color(1f, 1f, 1f, 0.7f);
-            foreach (var p in reticleParts) p.color = rc;
-            reticle.localScale = Vector3.one * (locked ? 0.85f + 0.08f * Mathf.Sin(Time.unscaledTime * 10f) : 1f);
-            if (locked)
+            // left click: on a flag, a bomb; anywhere else, a scan (held down, it keeps scanning)
+            if (Input.GetMouseButtonDown(0) && aimed >= 0 && Flagged(aimed)) Strike(aimed);
+            else if (Input.GetMouseButton(0) && !(aimed >= 0 && Flagged(aimed)))
             {
-                var k = deposits[best].kind;
-                readout.text = UI.Col($"{KindName[(int)k]} — SIGNAL {Mathf.RoundToInt(deposits[best].strength * 100f)} %", KindColor[(int)k])
-                    + $"\n<size=17>{(d.orbitProbes > 0 ? "[CLIC GAUCHE] " + Payload[(int)k] : "plus de sonde")}</size>";
+                scanTimer -= dt;
+                if (Input.GetMouseButtonDown(0) || scanTimer <= 0f) { scanTimer = 0.75f; Scan(under); }
             }
-            else readout.text = strongest > 0.2f ? "<size=18><color=#ffffffaa>signal proche… affine le réticule</color></size>" : "";
-
-            if (Input.GetMouseButtonDown(0))
+            else scanTimer = 0f;
+            // a short right click (no drag): plant a flag on the source under the reticle, or pull it out
+            if (Input.GetMouseButtonUp(1) && !rightDrag && Time.unscaledTime - rightDownAt < 0.35f)
             {
-                if (d.orbitProbes <= 0) { Sfx.Play(Sfx.Zap, 0.3f); Say("AUCUNE SONDE DISPONIBLE."); }
-                else if (!locked) { d.orbitProbes--; Sfx.Play(Sfx.Whoosh, 0.4f, 0.1f); Say("TIR DANS LE VIDE : RIEN SOUS LE RÉTICULE."); Game.I.Save(); }
-                else Fire(best);
+                if (aimed >= 0) ToggleFlag(aimed);
+                else { Sfx.Play(Sfx.Click, 0.3f); Say("RIEN À MARQUER ICI : SCANNE D'ABORD."); }
+            }
+
+            // the scan wave: a ring growing out of the reticle over the swept arc, fading
+            if (waveT >= 0f)
+            {
+                waveT += dt / 0.7f;
+                float k = Mathf.Clamp01(waveT);
+                float size = Mathf.Lerp(84f, ArcPixels(ScanReach) * 2f, 1f - (1f - k) * (1f - k));
+                wave.sizeDelta = new Vector2(size, size);
+                waveImg.color = new Color(0.45f, 1f, 0.95f, 0.9f * (1f - k));
+                if (waveT >= 1f) { waveT = -1f; waveImg.color = Color.clear; }
+            }
+            // the sources found pulse softly on the globe
+            float pulse = 1f + 0.18f * Mathf.Sin(Time.unscaledTime * 4f);
+            foreach (var kv in blips) if (kv.Value) kv.Value.localScale = new Vector3(0.5f * pulse, 0.02f, 0.5f * pulse);
+
+            bombsText.text = $"BOMBES  {D.orbitBombs}\n<size=15><color=#ffffff80>commandées à l'ONU, au terminal</color></size>";
+            Color rc = aimed >= 0 ? KindColor[(int)deposits[aimed].kind] : new Color(1f, 1f, 1f, 0.75f);
+            reticleImg.color = rc;
+            reticle.localScale = Vector3.one * (aimed >= 0 ? 0.88f + 0.06f * Mathf.Sin(Time.unscaledTime * 10f) : 1f);
+            if (aimed >= 0)
+            {
+                var dp = deposits[aimed];
+                readout.text = UI.Col($"{KindName[(int)dp.kind]} — SIGNAL {Mathf.RoundToInt(dp.strength * 100f)} %", KindColor[(int)dp.kind])
+                    + (Flagged(aimed) ? $"\n<size=17>{(D.orbitBombs > 0 ? "CIBLE MARQUÉE" : "CIBLE MARQUÉE — AUCUNE BOMBE")}</size>" : "");
+            }
+            else readout.text = "";
+        }
+
+        /// A scan round the point under the reticle: the hidden sources within its reach light up on the globe.
+        void Scan(Vector3 under)
+        {
+            waveT = 0f;
+            Sfx.Play(Sfx.Sonar, 0.45f, 0.05f);
+            int found = 0;
+            for (int i = 0; i < deposits.Count; i++)
+            {
+                if (Spent(i) || Found(i)) continue;
+                if (Vector3.Angle(under, deposits[i].dir) > ScanReach) continue;
+                D.orbitFound.Add(i);
+                Blip(i);
+                found++;
+            }
+            if (found > 0)
+            {
+                Sfx.Play(Sfx.Found, 0.5f, 0.05f);
+                Say(found == 1 ? "SCAN : UNE SOURCE DÉTECTÉE." : $"SCAN : {found} SOURCES DÉTECTÉES.");
+                Game.I.Save();
             }
         }
 
-        void Fire(int i)
+        void ToggleFlag(int i)
         {
-            var g = Game.I;
-            var d = g.Data;
+            if (Flagged(i))
+            {
+                D.orbitFlags.Remove(i);
+                if (flags.TryGetValue(i, out var f) && f) Destroy(f);
+                flags.Remove(i);
+                Sfx.Play(Sfx.Click, 0.4f);
+                Say($"DRAPEAU RETIRÉ ({KindName[(int)deposits[i].kind]}).");
+            }
+            else
+            {
+                D.orbitFlags.Add(i);
+                PlantFlag(i);
+                Sfx.Play(Sfx.Clink, 0.5f, 0.1f);
+                Say($"CIBLE MARQUÉE : {KindName[(int)deposits[i].kind]}.");
+            }
+            Game.I.Save();
+        }
+
+        /// The glow of a source found: a small disc in its colour, flat on the ground of the globe.
+        void Blip(int i)
+        {
+            if (blips.ContainsKey(i)) return;
             var dp = deposits[i];
-            d.orbitProbes--;
+            var c = KindColor[(int)dp.kind];
+            var b = Art.Prim(PrimitiveType.Cylinder, "Source", markers, Art.Emissive(c * 0.5f, c * 2.2f), dp.dir * Radius * 1.003f,
+                new Vector3(0.5f, 0.02f, 0.5f), false, Quaternion.FromToRotation(Vector3.up, dp.dir));
+            Destroy(b.GetComponent<Collider>());
+            blips[i] = b.transform;
+        }
+
+        /// A target flag on the globe: a little pole and its pennant, standing on the source.
+        void PlantFlag(int i)
+        {
+            if (flags.ContainsKey(i)) return;
+            var dp = deposits[i];
+            var f = new GameObject("Flag").transform;
+            f.SetParent(markers, false);
+            f.localPosition = dp.dir * Radius;
+            f.localRotation = Quaternion.FromToRotation(Vector3.up, dp.dir);
+            var pole = Art.Prim(PrimitiveType.Cylinder, "Pole", f, Toy.White, new Vector3(0f, 0.6f, 0f), new Vector3(0.06f, 0.6f, 0.06f), false);
+            var cloth = Art.Prim(PrimitiveType.Cube, "Pennant", f, Art.Emissive(new Color(1f, 0.45f, 0.15f), new Color(2.2f, 0.8f, 0.2f)), new Vector3(0.24f, 1.05f, 0f), new Vector3(0.44f, 0.26f, 0.03f), false);
+            Destroy(pole.GetComponent<Collider>());
+            Destroy(cloth.GetComponent<Collider>());
+            flags[i] = f.gameObject;
+        }
+
+        /// A bomb on a flagged source.
+        void Strike(int i)
+        {
+            if (D.orbitBombs <= 0) { Sfx.Play(Sfx.Zap, 0.3f); Say("AUCUNE BOMBE : COMMANDE-EN À L'ONU."); return; }
+            var g = Game.I;
+            var d = D;
+            var dp = deposits[i];
+            d.orbitBombs--;
             d.orbitHits.Add(i);
+            d.orbitFlags.Remove(i);
+            if (flags.TryGetValue(i, out var f) && f) Destroy(f);
+            flags.Remove(i);
+            if (blips.TryGetValue(i, out var b) && b) Destroy(b.gameObject);
+            blips.Remove(i);
             Scar(i, true);
             Sfx.Play(Sfx.Thud, 0.8f, 0.1f);
             switch (dp.kind)
@@ -332,7 +415,7 @@ namespace MarsBloom
                 {
                     float kept = g.AddVapour(14f * dp.strength);
                     g.AddAtmosphere(0f, 0f, 0.15f * dp.strength);
-                    Say($"BOMBE THERMIQUE : CHAMP DE GLACE VAPORISÉ. +{kept:0.0} PA DE VAPEUR.");
+                    Say($"FRAPPE SUR LA GLACE : +{kept:0.0} PA DE VAPEUR.");
                     break;
                 }
                 case Kind.Nitrogen:
@@ -340,7 +423,7 @@ namespace MarsBloom
                     float pa = 32f * dp.strength;
                     d.n2 += pa;
                     d.producedN2 += pa;
-                    Say($"IMPACT SUR LES NITRATES : +{pa:0} PA D'AZOTE.");
+                    Say($"FRAPPE SUR LES NITRATES : +{pa:0} PA D'AZOTE.");
                     break;
                 }
                 default:
@@ -348,7 +431,7 @@ namespace MarsBloom
                     var pool = GameDB.Treasures.FindAll(t => t.rarity >= Rarity.Rare);
                     var t = pool[Random.Range(0, pool.Count)];
                     g.AddTreasure(t);
-                    Say($"SONDE RÉCUPÉRÉE : {t.name.ToUpperInvariant()} ({GameDB.RarityName[(int)t.rarity].ToUpperInvariant()}).");
+                    Say($"ARTEFACT DÉTERRÉ : {t.name.ToUpperInvariant()} ({GameDB.RarityName[(int)t.rarity].ToUpperInvariant()}).");
                     Sfx.Play(Sfx.Fanfare, 0.5f);
                     break;
                 }
