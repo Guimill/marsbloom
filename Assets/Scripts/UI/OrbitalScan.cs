@@ -9,8 +9,8 @@ namespace MarsBloom
     /// round reticle stays on its middle. Nothing is hidden at precise points: water ice, nitrates and buried
     /// artefacts are spread over the planet in broad fields, richer here, poorer there. Hold the left button to scan:
     /// a radar sweep turns in the reticle, rings of the scan pulse out over the ground in the colour of what they
-    /// read, and the three signal traces at the bottom rise and fall with what lies under it (water and nitrogen
-    /// read out in %, the artefacts only as a trace). Plant your flags wherever you like with a short right click
+    /// read, and the two signal traces at the bottom (water, nitrogen, read out in %) rise and fall with what lies
+    /// under it; the artefacts are not shown (a surprise of the bombs). Plant your flags with a short right click
     /// (again on a flag to pull it out). With orbital bombs
     /// bought from the UN, a click on a flag drops one: its yield is what the field holds there (water vapour,
     /// nitrogen, a chance at a rare artefact), and the ground round the crater is spent for good.
@@ -58,6 +58,7 @@ namespace MarsBloom
         float scanK, punch, readPunch, sweepAngle, spinAngle;
         readonly float[] shown = new float[3];
         const int Bars = 96;
+        const int Shown = 2;            // the traces shown: water and nitrogen (the artefacts stay a surprise of the bombs)
         readonly Image[,] bars = new Image[3, Bars];
         readonly float[,] trace = new float[3, Bars];
         float traceTimer, beepTimer, waveTimer, rightDownAt;
@@ -244,11 +245,11 @@ namespace MarsBloom
 
             // the three signal traces, bottom centre: what lies under the reticle while scanning
             var graph = Codex.Frame(root, "Signals");
-            graph.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 48f), new Vector2(980f, 230f));
+            graph.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 48f), new Vector2(980f, 168f));
             var head = Codex.TsoLine(graph.transform, "SPECTROMÈTRE ─── SIGNAUX SOUS LE RÉTICULE", 15);
             head.rectTransform.Place(new Vector2(0f, 1f), new Vector2(16f, -8f), new Vector2(900f, 22f));
             const float rowH = 56f, barW = 8f;
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < Shown; k++)
             {
                 float y = -40f - k * (rowH + 6f);
                 var lbl = UI.Label(graph.transform, KindName[k], 15, KindColor[k], TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -387,9 +388,9 @@ namespace MarsBloom
             if (scanning)
             {
                 for (int k = 0; k < 3; k++) sig[k] = Field(k, under);
-                strongest = Mathf.Max(sig[0], Mathf.Max(sig[1], sig[2]));
-                float sum = sig[0] + sig[1] + sig[2];
-                if (sum > 0.05f) readCol = Color.Lerp(readCol, (KindColor[0] * sig[0] + KindColor[1] * sig[1] + KindColor[2] * sig[2]) / sum, Mathf.Clamp01(strongest * 1.6f));
+                strongest = Mathf.Max(sig[0], sig[1]);
+                float sum = sig[0] + sig[1];
+                if (sum > 0.05f) readCol = Color.Lerp(readCol, (KindColor[0] * sig[0] + KindColor[1] * sig[1]) / sum, Mathf.Clamp01(strongest * 1.6f));
                 // a ring of the scan pulses out every beat (faster on a rich ground), the reticle kicks with it
                 waveTimer -= dt;
                 if (waveTimer <= 0f)
@@ -463,7 +464,7 @@ namespace MarsBloom
             if (traceTimer <= 0f)
             {
                 traceTimer = 0.035f;
-                for (int k = 0; k < 3; k++)
+                for (int k = 0; k < Shown; k++)
                 {
                     for (int b = 0; b < Bars - 1; b++) trace[k, b] = trace[k, b + 1];
                     trace[k, Bars - 1] = Mathf.Clamp01(sig[k] * (0.88f + 0.24f * Random.value) + Random.value * 0.05f);
