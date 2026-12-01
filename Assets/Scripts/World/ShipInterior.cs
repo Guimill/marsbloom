@@ -63,7 +63,7 @@ namespace MarsBloom
             var cats = new System.Collections.Generic.List<int>();
             for (int c = 0; c < GameDB.CategoryName.Length; c++) if (GameDB.HasCategory(c)) cats.Add(c);
             for (int i = 0; i < cats.Count; i++)
-                BuildUnit(cats[i], cats.Count > 1 ? Mathf.Lerp(255f, 420f, i / (cats.Count - 1f)) : 335f, dark);
+                BuildUnit(cats[i], cats.Count > 1 ? Mathf.Lerp(262f, 420f, i / (cats.Count - 1f)) : 335f, dark);
 
             // terminal, right of the door when entering
             var tq = Quaternion.Euler(0f, 125f, 0f);
@@ -106,7 +106,7 @@ namespace MarsBloom
             pod.gameObject.AddComponent<SleepPod>();
 
             // PIP's charging bay, left of the door when entering: he waits there while the commander is aboard
-            var bq = Quaternion.Euler(0f, 230f, 0f);
+            var bq = Quaternion.Euler(0f, 217f, 0f);
             PipBay = new GameObject("PipBay").transform;
             PipBay.SetParent(root, false);
             PipBay.localPosition = bq * Vector3.forward * (Ship.Radius - 1.3f) + Vector3.up * y0;

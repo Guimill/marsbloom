@@ -173,7 +173,7 @@ namespace MarsBloom
             if (CarryRoom <= 0.01f && fullWarn <= 0f)
             {
                 fullWarn = 20f;
-                Notify($"Cuve de minage pleine ({CarryCapacity:0} L) : vide-la au vaisseau ou à un réservoir d'ergols. Plus grande cuve à la boutique.", UI.Orange);
+                Notify($"Cuve de minage pleine ({CarryCapacity:0} L) : vide-la à la trémie, sur le flanc gauche du vaisseau, ou à un réservoir d'ergols. Plus grande cuve à la boutique.", UI.Orange);
             }
         }
 
@@ -186,14 +186,15 @@ namespace MarsBloom
             Changed?.Invoke();
         }
 
-        /// Near the lander (or inside it) or next to an ergols tank, the mining tank empties itself.
+        /// At the water station's hopper (on the lander's left flank) or next to an ergols tank, the mining tank
+        /// empties itself.
         void UpdateUnload(float dt)
         {
             fullWarn -= dt;
             if (Data.carried <= 0f || !ToolBelt.I || !World.I) return;
             Vector3 p = ToolBelt.I.transform.position;
-            Vector3 ship = World.I.Builder.ShipPos;
-            bool at = (ShipInterior.I && ShipInterior.I.Inside) || new Vector2(p.x - ship.x, p.z - ship.z).sqrMagnitude < 16f * 16f;
+            var ws = WaterStation.I;
+            bool at = ws && (ws.Mouth - p).sqrMagnitude < WaterStation.UnloadReach * WaterStation.UnloadReach;
             if (!at)
                 foreach (var m in Machine.All)
                     if (m && m.def != null && m.def.id == "fuel_tank" && (m.transform.position - p).sqrMagnitude < 6f * 6f) { at = true; break; }
@@ -202,11 +203,12 @@ namespace MarsBloom
             float l = Mathf.Min(Data.carried, 80f * dt);
             Data.carried -= l;
             Data.water += l;
+            if (ws && at) ws.Swallow(l);
             unloaded += l;
             if (Data.carried <= 0.001f)
             {
                 Data.carried = 0f;
-                Notify($"Cuve de minage vidée : +{unloaded:0} L d'eau dans les réserves du vaisseau.", new Color(0.55f, 0.85f, 1f));
+                Notify($"Cuve de minage vidée dans la trémie : +{unloaded:0} L d'eau dans les réserves. Les boutons de la station la changent en ergols ou en vapeur.", new Color(0.55f, 0.85f, 1f));
                 unloaded = 0f;
                 Changed?.Invoke();
             }

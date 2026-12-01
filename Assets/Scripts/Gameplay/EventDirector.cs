@@ -17,6 +17,8 @@ namespace MarsBloom
 
         public float Daylight { get; private set; } = 1f;
         public float Storm { get; private set; }
+        /// A dust storm announced or blowing.
+        public bool StormComing => storm != StormState.Calm;
         public Vector3 StormWind { get; private set; }
         public string Status { get; private set; } = "";
         public DigSite Signal { get; private set; }

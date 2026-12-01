@@ -15,7 +15,8 @@ namespace MarsBloom
         public static FuelNetwork I;
         public const float Range = 32f;
         /// Centre of the cable inlet box at the foot of the lander (lander space, +Z = opposite the ramp).
-        public static readonly Vector3 InletLocal = new Vector3(0f, 0f, 5.3f);
+        public static readonly Vector3 InletLocal = new Vector3(-5.3f, 0f, 0f);         // the left flank, seen from the ramp
+        public static readonly Quaternion InletRot = Quaternion.Euler(0f, -90f, 0f);   // its face looks away from the hull
         public const int Ship = 0;
 
         static readonly HashSet<Machine> linked = new HashSet<Machine>();
@@ -317,7 +318,7 @@ namespace MarsBloom
         /// The inlet box socket facing `toward` (world).
         static Vector3 ShipPlug(Vector3 toward)
         {
-            var sockets = new[] { new Vector3(-0.52f, 0.42f, 0.1f), new Vector3(0.52f, 0.42f, 0.1f), new Vector3(-0.25f, 0.42f, 0.37f), new Vector3(0.25f, 0.42f, 0.37f) };
+            var sockets = new[] { InletRot * new Vector3(-0.52f, 0.42f, 0.1f), InletRot * new Vector3(0.52f, 0.42f, 0.1f), InletRot * new Vector3(-0.25f, 0.42f, 0.37f), InletRot * new Vector3(0.25f, 0.42f, 0.37f) };
             return BestSocket(MarsBloom.Ship.Root, InletLocal, sockets, toward, out _);
         }
 

@@ -156,7 +156,7 @@ namespace MarsBloom
                 requirement = g => !g.Data.endingSeen },
             new ItemDef { id = "mining_tank", name = "Cuve de minage", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
                 basePrice = 60, priceGrowth = 1.8f, maxLevel = 5, color = new Color(0.55f, 0.85f, 1f),
-                desc = "La cuve de ta combinaison garde la glace que tu mines jusqu'au vaisseau (ou un réservoir d'ergols du réseau), qui la stocke sans limite. 40 L au départ, puis 80, 140, 220, 320 et 450 L." },
+                desc = "La cuve de ta combinaison garde la glace que tu mines jusqu'à la trémie de la station d'eau, sur le flanc gauche du vaisseau (ou un réservoir d'ergols du réseau) : le vaisseau la stocke sans limite. 40 L au départ, puis 80, 140, 220, 320 et 450 L." },
             new ItemDef { id = "excavator", name = "Pelle sonique", kind = ItemKind.ShipUpgrade, currency = Currency.Subsidies,
                 basePrice = 45, priceGrowth = 1.9f, maxLevel = 3, color = new Color(1f, 0.85f, 0.4f),
                 desc = "Les fouilles sont 40 % plus rapides par niveau." },

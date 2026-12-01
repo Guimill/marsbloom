@@ -73,12 +73,12 @@ namespace MarsBloom
         }
 
         /// The charging post beside the cable inlet under the lander (lander space).
-        public static SuitDock InletPost(Transform lander, Vector3 at)
+        public static SuitDock InletPost(Transform lander, Vector3 at, float yaw = 180f)
         {
             var t = new GameObject("SuitDock_Inlet").transform;
             t.SetParent(lander, false);
             t.localPosition = at;
-            t.localRotation = Quaternion.Euler(0f, 180f, 0f);        // front (-Z) faces away from the lander
+            t.localRotation = Quaternion.Euler(0f, yaw, 0f);         // front (-Z) faces away from the lander
             Toy.Turn(t, Toy.Dark, new Vector3(0f, -0.1f, 0f), Toy.SoftCylProfile(0.22f, 0f, 0.14f, 0.03f), default, 1f, 24);
             Toy.Turn(t, Toy.White, new Vector3(0f, 0.04f, 0f), Toy.SoftCylProfile(0.08f, 0f, 1.0f, 0.02f), default, 1f, 20);
             Toy.Hoop(t, Toy.Orange, new Vector3(0f, 0.4f, 0f), 0.085f, 0.014f);

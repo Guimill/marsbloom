@@ -297,7 +297,7 @@ namespace MarsBloom
                                 : laser ? "Vise un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) (portée " + range.ToString("0") + " m)" : "Approche-toi d'un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) et pioche";
 
             if (ice && !ice.nitrate && Game.I.CarryRoom <= 0f)
-                PlacementHint = UI.Col($"Cuve de minage pleine ({Game.I.CarryCapacity:0} L) : vide-la au vaisseau ou à un réservoir d'ergols", UI.Orange);
+                PlacementHint = UI.Col($"Cuve de minage pleine ({Game.I.CarryCapacity:0} L) : vide-la à la trémie du vaisseau ou à un réservoir d'ergols", UI.Orange);
             bool use = Input.GetMouseButton(0);
             if (!laser) { PickSwing(use, ice, hitSomething, hit); return; }
             // a bubble in the beam's way (even one still being blown in a wind turbine's ring): the laser bursts it

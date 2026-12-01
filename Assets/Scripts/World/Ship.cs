@@ -98,9 +98,35 @@ namespace MarsBloom
 
         AudioSource hydraulics;
 
+        /// Someone (the commander, PIP, a rover) on the ramp or in the doorway.
+        public static bool Blocked()
+        {
+            if (!Ship.Root) return false;
+            Vector3 a = Ship.Root.TransformPoint(new Vector3(0f, Ship.FloorY, -(Ship.Radius + 0.2f)));      // the threshold (the cabin stays free)
+            Vector3 b = Ship.Root.TransformPoint(Ship.RampTipLocal);
+            bool Near(Vector3 p)
+            {
+                Vector3 ab = b - a, ap = p - a;
+                float t = Mathf.Clamp01(Vector3.Dot(ap, ab) / Mathf.Max(1e-4f, ab.sqrMagnitude));
+                Vector3 q = a + ab * t;
+                Vector2 d = new Vector2(p.x - q.x, p.z - q.z);
+                return d.magnitude < 1.2f && p.y > q.y - 1.5f && p.y < q.y + 2.5f;
+            }
+            if (ToolBelt.I && Near(ToolBelt.I.transform.position)) return true;
+            if (Rover.I && Near(Rover.I.transform.position)) return true;
+            foreach (var r in LunarRover.All) if (r && Near(r.transform.position)) return true;
+            return false;
+        }
+
         public void Close()
         {
             if (target <= 0f) return;
+            if (Blocked())
+            {
+                Sfx.Play(Sfx.Zap, 0.4f);
+                Game.I.Notify("Quelqu'un est sur la rampe : fermeture du sas bloquée.", UI.Orange);
+                return;
+            }
             target = 0f;
             Sfx.Play(Sfx.Clink, 0.35f, 0.05f);                // the lever's clack
             Game.I.Notify("Fermeture du sas : la cabine est à l'abri de la poussière.", UI.Orange);
@@ -122,8 +148,38 @@ namespace MarsBloom
             Refresh();
         }
 
+        bool wasNight, wasStorm;
+        float autoRetry;
+
         void Update()
         {
+            // it shuts by itself as night falls and when a dust storm comes (as soon as the ramp is clear)
+            var ed = EventDirector.I;
+            if (ed && !IntroSequence.Playing && !UI.Cinematic)
+            {
+                bool night = ed.Daylight < 0.3f, stormy = ed.StormComing;
+                if ((night && !wasNight) || (stormy && !wasStorm)) autoRetry = 30f;        // try for half a minute
+                wasNight = night; wasStorm = stormy;
+                if (autoRetry > 0f)
+                {
+                    autoRetry -= Time.deltaTime;
+                    if (target <= 0f) autoRetry = 0f;
+                    else if (!Moving && !Blocked())
+                    {
+                        autoRetry = 0f;
+                        target = 0f;
+                        Sfx.Play(Sfx.Alarm, 0.3f, 0f);
+                        Game.I.Notify(night ? "La nuit tombe : le sas se ferme automatiquement." : "Tempête en approche : le sas se ferme automatiquement.", UI.Orange);
+                    }
+                }
+            }
+            // closing, and someone steps on the ramp: it opens again
+            if (target <= 0f && ramp > 0.02f && Blocked())
+            {
+                target = 1f;
+                Sfx.Play(Sfx.Zap, 0.35f);
+                Game.I.Notify("Quelqu'un sur la rampe : le sas se rouvre.", UI.Orange);
+            }
             // the lever swings to its new position first (down = shut, up = open)
             leverAngle = Mathf.MoveTowards(leverAngle, target <= 0f ? -140f : 50f, Time.deltaTime * 420f);
             if (lever) lever.localRotation = Quaternion.Euler(0f, 0f, leverAngle);
@@ -145,6 +201,30 @@ namespace MarsBloom
         {
             if (lampShut) lampShut.enabled = target <= 0f;
             if (lampOpen) lampOpen.enabled = target > 0f;
+        }
+    }
+
+    /// The hatch's button outside, on a post beside the foot of the ramp: open it from outside (or shut it).
+    public class HatchButton : MonoBehaviour, IInteractable
+    {
+        public string Prompt
+        {
+            get
+            {
+                var h = ShipHatch.I;
+                if (!h) return "";
+                if (h.Moving) return h.Shutting ? "Fermeture du sas…" : "Ouverture du sas…";
+                return h.Closed ? "Sas du vaisseau — ouvrir" : "Sas du vaisseau — fermer";
+            }
+        }
+        public bool HoldToUse => false;
+        public float HoldDuration => 0f;
+        public void Interact()
+        {
+            var h = ShipHatch.I;
+            if (!h || h.Moving) return;
+            Sfx.Play(Sfx.Click, 0.5f, 0.05f);
+            if (h.Closed) h.Open(); else h.Close();
         }
     }
 
@@ -192,6 +272,31 @@ namespace MarsBloom
         public const float FloorY = 2.6f;       // cabin floor height above the ground
         public const float CeilingY = 9.4f;     // the ramp (6.25 m) folds up against the door without sticking out
         public const float DoorAngle = 180f;    // the door faces -Z (towards the spawn)
+
+        /// The hatch's button outside: a short post beside the foot of the ramp, a sloping head with one big orange
+        /// button in a hazard-striped frame (one press opens the hatch, or shuts it).
+        static void BuildHatchButton(Transform root)
+        {
+            var t = new GameObject("HatchButtonPost").transform;
+            t.SetParent(root, false);
+            t.localPosition = new Vector3(1.9f, 0f, -(Radius + 5.4f));
+            t.localRotation = Quaternion.Euler(0f, 180f, 0f);                    // its face (-Z) towards whoever comes up the ramp
+            var s = new Sdf(0.012f);
+            s.Cyl(Toy.Dark, new Vector3(0f, 0.04f, 0f), 0.2f, 0.08f, 0.02f);
+            s.Rod(Toy.White, new Vector3(0f, 0.05f, 0f), new Vector3(0f, 1.0f, 0f), 0.055f, 0.045f, 0.02f);
+            s.Box(Toy.White, new Vector3(0f, 1.1f, -0.02f), new Vector3(0.26f, 0.2f, 0.14f), 0.03f, new Vector3(-25f, 0f, 0f), 0.02f);
+            s.CutBox(new Vector3(0f, 1.12f, -0.08f), new Vector3(0.17f, 0.12f, 0.06f), 0.015f, new Vector3(-25f, 0f, 0f), 0f, Toy.Dark);
+            s.PaintBox(Toy.Orange, new Vector3(0f, 0.6f, 0f), new Vector3(0.2f, 0.08f, 0.2f));
+            s.PaintBox(Toy.Orange, new Vector3(0f, 0.8f, 0f), new Vector3(0.2f, 0.08f, 0.2f));
+            s.BuildAsync("Sdf_HatchPost", t, "hatch_post");
+            var btn = Art.Prim(PrimitiveType.Cylinder, "HatchButton", t, Toy.Glow(new Color(1f, 0.5f, 0.15f), 1.6f),
+                new Vector3(0f, 1.125f, -0.07f), new Vector3(0.11f, 0.025f, 0.11f), false, Quaternion.Euler(-115f, 0f, 0f));
+            Art.NoShadows(btn);
+            var col = t.gameObject.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.6f, 0f);
+            col.size = new Vector3(0.35f, 1.25f, 0.3f);
+            t.gameObject.AddComponent<HatchButton>();
+        }
 
         public static void Build(Vector3 pos, Transform parent)
         {
@@ -368,9 +473,12 @@ namespace MarsBloom
             }
             SetDeploy(1f, 1f);
 
-            // ---- the ergols cable inlet at the foot of the lander (opposite the ramp): the network starts here
-            Toy.ShipInlet(root, FuelNetwork.InletLocal);
-            SuitDock.InletPost(root, new Vector3(0.95f, 0f, 4.45f));        // the suit's charging post beside it
+            // ---- on the left flank (seen from the ramp): the ergols cable inlet (the network starts here), the suit's
+            // charging post beside it, and the water station (the hopper where the ice goes in, the two buttons)
+            Toy.ShipInlet(root, FuelNetwork.InletLocal, FuelNetwork.InletRot);
+            WaterStation.Build(root, new Vector3(-4.75f, 0f, -2.2f), 90f);
+            BuildHatchButton(root);
+            SuitDock.InletPost(root, new Vector3(-4.45f, 0f, 0.95f), 90f);  // the suit's charging post beside it
             // ---- the hatch: a control panel inside, beside the door; the folded ramp shuts the door
             root.gameObject.AddComponent<ShipHatch>().Build(root);
 
