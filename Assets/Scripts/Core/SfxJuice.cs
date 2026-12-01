@@ -5,8 +5,7 @@ namespace MarsBloom
     /// The juicy layer of the procedural sound (all synthesized, no audio files): a bubble "blop" pitched by the
     /// bubble's size, keyboard clacks at the terminal, the cable's slide, its "ka-chunk" into a socket and its pop out,
     /// an alarm (storm coming, suit running dry), a charging hum and its "full" chime, PIP's motor whine and his
-    /// chirping voice, and the background music: a slow ethereal pad, glassy bells far away, a breath of wind - the
-    /// feeling of being alone on a planet.
+    /// chirping voice. The background music is in Music.cs.
     public static partial class Sfx
     {
         public static AudioClip Blop, CableTake, CablePlug, CableUnplug, Alarm, ChargeLoop, ChargeDone, ServoLoop;
@@ -15,13 +14,8 @@ namespace MarsBloom
         // pitched one-shots need sources of their own (the shared one has a single pitch)
         static AudioSource[] pool;
         static int poolNext;
-        static AudioSource chargeSrc, musicSrc;
+        static AudioSource chargeSrc;
         static float chargeWant, chargePitch = 1f;
-        static System.Threading.Tasks.Task<float[]> musicJob;
-        static AudioClip musicClip;
-        const int MusicRate = 22050;
-        const float MusicLength = 72f;
-        public static float MusicVolume = 0.16f;
 
         static void InitJuice(GameObject host)
         {
@@ -48,7 +42,7 @@ namespace MarsBloom
             chargeSrc = host.AddComponent<AudioSource>();
             chargeSrc.clip = ChargeLoop; chargeSrc.loop = true; chargeSrc.playOnAwake = false; chargeSrc.spatialBlend = 0f; chargeSrc.volume = 0f;
             chargeSrc.Play();
-            if (musicClip == null && musicJob == null) musicJob = System.Threading.Tasks.Task.Run(MusicData);
+            Music.Begin();
             if (!host.GetComponent<SfxRunner>()) host.AddComponent<SfxRunner>();
         }
 
@@ -79,7 +73,7 @@ namespace MarsBloom
             chargePitch = Mathf.Lerp(0.85f, 1.35f, Mathf.Clamp01(fill));
         }
 
-        /// Called every frame by SfxRunner: the charging hum and the music.
+        /// Called every frame by SfxRunner: the charging hum and the music (Music.cs).
         public static void Tick()
         {
             float dt = Time.unscaledDeltaTime;
@@ -89,25 +83,7 @@ namespace MarsBloom
                 chargeSrc.pitch = Mathf.MoveTowards(chargeSrc.pitch, chargePitch, dt * 0.5f);
             }
             chargeWant = 0f;
-            // the music: computed once per launch (on a worker thread), then played from whatever camera hosts the sound
-            if (musicClip == null && musicJob != null && musicJob.IsCompleted)
-            {
-                if (musicJob.Status == System.Threading.Tasks.TaskStatus.RanToCompletion)
-                {
-                    var data = musicJob.Result;
-                    musicClip = AudioClip.Create("MarsAmbient", data.Length, 1, MusicRate, false);
-                    musicClip.SetData(data, 0);
-                }
-                musicJob = null;
-            }
-            if (!musicSrc && musicClip && hostGo)
-            {
-                musicSrc = hostGo.AddComponent<AudioSource>();
-                musicSrc.clip = musicClip; musicSrc.loop = true; musicSrc.playOnAwake = false; musicSrc.spatialBlend = 0f;
-                musicSrc.volume = 0f;
-                musicSrc.Play();
-            }
-            if (musicSrc) musicSrc.volume = Mathf.MoveTowards(musicSrc.volume, MusicVolume, dt * 0.03f);   // a slow fade in
+            Music.Tick(hostGo);
         }
 
         // ------------------------------------------------------------------ the clips
@@ -296,98 +272,6 @@ namespace MarsBloom
                 d[i] = (Mathf.Sin(ph) + 0.25f * Mathf.Sign(Mathf.Sin(ph)) * 0.4f) * env * 0.4f;
             }
             return Make(d);
-        }
-
-        // ------------------------------------------------------------------ the music
-
-        /// "Alone on Mars": 72 s that loop without a seam. Six slow chords (D minor colours) melting into each other,
-        /// each voice a pair of slightly detuned sines breathing in and out; glassy bells now and then, far away, with
-        /// their echoes; a faint wind under it all. Computed on a worker thread at launch.
-        static float[] MusicData()
-        {
-            int n = (int)(MusicLength * MusicRate);
-            var d = new float[n];
-            float L = MusicLength;
-            float Q(float f) => Mathf.Round(f * L) / L;            // whole cycles over the loop: no seam
-            float[][] chords =
-            {
-                new[] { 146.83f, 220f, 349.23f, 329.63f },          // Dm9
-                new[] { 116.54f, 174.61f, 220f, 293.66f },          // Bbmaj7
-                new[] { 98f, 146.83f, 233.08f, 220f },              // Gm9
-                new[] { 87.31f, 130.81f, 164.81f, 220f },           // Fmaj7
-                new[] { 110f, 164.81f, 196f, 261.63f },             // Am7
-                new[] { 116.54f, 146.83f, 174.61f, 261.63f },       // Bb6/9
-            };
-            int C = chords.Length;
-            float seg = L / C;
-            var fA = new float[C, 4]; var fB = new float[C, 4]; var lfo = new float[C, 4];
-            for (int c = 0; c < C; c++)
-                for (int v = 0; v < 4; v++)
-                {
-                    fA[c, v] = Q(chords[c][v] * 0.9985f);
-                    fB[c, v] = Q(chords[c][v] * 1.0015f);
-                    lfo[c, v] = Q(0.05f + 0.02f * v);
-                }
-            float twoPi = 2f * Mathf.PI;
-            for (int i = 0; i < n; i++)
-            {
-                float t = i / (float)MusicRate;
-                float s = 0f;
-                for (int c = 0; c < C; c++)
-                {
-                    // each chord swells over two segments (raised cosine), wrapping round the loop
-                    float centre = (c + 0.5f) * seg;
-                    float dt = Mathf.Repeat(t - centre + L * 0.5f, L) - L * 0.5f;
-                    if (Mathf.Abs(dt) >= seg * 1.1f) continue;
-                    float w = 0.5f + 0.5f * Mathf.Cos(Mathf.PI * dt / (seg * 1.1f));
-                    for (int v = 0; v < 4; v++)
-                    {
-                        float br = 0.75f + 0.25f * Mathf.Sin(twoPi * lfo[c, v] * t + v);
-                        float a = Mathf.Sin(twoPi * fA[c, v] * t), b = Mathf.Sin(twoPi * fB[c, v] * t);
-                        s += (a + b + 0.12f * Mathf.Sin(2f * twoPi * fA[c, v] * t)) * w * br * (v == 0 ? 0.32f : 0.22f);
-                    }
-                }
-                d[i] = s * 0.09f;
-            }
-            // glass bells far away (D minor pentatonic), with two echoes, wrapping round the loop
-            var rng = new System.Random(4242);
-            float[] bell = { 587.33f, 698.46f, 783.99f, 880f, 1046.5f, 1174.66f };
-            for (float bt = 2f; bt < L - 1f; bt += 3.5f + (float)rng.NextDouble() * 4f)
-            {
-                float f = bell[rng.Next(bell.Length)];
-                float amp = 0.05f + (float)rng.NextDouble() * 0.04f;
-                for (int e = 0; e < 3; e++)
-                {
-                    float start = bt + e * 0.42f, ea = amp * (e == 0 ? 1f : e == 1 ? 0.38f : 0.15f);
-                    int s0 = (int)(start * MusicRate), len = (int)(3.2f * MusicRate);
-                    for (int i = 0; i < len; i++)
-                    {
-                        float t = i / (float)MusicRate;
-                        float ph = twoPi * f * t;
-                        float v = (Mathf.Sin(ph) + 0.4f * Mathf.Sin(2.76f * ph) * Mathf.Exp(-t * 3f)) * Mathf.Exp(-t * 1.6f) * Mathf.Min(1f, t / 0.004f);
-                        d[(s0 + i) % n] += v * ea;
-                    }
-                }
-            }
-            // a faint wind, breathing slowly (its own buffer, its ends blended so the loop has no seam)
-            var wind = new float[n];
-            float y = 0f;
-            float gust = Q(1f / 18f);
-            for (int i = 0; i < n; i++)
-            {
-                float t = i / (float)MusicRate;
-                y += ((float)rng.NextDouble() * 2f - 1f - y) * 0.02f;
-                wind[i] = y * 0.05f * (0.5f + 0.5f * Mathf.Sin(twoPi * gust * t));
-            }
-            int fade = MusicRate / 2;
-            for (int i = 0; i < fade; i++) { float k = i / (float)fade; wind[i] = wind[i] * k + wind[n - fade + i] * (1f - k); }
-            for (int i = 0; i < n; i++) d[i] += wind[i];
-            // normalise
-            float peak = 0.001f;
-            for (int i = 0; i < n; i++) peak = Mathf.Max(peak, Mathf.Abs(d[i]));
-            float g = 0.7f / peak;
-            for (int i = 0; i < n; i++) d[i] *= g;
-            return d;
         }
     }
 }
