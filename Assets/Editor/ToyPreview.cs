@@ -149,8 +149,7 @@ public static class ToyPreview
     static void CheckAllClearances(GameObject stage, System.Text.StringBuilder log)
     {
         log.AppendLine("--- clearance (pièces mobiles) ---");
-        bool sync = Physics.autoSyncTransforms;
-        Physics.autoSyncTransforms = true;
+        // (CheckSpin syncs the physics transforms itself before each test: Physics.SyncTransforms)
         try
         {
             foreach (var def in GameDB.Items)
@@ -188,7 +187,6 @@ public static class ToyPreview
             }
         }
         catch (System.Exception e) { log.AppendLine("clearance: " + e); }
-        finally { Physics.autoSyncTransforms = sync; }
     }
 
     /// True when `t` looks the same whatever the spin angle: centred on the axis and round about it.
