@@ -497,6 +497,12 @@ namespace MarsBloom
                 if (!img.enabled) continue;
                 img.rectTransform.anchoredPosition = Vector2.LerpUnclamped(sunPx, centre, along);
                 var c = col; c.a *= fk;
+                float bub = TerraformVisuals.Bubble;
+                if (bub > 0f)            // the light came through the planet's bubble: prismatic ghosts, a little brighter
+                {
+                    var f = TerraformVisuals.FilmColor(along * 0.45f + Time.time * 0.03f);
+                    c = new Color(Mathf.Lerp(c.r, f.r, bub * 0.7f), Mathf.Lerp(c.g, f.g, bub * 0.7f), Mathf.Lerp(c.b, f.b, bub * 0.7f), c.a * (1f + bub * 0.4f));
+                }
                 img.color = c;
             }
         }

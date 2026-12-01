@@ -19,6 +19,7 @@ Shader "MarsBloom/HDRISky"
         _FlashDir ("Flash Direction", Vector) = (0, 0, 1, 0)
         _Night ("Night", Range(0, 1)) = 0
         _Storm ("Storm", Range(0, 1)) = 0
+        _Bubble ("Planet Bubble", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -33,7 +34,7 @@ Shader "MarsBloom/HDRISky"
             #include "UnityCG.cginc"
 
             sampler2D _MainTex;
-            half _Exposure, _Rotation, _Terraform, _SunSize, _Night, _Storm;
+            half _Exposure, _Rotation, _Terraform, _SunSize, _Night, _Storm, _Bubble;
             half4 _MarsZenith, _MarsHorizon, _SunHalo, _GroundColor, _Flash;
             float4 _SunDir, _FlashDir;
 
@@ -58,6 +59,26 @@ Shader "MarsBloom/HDRISky"
                 return float2(atan2(d.x, d.z) / (2.0 * UNITY_PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / UNITY_PI + 0.5);
             }
 
+            // value noise (hash after Inigo Quilez), 0..1
+            float BHash(float3 p)
+            {
+                p = frac(p * 0.3183099 + 0.1);
+                p *= 17.0;
+                return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+            }
+            float BNoise(float3 x)
+            {
+                float3 i = floor(x);
+                float3 f = frac(x);
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(lerp(BHash(i), BHash(i + float3(1, 0, 0)), f.x),
+                                 lerp(BHash(i + float3(0, 1, 0)), BHash(i + float3(1, 1, 0)), f.x), f.y),
+                            lerp(lerp(BHash(i + float3(0, 0, 1)), BHash(i + float3(1, 0, 1)), f.x),
+                                 lerp(BHash(i + float3(0, 1, 1)), BHash(i + float3(1, 1, 1)), f.x), f.y), f.z);
+            }
+            // thin-film interference colour for a film "thickness" x (one cycle per unit)
+            float3 Film(float x) { return 0.5 + 0.5 * cos(6.28318 * (x + float3(0.0, 0.33, 0.67))); }
+
             half4 frag (v2f i) : SV_Target
             {
                 float3 d = normalize(i.dir);
@@ -80,6 +101,42 @@ Shader "MarsBloom/HDRISky"
                 float3 halo = lerp(_SunHalo.rgb, float3(1.0, 0.92, 0.8), t);
                 col += halo * (pow(saturate(sd), 90.0) * 1.2 + pow(saturate(sd), 12.0) * 0.25);
                 col += disk * float3(30, 28, 25);
+
+                // The planet's bubble (free play, after the ending): its film is the sky's ceiling. Big slow swirls of
+                // interference colour drift over it (thicker film draining towards the horizon), faint overhead where
+                // we look through it, strong at grazing angles; a few thin black patches open near the zenith. The Sun
+                // shines through it: a rainbow corona and prismatic rays round the disc; and at dawn and dusk the film
+                // mirrors it, a pale ghost Sun on the opposite horizon.
+                if (_Bubble > 0.001)
+                {
+                    float up = saturate(d.y);
+                    float tm = _Time.y * 0.012;
+                    float3 q = d * 2.2;
+                    float3 w = float3(BNoise(q + float3(tm, 0, 0)), BNoise(q + float3(5.2, tm, 1.3)), BNoise(q + float3(1.7, 9.2, tm)));
+                    float thick = BNoise(q * 1.7 + w * 2.6 + tm) + (1.0 - up) * 0.9;
+                    float3 film = Film(thick * 1.6);
+                    float graze = lerp(0.1, 0.5, pow(1.0 - up, 3.0));
+                    float thin = smoothstep(0.75, 0.95, up) * smoothstep(0.55, 0.75, BNoise(q * 3.0 + tm * 2.0));
+                    float lit = lerp(1.0, 0.15, _Night) * (1.0 - _Storm * 0.7);
+                    float3 bub = film * graze * (1.0 - thin) * lit * 0.55;
+                    bub -= col * thin * 0.12;                                             // black film: a touch darker
+
+                    // the Sun through the film
+                    float sunUp = saturate(sunDir.y * 6.0 + 0.4) * (1.0 - _Storm);
+                    float a = degrees(acos(clamp(sd, -1.0, 1.0)));
+                    float ring = exp(-pow((a - 7.5) / 1.8, 2.0));
+                    bub += Film((a - 7.5) / 4.0 + 0.15) * ring * 0.45 * sunUp;
+                    float3 b1 = normalize(cross(sunDir, float3(0.001, 1.0, 0.0)));
+                    float3 b2 = cross(sunDir, b1);
+                    float psi = atan2(dot(d, b2), dot(d, b1));
+                    float rays = pow(saturate(0.5 + 0.5 * sin(psi * 23.0 + tm * 40.0)), 6.0) * 0.6
+                               + pow(saturate(0.5 + 0.5 * sin(psi * 9.0 - tm * 25.0)), 4.0) * 0.4;
+                    bub += Film(psi * 0.32 + a * 0.02 + tm * 3.0) * rays * exp(-a / 16.0) * step(0.0, sd) * 0.4 * sunUp;
+                    float ghost = smoothstep(0.9993, 0.99975, dot(d, -sunDir));
+                    bub += (Film(tm * 4.0) * 0.5 + 0.5) * ghost * 2.2 * (1.0 - _Night) * (1.0 - _Storm);
+
+                    col += bub * _Bubble;
+                }
 
                 // Night: very dark sky with twinkling stars (hidden by storms).
                 float3 cell = floor(d * 420.0);

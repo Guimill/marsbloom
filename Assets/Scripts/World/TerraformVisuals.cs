@@ -25,6 +25,10 @@ namespace MarsBloom
         ReflectionProbe probe;
 
         float shown = -1f;
+        /// Mars inside its giant bubble (free play after the ending), 0..1: the sky shows the film, the Sun's
+        /// light and the visor's flare take its colours.
+        public static float Bubble { get; private set; }
+        bool bubbleSet;
         float lastEnv = -1f, envTimer;
         float lastGreen = -1f;
         float vegTimer;
@@ -35,6 +39,13 @@ namespace MarsBloom
         static readonly Color EarthFog = new Color(0.66f, 0.77f, 0.92f);
 
         void Awake() => I = this;
+
+        /// Thin-film interference colour for a film "thickness" x (one cycle per unit), as in the sky shader.
+        public static Color FilmColor(float x)
+        {
+            const float Tau = Mathf.PI * 2f;
+            return new Color(0.5f + 0.5f * Mathf.Cos(Tau * x), 0.5f + 0.5f * Mathf.Cos(Tau * (x + 0.33f)), 0.5f + 0.5f * Mathf.Cos(Tau * (x + 0.67f)));
+        }
 
         public void Init()
         {
@@ -124,6 +135,10 @@ namespace MarsBloom
             sky.SetFloat("_Exposure", Mathf.Lerp(1f, 0.85f, t));
             sky.SetFloat("_Night", night);
             sky.SetFloat("_Storm", storm);
+            float bubbleTarget = g.Data.endingSeen ? 1f : 0f;
+            Bubble = bubbleSet ? Mathf.MoveTowards(Bubble, bubbleTarget, dt * 0.25f) : bubbleTarget;
+            bubbleSet = true;
+            sky.SetFloat("_Bubble", Bubble);
 
             // inside the dust storm round the base (fog of war): thick brown air, the headlamps let you see a bit
             float murk = DustFog.Murk;
@@ -148,6 +163,8 @@ namespace MarsBloom
             sun.color = Color.Lerp(new Color(1f, 0.88f, 0.76f), new Color(1f, 0.96f, 0.9f), t) + new Color(1f, 0.6f, 0.3f) * f2 * 2f;
             sun.intensity = Mathf.Lerp(1.5f, 1.9f, t) * day * (1f - storm * 0.65f) + f2 * 4f;
             sun.shadowStrength = Mathf.Lerp(0.9f, 0.4f, storm);
+            // through the bubble's film the sunlight slowly takes its colours (a light shimmer)
+            if (Bubble > 0f) sun.color = Color.Lerp(sun.color, sun.color * (FilmColor(Time.time * 0.004f) * 0.5f + Color.white * 0.75f), Bubble * 0.5f);
 
             // Post
             wb.temperature.value = Mathf.Lerp(16f, 2f, t);
