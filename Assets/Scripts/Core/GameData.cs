@@ -207,9 +207,9 @@ namespace MarsBloom
                 desc = "Craque l'ammoniac livré par l'ONU en azote… et en hydrogène ! Remplit un peu ton réservoir de H₂ (0,2 kg/min).",
                 requirementText = "N₂ ≥ 3,5 %", requirement = g => g.Pct(g.Data.n2) >= 3.5f },
 
-            // ---------------- ONU : le rover d'exploration (un seul ; livré par capsule, piloté par le joueur)
+            // ---------------- ONU : le rover d'exploration (autant qu'on veut ; livré par capsule, piloté par le joueur)
             new ItemDef { id = "lunar_rover", name = "Rover d'exploration", kind = ItemKind.Placeable, currency = Currency.Subsidies,
-                basePrice = 260, maxLevel = 1, color = new Color(0.85f, 0.87f, 0.9f),
+                basePrice = 260, priceGrowth = 1f, maxLevel = 999, color = new Color(0.85f, 0.87f, 0.9f),
                 desc = "Quatre roues, deux sièges, un réservoir d'ergols de 3 kg et un jetpack sous le châssis pour bondir par-dessus les obstacles : pour aller loin, vite. Se recharge par câble.",
                 requirementText = "N₂ ≥ 6 %", requirement = g => g.Pct(g.Data.n2) >= 6f },
 
@@ -275,7 +275,7 @@ namespace MarsBloom
         public int uid;         // unique, for the cables (0 = not given yet)
     }
 
-    /// The exploration rover (one at most): where it is parked and its ergols.
+    /// An exploration rover: where it is parked and its ergols.
     [Serializable]
     public class RoverState
     {
@@ -376,7 +376,8 @@ namespace MarsBloom
         public List<string> suitsOwned = new List<string>();
         public int commander = 1;        // how many commanders have held the base (a new one after each death)
         public List<FallenAstronaut> fallen = new List<FallenAstronaut>();
-        public RoverState rover = new RoverState();
+        public RoverState rover = new RoverState();                     // the first rover delivered
+        public List<RoverState> moreRovers = new List<RoverState>();    // the ones ordered after it
         public List<string> unlocksSeen = new List<string>();   // shop items already announced as "new"
         public bool unlocksInit;
         public List<string> tipsSaid = new List<string>();      // PIP's one-time tips already given

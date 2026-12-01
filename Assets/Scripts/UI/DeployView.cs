@@ -533,7 +533,15 @@ namespace MarsBloom
             off.y = 0f;
             float max = DustFog.Radius + 25f;
             if (off.magnitude > max) off = off.normalized * max;
-            focus = World.I.Builder.Ground(c.x + off.x, c.z + off.z);
+            // and never past the edge of the map: neither the point looked at nor the camera, set back from it
+            const float edge = 25f;
+            float lo = edge, hi = WorldBuilder.Size - edge;
+            float fx = Mathf.Clamp(c.x + off.x, lo, hi), fz = Mathf.Clamp(c.z + off.z, lo, hi);
+            Vector3 back = Quaternion.Euler(0f, viewYaw, 0f) * Vector3.back * (dist * Mathf.Cos(pitch * Mathf.Deg2Rad));
+            float cx = fx + back.x, cz = fz + back.z;
+            if (cx < lo) fx += lo - cx; else if (cx > hi) fx -= cx - hi;
+            if (cz < lo) fz += lo - cz; else if (cz > hi) fz -= cz - hi;
+            focus = World.I.Builder.Ground(fx, fz);
             if (Input.GetKeyDown(KeyCode.R)) { ghostYaw += 45f; Sfx.Play(Sfx.Click, 0.3f, 0.1f); }
         }
 

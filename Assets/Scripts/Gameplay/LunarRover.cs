@@ -2,7 +2,7 @@
 
 namespace MarsBloom
 {
-    /// The exploration rover: ordered from Earth (one at most), it lands by capsule where the player chooses.
+    /// An exploration rover: ordered from Earth (as many as one likes), it lands by capsule where the player chooses.
     /// [E] to climb aboard; at the wheel ZQSD drive (W/S throttle, S brakes then backs up, A/D steer), Space hops on its
     /// jetpack, [E] gets off. Taken fast, a crest throws it into the air (Mars's gravity brings it back). It
     /// runs on its own ergols tank (3 kg): to refill it, bring a cable from the lander's inlet or a plugged
@@ -16,6 +16,8 @@ namespace MarsBloom
         static int Lvl => Game.I ? Game.I.Level("rover_boost") : 0;
         const float Accel = 3.5f, BrakeRate = 9f, TurnRate = 62f, BurnPerMetre = 0.0011f, RefuelRate = 0.15f;
 
+        public static readonly System.Collections.Generic.List<LunarRover> All = new System.Collections.Generic.List<LunarRover>();
+        /// The rover the astronaut drives, or last drove (PIP rides on it, the HUD reads it).
         public static LunarRover I;
         public static bool Driving => I && I.driver;
 
@@ -35,29 +37,35 @@ namespace MarsBloom
         int pluggedFrom = -1;
         LineRenderer hose;
         AudioSource motorSound;
-        static RoverState S => Game.I.Data.rover;
+        RoverState S;                // this rover's saved state
 
         // ------------------------------------------------------------------ spawning
 
         /// A new rover just delivered (by capsule) at pos.
         public static LunarRover Deliver(Vector3 pos, float yaw)
         {
-            var s = S;
+            var d = Game.I.Data;
+            var s = d.rover;
+            if (s.has) { s = new RoverState(); d.moreRovers.Add(s); }                   // the first one keeps its old slot
             s.has = true; s.pos = pos; s.yaw = yaw; s.fuel = MaxFuel * 0.5f;      // delivered half full
-            return Build();
+            return Build(s);
         }
 
-        /// The rover of a saved game.
+        /// The rovers of a saved game, where they were parked.
         public static void SpawnSaved()
         {
-            if (Game.I && S.has && !I) Build();
+            if (!Game.I || All.Count > 0) return;
+            var d = Game.I.Data;
+            if (d.rover.has) Build(d.rover);
+            foreach (var s in d.moreRovers) if (s != null && s.has) Build(s);
         }
 
-        static LunarRover Build()
+        static LunarRover Build(RoverState s)
         {
             var go = new GameObject("ExplorationRover");
-            go.transform.SetPositionAndRotation(S.pos, Quaternion.Euler(0f, S.yaw, 0f));
+            go.transform.SetPositionAndRotation(s.pos, Quaternion.Euler(0f, s.yaw, 0f));
             var r = go.AddComponent<LunarRover>();
+            r.S = s;
             Toy.LunarRoverModel(go.transform, out r.wheels, out r.steer, out r.seat, out r.socket);
             r.steeringWheel = go.transform.Find("SteeringWheel/Spin");
             var col = go.AddComponent<BoxCollider>();
@@ -71,12 +79,17 @@ namespace MarsBloom
             tracks.repeat = 0.3f;
             tracks.maxPoints = 1100;
             tracks.meshName = "RoverTracks";
-            I = r;
+            All.Add(r);
+            if (!I) I = r;
             r.FitToGround();
             return r;
         }
 
-        void OnDestroy() { if (I == this) I = null; }
+        void OnDestroy()
+        {
+            All.Remove(this);
+            if (I == this) I = All.Count > 0 ? All[0] : null;
+        }
 
         // ------------------------------------------------------------------ interaction
 
@@ -105,6 +118,7 @@ namespace MarsBloom
             if (pluggedFrom >= 0) { Unplug("Câble débranché du rover."); return; }
             var m = ToolBelt.I ? ToolBelt.I.GetComponent<PlayerMotor>() : null;
             if (!m || m.Vehicle) return;
+            I = this;                                    // the one driven now (PIP boards it, the HUD reads it)
             driver = m;
             m.EnterVehicle(this);
             enteredAt = Time.time;
