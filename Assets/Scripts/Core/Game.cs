@@ -17,6 +17,18 @@ namespace MarsBloom
         public event Action Changed;                          // economy / inventory changed
 
         public const float ReportInterval = 60f;
+        /// The UN's one-line remarks on each report: polite, bureaucratic, faintly worrying.
+        static readonly string[] UnNotes =
+        {
+            "L'ONU est satisfaite. Pour l'instant.",
+            "L'ONU vous remercie d'être toujours en vie. C'est noté.",
+            "Votre dossier a été mis à jour. Il est épais.",
+            "Merci de votre contribution. Elle a été jugée « acceptable ».",
+            "Rappel : chaque subvention dépensée est une subvention bien dépensée. Sauf exceptions.",
+            "Le comité vous adresse ses encouragements les plus réglementaires.",
+            "Votre performance se situe dans la moyenne des commandants encore actifs.",
+            "Aucun incident signalé. Le comité est presque déçu.",
+        };
         static string SavePath => Path.Combine(Application.persistentDataPath, "marsbloom_save.json");
 
         float autosave = 30f;
@@ -297,7 +309,7 @@ namespace MarsBloom
                 if (grant > 0)
                 {
                     Data.subsidies += grant;
-                    Notify($"Rapport à l'ONU : +{grant} subventions", UI.Blue);
+                    Notify($"Rapport à l'ONU : +{grant} subventions. {UnNotes[Random.Range(0, UnNotes.Length)]}", UI.Blue);
                     Sfx.Play(Sfx.Coin);
                     Changed?.Invoke();
                 }

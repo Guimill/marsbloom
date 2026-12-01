@@ -62,8 +62,8 @@ namespace MarsBloom
             {
                 lowSuitAgain = 180f;
                 Speak(Said("suit_low")
-                    ? $"Combinaison à {motor.Fuel / motor.MaxFuel * 100f:0} % ! On rentre, commandant ?"
-                    : $"Bip ! Ta combinaison est à {motor.Fuel / motor.MaxFuel * 100f:0} %. Recharge-la à la prise sous la rampe du vaisseau, au mur de la cabine, ou à une station d'ergols.");
+                    ? $"Combinaison à {motor.Fuel / motor.MaxFuel * 100f:0} % ! Je ne dis pas qu'on va mourir. Je dis qu'on rentre."
+                    : $"Bip ! Ta combinaison est à {motor.Fuel / motor.MaxFuel * 100f:0} %. Rappel amical : le vide n'a aucun sens de l'humour. Recharge-la à la prise sous la rampe du vaisseau, au mur de la cabine, ou à une station d'ergols.");
                 if (!Said("suit_low")) D.tipsSaid.Add("suit_low");
                 return;
             }
@@ -72,37 +72,37 @@ namespace MarsBloom
             // ---- situations, the most useful first
             var ed = EventDirector.I;
             if (ed && ed.Storm > 0.3f && !inside && Tip("storm",
-                "Tempête de poussière ! Les cailloux grêlent sur ta visière et ta combinaison s'use à toute vitesse. Abrite-toi dans le vaisseau et ferme le sas.")) return;
+                "Tempête de poussière ! Les cailloux grêlent sur ta visière et ta combinaison s'use à toute vitesse. Abrite-toi dans le vaisseau et ferme le sas. Moi, je reste dehors. Non, je rigole, j'arrive, j'arrive !")) return;
             if (!inside && GasCloud.FogAt(motor.transform.position, out _, out bool co) > 0.2f && Tip("gas",
-                co ? "Monoxyde de carbone ! Ta combinaison filtre, mais elle boit ses ergols. L'aspirateur (touche 3) avale ces nuages… et l'ONU paie pour ce qu'il récolte !"
-                   : "Un nuage de CO₂ ! Ta combinaison peine. Aspire-le (touche 3) : l'ONU t'achète le gaz récolté.")) return;
+                co ? "Monoxyde de carbone ! Inodore, invisible, et très doué pour son métier. Ta combinaison filtre, mais elle boit ses ergols. L'aspirateur avale ces nuages… et l'ONU paie pour ce qu'il récolte !"
+                   : "Un nuage de CO₂ ! Ta combinaison peine. Aspire-le : l'ONU t'achète le gaz récolté. Oui, on gagne sa vie en aspirant de l'air. Bienvenue sur Mars.")) return;
             if (ed && ed.Daylight < 0.35f && D.suitOnline && Tip("night",
-                "Le soleil se couche. La nuit, il fait -100 °C : ta combinaison va boire ses ergols comme moi du jus de batterie. Rentre au vaisseau et ferme le sas !")) return;
+                "Le soleil se couche. La nuit, il fait -100 °C : ta combinaison va boire ses ergols comme moi du jus de batterie. Rentre au vaisseau et ferme le sas. Je ne dis pas ça pour moi. Un peu pour moi.")) return;
             if (sealHint > 12f && Tip("seal",
-                "Astuce : ferme le sas avec le levier. Cabine pressurisée = ta combinaison ne consomme plus rien. Moi je m'en fiche, je suis un robot.")) return;
+                "Astuce : ferme le sas avec le levier. Cabine pressurisée = ta combinaison ne consomme plus rien. Moi je m'en fiche, je suis un robot. Un robot très attaché à ta survie. Pour des raisons purement contractuelles.")) return;
             if (carryTime > 60f && Tip("carry",
-                "Tu promènes ce câble depuis une minute. Je ne juge pas. [E] sur une machine pour la brancher, [R] pour le lâcher.")) return;
+                "Tu promènes ce câble depuis une minute. Je ne juge pas. Je note, c'est tout. Branche-le sur une machine, ou lâche-le.")) return;
             foreach (var kv in unplugged)
                 if (kv.Key && kv.Value > 25f && Tip("unplugged",
-                    $"« {kv.Key.def.name} » ne fait rien : la machine n'est pas branchée ! Prends un câble à la prise sous le vaisseau [E] et branche-la [E].")) return;
+                    $"« {kv.Key.def.name} » ne fait rien : elle n'est pas branchée ! Prends un câble à la prise sous le vaisseau et branche-la. Les machines, c'est comme moi : rien sans ergols.")) return;
             foreach (var m in Machine.All)
                 if (m && !m.Living && m.def != null && !m.def.network && m.record.dust > 0.35f && Tip("dusty",
-                    $"« {m.def.name} » est couverte de poussière : la machine produit moins. Nettoie-la.")) return;
+                    $"« {m.def.name} » est couverte de poussière : elle produit moins. Nettoie-la. Je le ferais bien, mais je n'ai pas de bras. Ni de chiffon. Ni l'envie.")) return;
             if (D.suitOnline && D.hydrogen < 0.5f && Machine.All.Count > 2 && Tip("ergols_low",
-                "Les réserves d'ergols du vaisseau sont presque vides ! Rapporte de la glace et fais l'électrolyse au terminal (onglet ERGOLS·EAU).")) return;
+                "Les réserves d'ergols du vaisseau sont presque vides ! Rapporte de la glace et fais l'électrolyse au terminal (onglet ERGOLS·EAU). Pas de panique. Enfin, un peu de panique.")) return;
             if (D.rover.has && D.rover.fuel < 0.05f && Tip("rover_dry",
-                "Le rover est à sec. Prends un câble au vaisseau ou sur une machine branchée et branche-le à sa prise arrière.")) return;
+                "Le rover est à sec. Il est comme moi au réveil : beau, mais immobile. Branche-lui un câble à sa prise arrière.")) return;
             if (D.credits >= 250 && Tip("credits",
-                $"Tu as {D.credits} crédits qui dorment. Le musée vend des améliorations d'outils au terminal du vaisseau. Le conservateur adore qu'on dépense."))
+                $"Tu as {D.credits} crédits qui dorment. Le musée vend des améliorations d'outils au terminal du vaisseau. Le conservateur adore qu'on dépense. Il en a les larmes aux yeux."))
                 return;
             if (D.subsidies >= 400 && Tip("subsidies",
-                $"{D.subsidies} subventions ! L'ONU adore qu'on dépense son argent. Onglet COMMANDE TERRE, au terminal… ou via mon antenne [R].")) return;
+                $"{D.subsidies} subventions ! L'ONU adore qu'on dépense son argent. Onglet COMMANDE TERRE, au terminal… ou via mon antenne. L'argent public, c'est fait pour planter des machines.")) return;
             if (CountOf("tree") >= 1 && Tip("tree",
                 "Un arbre ! Sur Mars ! Je l'appelle Gérard. Ne le dis pas aux autres arbres.")) return;
             if (g.Humidity >= 5f && Tip("humid",
-                "Il y a de la vapeur dans l'air ! Bientôt des nuages… et un jour, peut-être, de la pluie.")) return;
+                "Il y a de la vapeur dans l'air ! Bientôt des nuages… et un jour, peut-être, de la pluie. Je rouille rien que d'y penser.")) return;
             if (g.TemperatureC >= -30f && Tip("warm",
-                "-30 °C en moyenne ! Pour Mars, c'est presque la plage. Ne sors pas sans ta combinaison quand même.")) return;
+                "-30 °C en moyenne ! Pour Mars, c'est presque la plage. Je vais me chercher un parasol. Je n'ai pas de mains. Ne sors pas sans ta combinaison quand même.")) return;
             if (D.won && Tip("won", "Mars est respirable. Je suis un robot, je n'ai pas de larmes. Mais si j'en avais…")) return;
 
             // ---- nothing happening: a joke or a bit of lore
@@ -136,6 +136,21 @@ namespace MarsBloom
             "Mémo de l'ONU : « En cas de rencontre avec une forme de vie, remplir le formulaire B-27 en trois exemplaires. »",
             "J'ai trouvé des traces de pas minuscules près du vaisseau. Trois orteils. C'était sûrement moi. Je n'ai pas de pieds.",
             "Chaque bulle compte, commandant. Enfin, surtout les dix milliards suivantes.",
+            "Rappel de sécurité : ta combinaison n'est pas garantie contre les chutes, les explosions, le vide et les mauvaises décisions.",
+            "Je viens de recalculer tes chances de survie. Je préfère ne pas en parler. Bon travail quand même !",
+            "Mémo de l'ONU : « Toute perte de commandant doit être signalée sous 48 heures. » J'ai mis un rappel. Au cas où.",
+            "Je suis le robot le plus avancé de cette planète. C'est facile, je suis le seul. Mais quand même.",
+            "Si tu entends un bruit bizarre la nuit, c'est sûrement moi. Si ce n'est pas moi… cours. Je serai juste derrière toi. Loin derrière.",
+            "J'ai composé une chanson sur toi. Elle s'appelle « Le commandant qui revenait toujours ». Pour l'instant, le titre tient.",
+            "Le musée demande si tes prochaines trouvailles pourraient être un peu moins radioactives. Il demande gentiment.",
+            "Le saviez-vous ? Sans ta combinaison, tu tiendrais une quinzaine de secondes. Moi, indéfiniment. Je dis ça, je ne dis rien.",
+            "L'ONU te remercie pour ta participation volontaire. Le mot « volontaire » est entre guillemets dans le mémo.",
+            "Note officielle : la terraformation est sans danger. Les effets secondaires possibles incluent : tout.",
+            "Je t'ai gardé la meilleure place dans le vaisseau. C'est la seule, mais c'est la meilleure.",
+            "Si un jour je deviens méchant, ce sera progressif. Tu le verras venir. Probablement.",
+            "Mon niveau de confiance en toi est de 94 %. Il était de 12 % hier. Je suis un robot très ouvert.",
+            "J'ai donné un nom à chaque caillou autour du vaisseau. Ne marche pas sur Bernard.",
+            "Test du système d'alarme. Ceci est un test. Si c'était une vraie alarme, je crierais beaucoup plus.",
         };
 
         void Quip()
