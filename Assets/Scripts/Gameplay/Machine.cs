@@ -66,7 +66,7 @@ namespace MarsBloom
             if (OnNetwork)
                 return "  ·  " + UI.Col("branchée", UI.Green) + (GivesCables ? "  ·  [E] prendre un câble" : "") + (CanUnplug ? "  ·  [E maintenu] débrancher" : "");
             if (FuelNetwork.HasFeed(this)) return "  ·  " + UI.Col("À L'ARRÊT : la machine qui l'alimente n'est plus branchée", UI.Red);
-            return "  ·  " + UI.Col("NON BRANCHÉE : prends un câble à la prise d'ergols, à l'arrière du vaisseau", UI.Red);
+            return "  ·  " + UI.Col("NON BRANCHÉE : prends un câble à la prise d'ergols, sur le flanc gauche du vaisseau", UI.Red);
         }
 
         bool Dusty => !Living && !def.network && record.dust > 0.01f;

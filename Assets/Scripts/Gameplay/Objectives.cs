@@ -66,7 +66,7 @@ namespace MarsBloom
             new Step { title = "Réceptionne la machine à vapeur", hint = "L'ONU envoie une machine à vapeur qui tourne aux ergols. Va l'accueillir près du vaisseau.",
                 done = g => g.Data.steamDelivered && I && I.player && Vector3.Distance(I.player.position, SteamDelivery.LandingSpot) < 12f,
                 target = () => SteamDelivery.LandingSpot, reward = 10 },
-            new Step { title = "Branche la machine à vapeur", hint = "Une machine ne tourne que branchée au réseau d'ergols. Prends un câble à la prise d'ergols, à l'arrière du vaisseau, et tire-le jusqu'à la machine à vapeur.",
+            new Step { title = "Branche la machine à vapeur", hint = "Une machine ne tourne que branchée au réseau d'ergols. Prends un câble à la prise d'ergols, sur le flanc gauche du vaisseau, et tire-le jusqu'à la machine à vapeur.",
                 done = g => SteamPlugged(), target = () => FuelNetwork.Carrying >= 0 ? SteamDelivery.LandingSpot : FuelNetwork.InletWorld, reward = 10 },
             new Step { title = "Fais le plein de PIP", hint = "Au terminal du vaisseau, onglet ERGOLS : l'électrolyse change l'eau en ergols. Puis donne 1,5 kg à PIP : il te suivra et commandera du matériel avec son antenne.",
                 done = g => g.Data.roverFueled, progress = g => $"{g.Data.hydrogen:0.0} / 1,5 kg d'ergols", target = () => Rover.I ? Rover.I.transform.position : (Vector3?)null, reward = 10 },

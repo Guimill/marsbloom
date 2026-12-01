@@ -228,7 +228,7 @@ namespace MarsBloom
                 desc = "Quatre roues, deux sièges, un réservoir d'ergols de 3 kg et un jetpack sous le châssis pour bondir par-dessus les obstacles : pour aller loin, vite. Se recharge par câble.",
                 requirementText = "N₂ ≥ 6 %", requirement = g => g.Pct(g.Data.n2) >= 6f },
 
-            // ---------------- ONU : réseau d'ergols (câbles depuis l'entrée sous le vaisseau)
+            // ---------------- ONU : réseau d'ergols (câbles depuis la prise sur le flanc gauche du vaisseau)
             new ItemDef { id = "cable_relay", name = "Relais de câble", kind = ItemKind.Placeable, currency = Currency.Subsidies, network = true,
                 basePrice = 20, priceGrowth = 1.06f, color = new Color(1f, 0.6f, 0.25f),
                 desc = "Mât à enrouleur : un câble y arrive, d'autres en repartent jusqu'à 32 m plus loin. Pour porter les ergols là où il n'y a pas de machine." },

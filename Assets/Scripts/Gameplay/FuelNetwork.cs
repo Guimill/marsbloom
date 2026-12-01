@@ -191,7 +191,7 @@ namespace MarsBloom
                 if (any && d.cables.Count == 0)
                 {
                     d.cablesIntro = true;
-                    Game.I.ShowBanner("BRANCHE TES MACHINES", "Une machine ne tourne que branchée au réseau d'ergols : [E] sur la prise à l'arrière du vaisseau pour prendre un câble.", new Color(1f, 0.78f, 0.45f));
+                    Game.I.ShowBanner("BRANCHE TES MACHINES", "Une machine ne tourne que branchée au réseau d'ergols : [E] sur la prise d'ergols, sur le flanc gauche du vaisseau, pour prendre un câble.", new Color(1f, 0.78f, 0.45f));
                 }
             }
 
