@@ -337,8 +337,8 @@ namespace MarsBloom
             bool outside = !sheltered && SuitOnline && !IntroSequence.Playing && !UI.Cinematic && !UI.Title && !Dying;
             if (outside && alarmTimer <= 0f)
             {
-                if (Suffocating) { Sfx.Play(Sfx.Alarm, 0.55f, 0f); alarmTimer = 2.2f; }
-                else if (Fuel < MaxFuel * 0.15f) { Sfx.Play(Sfx.Alarm, 0.3f, 0f); alarmTimer = 9f; }
+                if (Suffocating) { Sfx.Play(Sfx.Alarm, 0.45f, 0f); alarmTimer = 2.2f; }
+                else if (Fuel < MaxFuel * 0.15f) { Sfx.Play(Sfx.Alarm, 0.25f, 0f); alarmTimer = 9f; }
             }
             Game.I.Data.suitErgols = Fuel;
 

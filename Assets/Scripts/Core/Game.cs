@@ -173,7 +173,7 @@ namespace MarsBloom
             if (CarryRoom <= 0.01f && fullWarn <= 0f)
             {
                 fullWarn = 20f;
-                Notify($"Cuve de minage pleine ({CarryCapacity:0} L) : vide-la à la trémie, sur le flanc gauche du vaisseau, ou à un réservoir d'ergols. Plus grande cuve à la boutique.", UI.Orange);
+                Notify($"Cuve de minage pleine ({CarryCapacity:0} L) : vide-la à la trémie, sur le flanc droit du vaisseau, ou à un réservoir d'ergols. Plus grande cuve à la boutique.", UI.Orange);
             }
         }
 

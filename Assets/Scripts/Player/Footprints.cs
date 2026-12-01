@@ -51,16 +51,31 @@ namespace MarsBloom
             return mat;
         }
 
+        AudioSource sand;
+        Vector3 prevPos;
+
+        void Walking(float speed)
+        {
+            if (!sand) sand = Sfx.Loop(Sfx.SandLoop);
+            if (!sand) return;
+            float k = Mathf.Clamp01(speed / 4.5f);
+            sand.volume = Mathf.MoveTowards(sand.volume, speed > 0.4f ? 0.1f + 0.2f * k : 0f, Time.deltaTime * 3f);
+            sand.pitch = Mathf.MoveTowards(sand.pitch, 0.8f + 0.45f * k, Time.deltaTime * 2f);
+        }
+
         void Update()
         {
             if (!cc) return;
-            if (LunarRover.Driving) { last = transform.position; wasGrounded = true; return; }    // riding: no prints
+            if (LunarRover.Driving) { last = transform.position; wasGrounded = true; Walking(0f); return; }    // riding: no prints
             // on the ground: the controller says so, or the feet are within a few centimetres of it (the flag
             // flickers when walking down a slope)
             bool grounded = cc.isGrounded || Physics.Raycast(transform.position + Vector3.up * 0.3f, Vector3.down, 0.45f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             airTime = grounded ? 0f : airTime + Time.deltaTime;
             bool inside = ShipInterior.I && ShipInterior.I.Inside;
             Vector3 p = transform.position;
+            // the sand under the boots: a soft shuffle that follows the walking pace
+            Vector3 mv = p - prevPos; mv.y = 0f; prevPos = p;
+            Walking(grounded && !inside ? mv.magnitude / Mathf.Max(Time.deltaTime, 1e-4f) : 0f);
             Vector3 step = p - last;
             step.y = 0f;
             if (!grounded || inside) { if (airTime > 0.35f) wasGrounded = false; if (inside || airTime > 0.35f) last = p; }
@@ -77,7 +92,6 @@ namespace MarsBloom
             {
                 left = !left;
                 Lay(p, step.normalized, left);
-                Sfx.Step(false);
                 last = p;
             }
 

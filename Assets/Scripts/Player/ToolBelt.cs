@@ -728,7 +728,7 @@ namespace MarsBloom
             if (!gunLoop) gunLoop = Sfx.Loop(Sfx.BarrelLoop);
             if (gunLoop)
             {
-                gunLoop.volume = Mathf.MoveTowards(gunLoop.volume, Mathf.Sqrt(spin) * 0.3f, Time.deltaTime * 3f);
+                gunLoop.volume = Mathf.MoveTowards(gunLoop.volume, Mathf.Sqrt(spin) * 0.22f, Time.deltaTime * 3f);
                 gunLoop.pitch = Mathf.Clamp(spin * rate / 8f, 0.25f, 3f);
             }
 

@@ -39,7 +39,7 @@ namespace MarsBloom
         }
         public void Interact()
         {
-            Sfx.PlayKeys(0.55f);                          // clack-clack-clack on the keyboard as it wakes up
+            Sfx.PlayKeys(0.4f);                          // clack-clack-clack on the keyboard as it wakes up
             ShipMenu.I.Open(NeedsErgols ? ShipMenu.Tab.Water : ShipMenu.Tab.Sell);
         }
     }
@@ -184,13 +184,13 @@ namespace MarsBloom
             leverAngle = Mathf.MoveTowards(leverAngle, target <= 0f ? -140f : 50f, Time.deltaTime * 420f);
             if (lever) lever.localRotation = Quaternion.Euler(0f, 0f, leverAngle);
             if (!hydraulics && Ship.Root) hydraulics = Sfx.Loop3D(Sfx.HatchLoop, Ship.Root, 0f, 60f);
-            if (hydraulics) hydraulics.volume = Mathf.MoveTowards(hydraulics.volume, Moving && !IntroSequence.Playing ? 0.4f : 0f, Time.deltaTime * 3f);
+            if (hydraulics) hydraulics.volume = Mathf.MoveTowards(hydraulics.volume, Moving && !IntroSequence.Playing ? 0.28f : 0f, Time.deltaTime * 3f);
             if (IntroSequence.Playing || !Moving) return;
             ramp = Mathf.MoveTowards(ramp, target, Time.deltaTime * 0.4f);
             Ship.SetRamp(ramp);
             if (!Moving)
             {
-                if (target <= 0f) Sfx.Play(Sfx.HatchClunk, 0.75f, 0.03f);      // shut home: clunk, latches, pressure
+                if (target <= 0f) Sfx.Play(Sfx.HatchClunk, 0.6f, 0.03f);      // shut home: clunk, latches, pressure
                 else Sfx.Play(Sfx.Thud, 0.45f, 0.05f);                          // the ramp's foot on the ground
                 if (target <= 0f) Game.I.Notify("Sas fermé et pressurisé.", UI.Green);
                 Refresh();
@@ -473,12 +473,12 @@ namespace MarsBloom
             }
             SetDeploy(1f, 1f);
 
-            // ---- on the left flank (seen from the ramp): the ergols cable inlet (the network starts here), the suit's
+            // ---- on the right flank (seen from the ramp): the ergols cable inlet (the network starts here), the suit's
             // charging post beside it, and the water station (the hopper where the ice goes in, the two buttons)
             Toy.ShipInlet(root, FuelNetwork.InletLocal, FuelNetwork.InletRot);
-            WaterStation.Build(root, new Vector3(-4.75f, 0f, -2.2f), 90f);
+            WaterStation.Build(root, new Vector3(4.75f, 0f, -2.2f), 270f);
             BuildHatchButton(root);
-            SuitDock.InletPost(root, new Vector3(-4.45f, 0f, 0.95f), 90f);  // the suit's charging post beside it
+            SuitDock.InletPost(root, new Vector3(4.45f, 0f, 0.95f), 270f);  // the suit's charging post beside it
             // ---- the hatch: a control panel inside, beside the door; the folded ramp shuts the door
             root.gameObject.AddComponent<ShipHatch>().Build(root);
 

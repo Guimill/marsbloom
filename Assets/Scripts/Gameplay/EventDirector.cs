@@ -108,7 +108,7 @@ namespace MarsBloom
                         float a = Random.Range(0f, 360f);
                         stormDir = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
                         stormPeak = Mathf.Lerp(1f, 0.35f, Game.I.TerraformIndex) * Random.Range(0.75f, 1f);
-                        Sfx.Play(Sfx.Alarm, 0.7f, 0f);
+                        Sfx.Play(Sfx.Alarm, 0.55f, 0f);
                         Game.I.ShowBanner("TEMPÊTE DE POUSSIÈRE EN APPROCHE", "Elle videra ta combinaison très vite ! Rentre dans le vaisseau et ferme le sas (panneau près de la porte). Après, elle déterre des trésors.", UI.Red);
                     }
                     break;

@@ -17,7 +17,7 @@ namespace MarsBloom
     {
         public const int Rate = 16000;
         public const float Length = 72f;
-        public static float Volume = 0.16f;
+        public static float Volume = 0.24f;            // (the effects go through Sfx.Bus: this is the balance with them)
         public const int Layers = 4;
         public static readonly string[] LayerName = { "BASE", "DANGER", "WARMTH", "LIFE" };
 

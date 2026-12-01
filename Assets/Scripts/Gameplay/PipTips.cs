@@ -63,7 +63,7 @@ namespace MarsBloom
                 lowSuitAgain = 180f;
                 Speak(Said("suit_low")
                     ? $"Combinaison à {motor.Fuel / motor.MaxFuel * 100f:0} % ! Je ne dis pas qu'on va mourir. Je dis qu'on rentre. Maintenant. Je passe devant, pour ouvrir la voie. Et pour arriver le premier."
-                    : $"Bip ! Ta combinaison est à {motor.Fuel / motor.MaxFuel * 100f:0} %. Rappel amical : le vide n'a aucun sens de l'humour. Moi, j'en ai beaucoup, mais ça ne t'aidera pas à respirer. Recharge-la à la borne sur le flanc gauche du vaisseau, au mur de la cabine, ou à une station d'ergols.");
+                    : $"Bip ! Ta combinaison est à {motor.Fuel / motor.MaxFuel * 100f:0} %. Rappel amical : le vide n'a aucun sens de l'humour. Moi, j'en ai beaucoup, mais ça ne t'aidera pas à respirer. Recharge-la à la borne sur le flanc droit du vaisseau, au mur de la cabine, ou à une station d'ergols.");
                 if (!Said("suit_low")) D.tipsSaid.Add("suit_low");
                 return;
             }
@@ -84,7 +84,7 @@ namespace MarsBloom
                 "Tu promènes ce câble depuis une minute. Je ne juge pas. Je note, c'est tout. Branche-le sur une machine, ou lâche-le.")) return;
             foreach (var kv in unplugged)
                 if (kv.Key && kv.Value > 25f && Tip("unplugged",
-                    $"« {kv.Key.def.name} » ne fait rien : elle n'est pas branchée ! Prends un câble à la prise d'ergols, sur le flanc gauche du vaisseau, et branche-la. Les machines, c'est comme moi : rien sans ergols.")) return;
+                    $"« {kv.Key.def.name} » ne fait rien : elle n'est pas branchée ! Prends un câble à la prise d'ergols, sur le flanc droit du vaisseau, et branche-la. Les machines, c'est comme moi : rien sans ergols.")) return;
             foreach (var m in Machine.All)
                 if (m && !m.Living && m.def != null && !m.def.network && m.record.dust > 0.35f && Tip("dusty",
                     $"« {m.def.name} » est couverte de poussière : elle produit moins. Nettoie-la. Je le ferais bien, mais je n'ai pas de bras. Ni de chiffon. Ni l'envie. Mais je t'encouragerai très fort. Allez. Frotte.")) return;

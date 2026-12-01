@@ -156,7 +156,7 @@ namespace MarsBloom
                 requirement = g => !g.Data.endingSeen },
             new ItemDef { id = "mining_tank", name = "Cuve de minage", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
                 basePrice = 60, priceGrowth = 1.8f, maxLevel = 5, color = new Color(0.55f, 0.85f, 1f),
-                desc = "La cuve de ta combinaison garde la glace que tu mines jusqu'à la trémie de la station d'eau, sur le flanc gauche du vaisseau (ou un réservoir d'ergols du réseau) : le vaisseau la stocke sans limite. 40 L au départ, puis 80, 140, 220, 320 et 450 L." },
+                desc = "La cuve de ta combinaison garde la glace que tu mines jusqu'à la trémie de la station d'eau, sur le flanc droit du vaisseau (ou un réservoir d'ergols du réseau) : le vaisseau la stocke sans limite. 40 L au départ, puis 80, 140, 220, 320 et 450 L." },
             new ItemDef { id = "excavator", name = "Pelle sonique", kind = ItemKind.ShipUpgrade, currency = Currency.Subsidies,
                 basePrice = 45, priceGrowth = 1.9f, maxLevel = 3, color = new Color(1f, 0.85f, 0.4f),
                 desc = "Les fouilles sont 40 % plus rapides par niveau." },
@@ -228,7 +228,7 @@ namespace MarsBloom
                 desc = "Quatre roues, deux sièges, un réservoir d'ergols de 3 kg et un jetpack sous le châssis pour bondir par-dessus les obstacles : pour aller loin, vite. Se recharge par câble.",
                 requirementText = "N₂ ≥ 6 %", requirement = g => g.Pct(g.Data.n2) >= 6f },
 
-            // ---------------- ONU : réseau d'ergols (câbles depuis la prise sur le flanc gauche du vaisseau)
+            // ---------------- ONU : réseau d'ergols (câbles depuis la prise sur le flanc droit du vaisseau)
             new ItemDef { id = "cable_relay", name = "Relais de câble", kind = ItemKind.Placeable, currency = Currency.Subsidies, network = true,
                 basePrice = 20, priceGrowth = 1.06f, color = new Color(1f, 0.6f, 0.25f),
                 desc = "Mât à enrouleur : un câble y arrive, d'autres en repartent jusqu'à 32 m plus loin. Pour porter les ergols là où il n'y a pas de machine." },

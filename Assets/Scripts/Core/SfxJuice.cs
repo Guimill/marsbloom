@@ -10,7 +10,9 @@ namespace MarsBloom
     {
         public static AudioClip Blop, CableTake, CablePlug, CableUnplug, Alarm, ChargeLoop, ChargeDone, ServoLoop;
         public static AudioClip[] Keys, Chirps, Grit, Steps;
-        public static AudioClip RocketLoop, DirtLoop, BarrelLoop, HatchLoop, HatchClunk, StepLand;
+        public static AudioClip RocketLoop, DirtLoop, BarrelLoop, HatchLoop, HatchClunk, StepLand, SandLoop;
+        /// The effects' share of the mix (the music and the ambience keep theirs): one knob for the balance.
+        public static float Bus = 0.7f;
         public static AudioClip GasLoop, Pebble, SquelchIn, SquelchOut;
         public static AudioClip[] Static, Garble;
         static float radioTimer = 45f;
@@ -41,6 +43,7 @@ namespace MarsBloom
             var srng = new System.Random(19);
             for (int i = 0; i < Steps.Length; i++) Steps[i] = StepClip(srng, false);
             StepLand = StepClip(srng, true);
+            SandLoop = SandClip();
             Blop = BlopClip();
             Keys = new[] { KeysClip(101), KeysClip(202), KeysClip(303) };
             CableTake = CableTakeClip();
@@ -83,7 +86,7 @@ namespace MarsBloom
             var a = pool[poolNext];
             poolNext = (poolNext + 1) % pool.Length;
             a.pitch = pitch;
-            a.PlayOneShot(c, vol);
+            a.PlayOneShot(c, vol * Bus);
         }
 
         /// A bubble bursting: the smaller, the higher and brighter its blop; a giant one goes "bloomp", deep.
@@ -109,7 +112,7 @@ namespace MarsBloom
             float dt = Time.unscaledDeltaTime;
             if (chargeSrc)
             {
-                chargeSrc.volume = Mathf.MoveTowards(chargeSrc.volume, 0.22f * chargeWant, dt * 1.2f);
+                chargeSrc.volume = Mathf.MoveTowards(chargeSrc.volume, 0.14f * chargeWant, dt * 1.2f);
                 chargeSrc.pitch = Mathf.MoveTowards(chargeSrc.pitch, chargePitch, dt * 0.5f);
             }
             chargeWant = 0f;
@@ -135,7 +138,7 @@ namespace MarsBloom
                 dustSrc.volume = Mathf.MoveTowards(dustSrc.volume, murk * 0.55f * muffle, dt * 0.8f);
                 dustSrc.pitch = Mathf.MoveTowards(dustSrc.pitch, 0.75f + 0.25f * murk, dt * 0.3f);
             }
-            if (gasSrc) gasSrc.volume = Mathf.MoveTowards(gasSrc.volume, gas * 0.5f, dt * 0.8f);
+            if (gasSrc) gasSrc.volume = Mathf.MoveTowards(gasSrc.volume, gas * 0.4f, dt * 0.8f);
             // the radio in the dust: crackles of interference now and then
             float interference = Mathf.Max(murk, storm) * (cabin ? 0.3f : 1f);
             if (interference > 0.1f && Random.value < dt * 0.12f * interference)
@@ -212,8 +215,41 @@ namespace MarsBloom
         public static void Step(bool landing, float vol = 1f)
         {
             if (Steps == null) return;
-            if (landing) PlayPitched(StepLand, 0.45f * vol, Random.Range(0.9f, 1.05f));
+            if (landing) PlayPitched(StepLand, 0.3f * vol, Random.Range(0.9f, 1.05f));
             else PlayPitched(Steps[Random.Range(0, Steps.Length)], Random.Range(0.18f, 0.26f) * vol, Random.Range(0.9f, 1.12f));
+        }
+
+        /// Walking on sand (loops, 2 s = four steps at the pitch of a stroll): each step a soft "shff" of grains
+        /// shifting under the sole, a little crunch at its start, no thump.
+        static AudioClip SandClip()
+        {
+            const float dur = 2f;
+            int n = (int)(dur * SR);
+            var d = new float[n];
+            var rng = new System.Random(47);
+            float a = 0f, b = 0f;
+            var noise = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float w = (float)rng.NextDouble() * 2f - 1f;
+                a += (w - a) * 0.55f;
+                b += (w - b) * 0.12f;
+                noise[i] = a - b;                                              // the hiss of sand, no low thud
+            }
+            for (int k = 0; k < 4; k++)
+            {
+                int s0 = (int)((k * 0.5f + 0.02f * (float)rng.NextDouble()) * SR);
+                float amp = 0.8f + 0.3f * (float)rng.NextDouble();
+                for (int i = 0; i < (int)(0.42f * SR) && s0 + i < n; i++)
+                {
+                    float t = i / (float)SR;
+                    float env = Mathf.Min(1f, t / 0.035f) * Mathf.Exp(-t * 7.5f);
+                    float grain = rng.NextDouble() < 0.004 * Mathf.Exp(-t * 10f) ? ((float)rng.NextDouble() * 2f - 1f) * 0.8f : 0f;
+                    d[s0 + i] += (noise[s0 + i] * env + grain) * amp;
+                }
+            }
+            for (int i = 0; i < n; i++) d[i] = Mathf.Clamp(d[i] * 0.55f, -1f, 1f);
+            return Make(d);
         }
 
         static AudioClip StepClip(System.Random rng, bool landing)

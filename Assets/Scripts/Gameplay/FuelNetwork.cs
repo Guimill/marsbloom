@@ -15,8 +15,8 @@ namespace MarsBloom
         public static FuelNetwork I;
         public const float Range = 32f;
         /// Centre of the cable inlet box at the foot of the lander (lander space, +Z = opposite the ramp).
-        public static readonly Vector3 InletLocal = new Vector3(-5.3f, 0f, 0f);         // the left flank, seen from the ramp
-        public static readonly Quaternion InletRot = Quaternion.Euler(0f, -90f, 0f);   // its face looks away from the hull
+        public static readonly Vector3 InletLocal = new Vector3(5.3f, 0f, 0f);          // the right flank, seen from the ramp
+        public static readonly Quaternion InletRot = Quaternion.Euler(0f, 90f, 0f);    // its face looks away from the hull
         public const int Ship = 0;
 
         static readonly HashSet<Machine> linked = new HashSet<Machine>();
@@ -191,7 +191,7 @@ namespace MarsBloom
                 if (any && d.cables.Count == 0)
                 {
                     d.cablesIntro = true;
-                    Game.I.ShowBanner("BRANCHE TES MACHINES", "Une machine ne tourne que branchée au réseau d'ergols : [E] sur la prise d'ergols, sur le flanc gauche du vaisseau, pour prendre un câble.", new Color(1f, 0.78f, 0.45f));
+                    Game.I.ShowBanner("BRANCHE TES MACHINES", "Une machine ne tourne que branchée au réseau d'ergols : [E] sur la prise d'ergols, sur le flanc droit du vaisseau, pour prendre un câble.", new Color(1f, 0.78f, 0.45f));
                 }
             }
 
