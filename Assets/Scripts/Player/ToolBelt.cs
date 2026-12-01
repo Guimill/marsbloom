@@ -272,15 +272,26 @@ namespace MarsBloom
             suckLoop = Sfx.Loop(Sfx.SuckLoop);
         }
 
+        // the mining laser's five models (shop levels 1-5), from the hand cutter to the heavy plasma lance: each one
+        // bigger in the hand, with a fatter, hotter beam (red, orange, yellow, white, blue-white), more power and reach;
+        // the two lances also melt the ice round the spot they hit (the blocks next to it in the quarry)
+        public static readonly string[] LaserNames = { "", "Mk I · découpeur", "Mk II · foreuse", "Mk III · fondeuse", "Mk IV · lance thermique", "Mk V · lance à plasma" };
+        static float LaserSize(int l) => 0.6f * (1f + 0.13f * Mathf.Max(0, l - 1));
+        static float LaserPower(int l) => 6f * Mathf.Pow(1.65f, Mathf.Max(0, l - 1));          // litres a second: 6 to 44
+        static float LaserReach(int l) => 12f + 4f * l;
+        static float LaserSplash(int l) => l >= 5 ? 3.2f : l >= 4 ? 1.8f : 0f;
+        static Color LaserColor(int l) => l <= 1 ? new Color(6f, 0.5f, 0.3f) : l == 2 ? new Color(6f, 1.2f, 0.35f)
+            : l == 3 ? new Color(6f, 2.6f, 0.6f) : l == 4 ? new Color(5.5f, 4.6f, 2.4f) : new Color(3.2f, 4.5f, 7f);
+
         void Mine(bool laser)
         {
             int lvl = Game.I.Level("laser");
-            float range = laser ? 12f + 3f * lvl : 3.2f;
+            float range = laser ? LaserReach(lvl) : 3.2f;
             IceRock ice = null;
             var ray = new Ray(cam.transform.position, cam.transform.forward);
             bool hitSomething = Physics.Raycast(ray, out var hit, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             if (hitSomething) ice = hit.collider.GetComponentInParent<IceRock>();
-            PlacementHint = ice ? $"{ice.Label}   ·   [clic gauche maintenu] {(laser ? (ice.nitrate ? "désagréger au laser" : "faire fondre au laser") : "piocher")}"
+            PlacementHint = ice ? $"{ice.Label}   ·   [clic gauche maintenu] {(laser ? (ice.nitrate ? "désagréger au laser" : "faire fondre au laser") + " " + LaserNames[Mathf.Clamp(lvl, 1, 5)] : "piocher")}"
                                 : laser ? "Vise un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) (portée " + range.ToString("0") + " m)" : "Approche-toi d'un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) et pioche";
 
             bool use = Input.GetMouseButton(0);
@@ -385,9 +396,9 @@ namespace MarsBloom
             beam.gameObject.SetActive(true);
             beam.position = (tip + end) * 0.5f;
             beam.up = (end - tip).normalized;
-            float width = (0.026f + 0.01f * Mathf.Sin(Time.time * 70f) + Random.Range(0f, 0.008f)) * laserHeat;
+            float width = (0.026f + 0.01f * Mathf.Sin(Time.time * 70f) + Random.Range(0f, 0.008f)) * laserHeat * (1f + 0.55f * Mathf.Max(0, lvl - 1));
             beam.localScale = new Vector3(width, Vector3.Distance(tip, end) * 0.5f, width);
-            beamMpb.SetColor("_Color", new Color(6f, 0.5f, 0.3f) * Random.Range(0.8f, 1.35f));
+            beamMpb.SetColor("_Color", LaserColor(lvl) * Random.Range(0.8f, 1.35f));
             beam.GetComponent<Renderer>().SetPropertyBlock(beamMpb);
             laserGun.localPosition = LaserPos + Random.insideUnitSphere * 0.004f + new Vector3(0f, 0f, -0.012f * laserHeat);
             laserGun.localRotation = Quaternion.Euler(-1.5f * laserHeat + Random.Range(-0.4f, 0.4f), Random.Range(-0.3f, 0.3f), 0f);
@@ -397,19 +408,31 @@ namespace MarsBloom
 
             if (hitSomething)
             {
-                Juice.Flash(end + hit.normal * 0.25f, new Color(1f, 0.4f, 0.2f), 3f, 0.06f);
+                Color lc = LaserColor(lvl);
+                Juice.Flash(end + hit.normal * 0.25f, new Color(lc.r / 6f, lc.g / 6f, lc.b / 6f), 3f * (1f + 0.3f * Mathf.Max(0, lvl - 1)), 0.06f);
                 if (Random.value < Time.deltaTime * 25f) Juice.Embers(end, hit.normal, 2);
                 if (Random.value < Time.deltaTime * 6f) Juice.Sparks(end, hit.normal, 5, 3.5f);
             }
             if (!ice) return;
 
-            float rate = 5f + 4f * lvl;
+            float rate = LaserPower(lvl);
+            // the lances melt everything round the spot: the neighbouring ice too, at half power
+            float splash = LaserSplash(lvl);
+            if (splash > 0f)
+            {
+                splashed.Clear();
+                foreach (var r in IceRock.All)
+                    if (r && r != ice && (r.transform.position - hit.point).sqrMagnitude < (splash + r.Size * 0.6f) * (splash + r.Size * 0.6f)) splashed.Add(r);
+                foreach (var r in splashed) if (r) { Collect(r, rate * 0.5f * Time.deltaTime); if (r && Random.value < Time.deltaTime * 3f) r.Impact(0.2f); }
+            }
             Collect(ice, rate * Time.deltaTime);
             if (!ice) return;
             if (Random.value < Time.deltaTime * 4f) { ice.Impact(0.3f); Sfx.Play(Sfx.Crack, 0.2f, 0.25f); }
             steamFx.transform.position = hit.point;
             if (Random.value < Time.deltaTime * 30f) steamFx.Emit(2);
         }
+
+        static readonly System.Collections.Generic.List<IceRock> splashed = new System.Collections.Generic.List<IceRock>();
 
         static void Collect(IceRock rock, float amount)
         {
@@ -598,6 +621,7 @@ namespace MarsBloom
             bool laser = Game.I.Level("laser") > 0;
             pick.gameObject.SetActive(sel == Mining && !laser);
             laserGun.gameObject.SetActive(sel == Mining && laser);
+            if (laser) laserGun.localScale = Vector3.one * LaserSize(Game.I.Level("laser"));       // each model bigger than the last
             vacuumTool.gameObject.SetActive(sel == Vacuum);
             if (heldFlag) heldFlag.gameObject.SetActive(sel == FlagTool);
             if (AreaScanner.I) AreaScanner.I.Tick(sel == ScanTool, cam);
