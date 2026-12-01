@@ -20,7 +20,7 @@ namespace MarsBloom
         Vector3 lastPos;
         float lastYaw;
         TrackBelt beltL, beltR;
-        enum Mode { Waiting, Driving, Parked, Following, Riding }
+        enum Mode { Waiting, Driving, Parked, Following, Riding, Docked }
         Mode mode = Mode.Waiting;
         float bob, antennaPulse;
 
@@ -43,6 +43,7 @@ namespace MarsBloom
             get
             {
                 var d = Game.I.Data;
+                if (mode == Mode.Docked) return "PIP — en recharge dans son module";
                 if (d.roverFueled) return "[E] Parler à PIP     [R] Commander du matériel (antenne)";
                 if (MissionOneDone) return $"[E] Parler à PIP     [R] Donner {FuelCost:0.0} kg d'ergols  <size=16>({d.hydrogen:0.0} kg)</size>";
                 return "[E] Parler à PIP";
@@ -286,6 +287,7 @@ namespace MarsBloom
             AnimateAntenna(dt);
             if (!player || UI.Title) return;
             if (Ride()) return;
+            if (Dock()) return;
             if (mode == Mode.Parked) { Idle(dt); return; }
             if (mode != Mode.Following) return;
             var w = World.I.Builder;
@@ -294,8 +296,6 @@ namespace MarsBloom
             Vector3 toPlayer = Flat(player.position - pos);
             Vector3 goal;
             float stopAt;
-            if (inside) { goal = Ship.Root.TransformPoint(ParkSpot); stopAt = 0.4f; }
-            else
             {
                 if (toPlayer.magnitude > 70f)
                 {
@@ -457,7 +457,98 @@ namespace MarsBloom
             transform.SetPositionAndRotation(p, q * Quaternion.Euler(pitch, 0f, roll));
         }
 
-        static bool boardedOnce;
+        static bool boardedOnce, dockedOnce;
+        Coroutine route;
+
+        /// Aboard the lander: PIP follows the commander up the ramp to his charging bay in the cabin and waits there,
+        /// plugged in, until they go out; then he rolls back down and follows again.
+        bool Dock()
+        {
+            if (route != null) return true;                       // on his way in or out
+            bool inside = ShipInterior.I && ShipInterior.I.Inside;
+            if (mode == Mode.Following && inside && ShipInterior.PipBay) { route = StartCoroutine(GoToBay()); return true; }
+            if (mode != Mode.Docked) return false;
+            if (!inside) { route = StartCoroutine(LeaveBay()); return true; }
+            antennaPulse = Mathf.Max(antennaPulse, 0.2f + 0.2f * Mathf.Sin(Time.time * 1.5f));   // slow charging blink
+            return true;
+        }
+
+        /// The way between the ground at the foot of the ramp and the bay, through the hatch.
+        Vector3[] BayPath()
+        {
+            var ship = Ship.Root;
+            Vector3 entry = ShipInterior.PipBay.TransformPoint(new Vector3(0f, 0f, -0.9f));
+            return new[]
+            {
+                ship.TransformPoint(Ship.RampTipLocal + Vector3.up * 0.05f),
+                ship.TransformPoint(new Vector3(0f, Ship.FloorY, -(Ship.Radius + 0.2f))),
+                ship.TransformPoint(new Vector3(0f, Ship.FloorY, -(Ship.Radius - 1.3f))),
+                entry,
+                ShipInterior.PipRestPos,
+            };
+        }
+
+        IEnumerator GoToBay()
+        {
+            mode = Mode.Driving;
+            var w = World.I.Builder;
+            var bay = BayPath();
+            // far out on the plain: he catches up out of sight first
+            if (Flat(bay[0] - transform.position).magnitude > 30f)
+            {
+                var p = Ship.Root.TransformPoint(ParkSpot);
+                transform.position = w.Ground(p.x, p.z);
+            }
+            var path = new Vector3[bay.Length + 1];
+            path[0] = transform.position;
+            for (int i = 0; i < bay.Length; i++) path[i + 1] = bay[i];
+            yield return Travel(path, 0);
+            transform.rotation = ShipInterior.PipRestRot;
+            mode = Mode.Docked;
+            ShipInterior.PipCharging(true);
+            Sfx.Play(Sfx.Clink, 0.4f, 0.1f);
+            if (!dockedOnce) { dockedOnce = true; Say("Je me branche dans mon module pour recharger. Je t'attends ici !"); }
+            route = null;
+        }
+
+        IEnumerator LeaveBay()
+        {
+            mode = Mode.Driving;
+            ShipInterior.PipCharging(false);
+            var w = World.I.Builder;
+            var bay = BayPath();
+            var path = new Vector3[bay.Length + 1];
+            for (int i = 0; i < bay.Length; i++) path[i] = bay[bay.Length - 1 - i];
+            var park = Ship.Root.TransformPoint(ParkSpot);
+            path[bay.Length] = w.Ground(park.x, park.z);
+            yield return Travel(path, path.Length - 2);
+            transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            mode = Mode.Following;
+            route = null;
+        }
+
+        /// Rolls along the points; the leg starting at index `groundLeg` hugs the terrain.
+        IEnumerator Travel(Vector3[] path, int groundLeg)
+        {
+            var w = World.I.Builder;
+            for (int i = 1; i < path.Length; i++)
+            {
+                Vector3 a = path[i - 1], b = path[i];
+                bool ground = i - 1 == groundLeg;             // leg i runs from point i-1 to point i
+                float len = Vector3.Distance(a, b);
+                for (float t = 0f; t < len; t += Time.deltaTime * 2.2f)
+                {
+                    Vector3 p = Vector3.Lerp(a, b, t / len);
+                    if (ground) p.y = w.Ground(p.x, p.z).y;
+                    transform.position = p;
+                    Vector3 dir = b - a; dir.y = 0f;
+                    float pitch = ground ? 0f : Mathf.Atan2(a.y - b.y, new Vector2(dir.x, dir.z).magnitude) * Mathf.Rad2Deg;
+                    if (dir.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir.normalized) * Quaternion.Euler(pitch, 0f, 0f), Time.deltaTime * 8f);
+                    yield return null;
+                }
+            }
+            transform.position = path[path.Length - 1];
+        }
 
         /// In the lunar rover: PIP rides in his cradle on the right while the astronaut drives, and gets off with them.
         bool Ride()

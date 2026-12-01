@@ -19,6 +19,16 @@ namespace MarsBloom
         MaterialPropertyBlock holoMpb;
         static Material textMat;
         bool wasInside;
+        /// PIP's charging bay (Toy.PipDock): origin on the floor at the deck's front edge, +Z towards the hull.
+        public static Transform PipBay { get; private set; }
+        static Renderer pipBayBar;
+
+        /// Where PIP rests in his bay (world), facing the panel.
+        public static Vector3 PipRestPos => PipBay ? PipBay.TransformPoint(Toy.PipBayRest) : Vector3.zero;
+        public static Quaternion PipRestRot => PipBay ? PipBay.rotation : Quaternion.identity;
+
+        /// The bay's status bar: lit while PIP charges in it.
+        public static void PipCharging(bool on) { if (pipBayBar) pipBayBar.enabled = on; }
 
         /// True while the player stands inside the hull.
         public bool Inside
@@ -94,6 +104,15 @@ namespace MarsBloom
             pbox.center = new Vector3(0f, 1.25f, 0f);
             pbox.size = new Vector3(1.2f, 2.5f, 0.62f);
             pod.gameObject.AddComponent<SleepPod>();
+
+            // PIP's charging bay, left of the door when entering: he waits there while the commander is aboard
+            var bq = Quaternion.Euler(0f, 222f, 0f);
+            PipBay = new GameObject("PipBay").transform;
+            PipBay.SetParent(root, false);
+            PipBay.localPosition = bq * Vector3.forward * (Ship.Radius - 1.3f) + Vector3.up * y0;
+            PipBay.localRotation = bq;          // +Z to the hull
+            pipBayBar = Toy.PipDock(PipBay);
+            PipCharging(false);
 
             // the suit's socket, on the wall between the computer and the door (to refill the suit)
             SuitDock.CabinUnit(root, 152f, y0 + 1.15f);

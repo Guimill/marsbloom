@@ -98,6 +98,9 @@ namespace MarsBloom
             // the bare minimum: only the lander (an arrow on the rim when it is out of range). Everything else is
             // found by looking around, with the scanner, or on the journal's map.
             if (World.I) Mark(World.I.Builder.ShipPos, "⌂", UI.White, 22, true, range);
+            // and the current objective, when it has a place: a gold star (an arrow on the rim when it is out of range)
+            var goal = Objectives.CurrentTarget;
+            if (goal.HasValue) Mark(goal.Value, "★", UI.Gold, 22, true, range);
             for (int i = used; i < pool.Count; i++) if (pool[i].gameObject.activeSelf) pool[i].gameObject.SetActive(false);
             arrowRect.SetAsLastSibling();
         }
