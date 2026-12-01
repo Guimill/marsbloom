@@ -8,9 +8,10 @@ namespace MarsBloom
     /// Orbital strike command (ship terminal): the whole of Mars seen from the relay satellite. Turn the globe; the
     /// round reticle stays on its middle. Nothing is hidden at precise points: water ice, nitrates and buried
     /// artefacts are spread over the planet in broad fields, richer here, poorer there. Hold the left button to scan:
-    /// the three signal traces at the bottom read what lies under the reticle, and the ground swept by the scan
-    /// takes the colours of a heat map (blue water, green nitrogen, gold artefacts; the brighter, the richer). Plant
-    /// your flags wherever you like with a short right click (again on a flag to pull it out). With orbital bombs
+    /// a radar sweep turns in the reticle, rings of the scan pulse out over the ground in the colour of what they
+    /// read, and the three signal traces at the bottom rise and fall with what lies under it (water and nitrogen
+    /// read out in %, the artefacts only as a trace). Plant your flags wherever you like with a short right click
+    /// (again on a flag to pull it out). With orbital bombs
     /// bought from the UN, a click on a flag drops one: its yield is what the field holds there (water vapour,
     /// nitrogen, a chance at a rare artefact), and the ground round the crater is spent for good.
     public class OrbitalScan : MonoBehaviour
@@ -44,23 +45,22 @@ namespace MarsBloom
         Vector2 spinVel;
         readonly List<GameObject> flagObjs = new List<GameObject>();
 
-        // ---- the heat map: a shell over the globe, one vertex every 2.8°, its colours the fields where scanned
-        const int HLon = 128, HLat = 64;
-        Mesh heat;
-        Vector3[] heatDirs;
-        Color[] heatCols;
-        float[] heatField;      // the three fields at each vertex
-        float[] mask;           // how well each vertex has been scanned (0..1)
-        bool heatDirty, maskDirty;
-
         // ---- UI
         Text bombsText, readout, log;
-        RectTransform reticle, wave;
-        RawImage reticleImg, waveImg;
+        RectTransform reticle, sweep;
+        RawImage reticleImg, sweepImg;
+        const int Waves = 4;
+        readonly RectTransform[] waves = new RectTransform[Waves];
+        readonly RawImage[] waveImgs = new RawImage[Waves];
+        readonly float[] waveAge = { -1f, -1f, -1f, -1f };
+        readonly Color[] waveCol = new Color[Waves];
+        int nextWave;
+        float scanK, punch, readPunch, sweepAngle, spinAngle;
+        readonly float[] shown = new float[3];
         const int Bars = 96;
         readonly Image[,] bars = new Image[3, Bars];
         readonly float[,] trace = new float[3, Bars];
-        float traceTimer, beepTimer, waveT = -1f, waveTimer, rightDownAt;
+        float traceTimer, beepTimer, waveTimer, rightDownAt;
         Vector2 rightDownPos;
         bool rightDrag, struckThisPress;
         readonly List<string> lines = new List<string>();
@@ -144,78 +144,10 @@ namespace MarsBloom
             Art.MeshObject("Mars", globe, TitleScreen.SphereMesh(128, 64), mat, Vector3.zero, Vector3.one * Radius);
             markers = new GameObject("Markers").transform;
             markers.SetParent(globe, false);
-            BuildHeat();
             foreach (var s in D.orbitStrikes) Scar(s, DominantColor(s), false);
             foreach (var f in D.orbitFlagDirs) flagObjs.Add(PlantFlag(f));
 
             BuildUI();
-        }
-
-        void BuildHeat()
-        {
-            int n = (HLon + 1) * (HLat + 1);
-            heatDirs = new Vector3[n];
-            heatCols = new Color[n];
-            heatField = new float[n * 3];
-            mask = new float[n];
-            var verts = new Vector3[n];
-            for (int j = 0; j <= HLat; j++)
-            {
-                float lat = Mathf.Lerp(-90f, 90f, j / (float)HLat) * Mathf.Deg2Rad;
-                for (int i = 0; i <= HLon; i++)
-                {
-                    float lon = i / (float)HLon * Mathf.PI * 2f;
-                    var d = new Vector3(Mathf.Cos(lat) * Mathf.Cos(lon), Mathf.Sin(lat), Mathf.Cos(lat) * Mathf.Sin(lon));
-                    int v = j * (HLon + 1) + i;
-                    heatDirs[v] = d;
-                    verts[v] = d * Radius * 1.004f;
-                    for (int k = 0; k < 3; k++) heatField[v * 3 + k] = Field(k, d);
-                }
-            }
-            var tris = new int[HLon * HLat * 6];
-            int t = 0;
-            for (int j = 0; j < HLat; j++)
-                for (int i = 0; i < HLon; i++)
-                {
-                    int a = j * (HLon + 1) + i, b = a + 1, c = a + HLon + 1, e = c + 1;
-                    tris[t++] = a; tris[t++] = c; tris[t++] = b;
-                    tris[t++] = b; tris[t++] = c; tris[t++] = e;
-                }
-            // the scanned ground, kept in the save
-            if (!string.IsNullOrEmpty(D.orbitScanMask))
-            {
-                try
-                {
-                    var bytes = System.Convert.FromBase64String(D.orbitScanMask);
-                    for (int v = 0; v < n && v < bytes.Length; v++) mask[v] = bytes[v] / 255f;
-                }
-                catch (System.FormatException) { }
-            }
-            for (int v = 0; v < n; v++) heatCols[v] = HeatColor(v);
-            heat = new Mesh { name = "OrbitHeat", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            heat.MarkDynamic();
-            heat.vertices = verts;
-            heat.triangles = tris;
-            heat.colors = heatCols;
-            heat.RecalculateBounds();
-            var go = new GameObject("HeatMap");
-            go.transform.SetParent(globe, false);
-            go.AddComponent<MeshFilter>().sharedMesh = heat;
-            var mr = go.AddComponent<MeshRenderer>();
-            var hm = Resources.Load<Material>("Fx/HeatOverlay");
-            mr.sharedMaterial = hm ? hm : Art.A.glowMaterial;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        }
-
-        /// A vertex's heat colour: the resources' colours mixed by how much of each there is, as bright as the richest;
-        /// where it has not been scanned, nothing.
-        Color HeatColor(int v)
-        {
-            float w0 = heatField[v * 3], w1 = heatField[v * 3 + 1], w2 = heatField[v * 3 + 2];
-            float sum = w0 + w1 + w2, top = Mathf.Max(w0, Mathf.Max(w1, w2));
-            Color c = sum > 1e-4f ? (KindColor[0] * w0 + KindColor[1] * w1 + KindColor[2] * w2) / sum : Color.white;
-            c.a = mask[v] * (0.06f + 0.94f * top * top);
-            return c;
         }
 
         Color DominantColor(Vector3 dir)
@@ -223,43 +155,6 @@ namespace MarsBloom
             int best = 0; float bv = -1f;
             for (int k = 0; k < 3; k++) { float f = Field(k, dir); if (f > bv) { bv = f; best = k; } }
             return KindColor[best];
-        }
-
-        /// The scan reads the ground round the reticle: it fills in the heat map there.
-        void PaintHeat(Vector3 centre, float amount)
-        {
-            float cosReach = Mathf.Cos(Brush * Mathf.Deg2Rad);
-            for (int v = 0; v < heatDirs.Length; v++)
-            {
-                float dot = Vector3.Dot(heatDirs[v], centre);
-                if (dot < cosReach || mask[v] >= 1f) continue;
-                float ang = Mathf.Acos(Mathf.Clamp(dot, -1f, 1f)) * Mathf.Rad2Deg / Brush;
-                mask[v] = Mathf.Min(1f, mask[v] + amount * (1f - ang * ang));
-                heatCols[v] = HeatColor(v);
-                heatDirty = maskDirty = true;
-            }
-        }
-
-        /// After a strike: the fields round it are spent, and so is their heat.
-        void Refield(Vector3 around)
-        {
-            float cosReach = Mathf.Cos(30f * Mathf.Deg2Rad);
-            for (int v = 0; v < heatDirs.Length; v++)
-            {
-                if (Vector3.Dot(heatDirs[v], around) < cosReach) continue;
-                for (int k = 0; k < 3; k++) heatField[v * 3 + k] = Field(k, heatDirs[v]);
-                heatCols[v] = HeatColor(v);
-            }
-            heatDirty = true;
-        }
-
-        void SaveMask()
-        {
-            if (!maskDirty) return;
-            maskDirty = false;
-            var bytes = new byte[mask.Length];
-            for (int v = 0; v < mask.Length; v++) bytes[v] = (byte)Mathf.RoundToInt(mask[v] * 255f);
-            D.orbitScanMask = System.Convert.ToBase64String(bytes);
         }
 
         /// A round ring (the reticle and the scan wave): a soft circle line with four short ticks.
@@ -285,6 +180,30 @@ namespace MarsBloom
             return ringTex;
         }
 
+        /// The radar sweep: a bright edge trailing a fading wedge of light round the centre.
+        static Texture2D sweepTex;
+        static Texture2D SweepTexture()
+        {
+            if (sweepTex) return sweepTex;
+            const int N = 256;
+            sweepTex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "OrbitSweep" };
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float ang = Mathf.Repeat(Mathf.Atan2(dy, dx) * Mathf.Rad2Deg, 360f);      // 0 = the leading edge
+                    float trail = ang < 80f ? Mathf.Pow(1f - ang / 80f, 2.2f) : 0f;
+                    float edge = Mathf.Clamp01(1f - ang / 2.5f);
+                    float a = (trail * 0.55f + edge) * Mathf.Clamp01((0.92f - r) / 0.06f) * Mathf.Clamp01(r / 0.08f);
+                    px[y * N + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a) * 255f));
+                }
+            sweepTex.SetPixels32(px);
+            sweepTex.Apply();
+            return sweepTex;
+        }
+
         void BuildUI()
         {
             var c = HUD.CreateCanvas("OrbitalScan", 16);
@@ -302,12 +221,22 @@ namespace MarsBloom
             dot.sprite = null;
             dot.raycastTarget = false;
             dot.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4f, 4f));
-            wave = UI.Rect("ScanWave", reticle);
-            wave.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(84f, 84f));
-            waveImg = wave.gameObject.AddComponent<RawImage>();
-            waveImg.texture = RingTexture();
-            waveImg.raycastTarget = false;
-            waveImg.color = Color.clear;
+            sweep = UI.Rect("Sweep", reticle);
+            sweep.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(84f, 84f));
+            sweepImg = sweep.gameObject.AddComponent<RawImage>();
+            sweepImg.texture = SweepTexture();
+            sweepImg.raycastTarget = false;
+            sweepImg.color = Color.clear;
+            for (int i = 0; i < Waves; i++)
+            {
+                waves[i] = UI.Rect("ScanWave", root);
+                waves[i].Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(84f, 84f));
+                waveImgs[i] = waves[i].gameObject.AddComponent<RawImage>();
+                waveImgs[i].texture = RingTexture();
+                waveImgs[i].raycastTarget = false;
+                waveImgs[i].color = Color.clear;
+            }
+            reticle.SetAsLastSibling();
 
             readout = UI.Label(root, "", 22, UI.Text, TextAnchor.UpperCenter, FontStyle.Bold);
             readout.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(800f, 60f));
@@ -391,7 +320,6 @@ namespace MarsBloom
 
         void End()
         {
-            SaveMask();
             Game.I.Save();
             ClosedFrame = Time.frameCount;
             active = false;
@@ -453,22 +381,57 @@ namespace MarsBloom
             if (Input.GetMouseButtonDown(0) && flag >= 0) { Strike(flag); struckThisPress = true; flag = -1; }
             bool scanning = Input.GetMouseButton(0) && !struckThisPress;
             var sig = new float[3];
+            scanK = Mathf.MoveTowards(scanK, scanning ? 1f : 0f, dt * (scanning ? 5f : 2.5f));
+            float strongest = 0f;
+            Color readCol = new Color(0.45f, 1f, 0.95f);
             if (scanning)
             {
                 for (int k = 0; k < 3; k++) sig[k] = Field(k, under);
-                PaintHeat(under, dt * 1.4f);
+                strongest = Mathf.Max(sig[0], Mathf.Max(sig[1], sig[2]));
+                float sum = sig[0] + sig[1] + sig[2];
+                if (sum > 0.05f) readCol = Color.Lerp(readCol, (KindColor[0] * sig[0] + KindColor[1] * sig[1] + KindColor[2] * sig[2]) / sum, Mathf.Clamp01(strongest * 1.6f));
+                // a ring of the scan pulses out every beat (faster on a rich ground), the reticle kicks with it
                 waveTimer -= dt;
-                if (waveTimer <= 0f) { waveTimer = 0.6f; waveT = 0f; }
-                float strongest = Mathf.Max(sig[0], Mathf.Max(sig[1], sig[2]));
+                if (waveTimer <= 0f)
+                {
+                    waveTimer = Mathf.Lerp(0.55f, 0.3f, strongest);
+                    int w = nextWave; nextWave = (nextWave + 1) % Waves;
+                    waveAge[w] = 0f;
+                    waveCol[w] = readCol;
+                    punch = 1f;
+                }
                 beepTimer -= dt;
                 if (beepTimer <= 0f)
                 {
                     beepTimer = Mathf.Lerp(0.6f, 0.07f, strongest);
                     Sfx.Play(Sfx.Beep, 0.06f + 0.2f * strongest, 0.05f + 0.5f * strongest);
                 }
+                // a rich reading makes the view tremble a little
+                if (strongest > 0.6f) shake = Mathf.Max(shake, 0.12f * (strongest - 0.6f) / 0.4f);
             }
             else waveTimer = 0f;
-            if (heatDirty) { heat.colors = heatCols; heatDirty = false; }
+            // the view leans in while scanning
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, scanning ? 36.5f : 40f, 1f - Mathf.Exp(-dt * 4f));
+            // the radar sweep turns in the reticle
+            sweepAngle -= dt * 300f;
+            sweep.localEulerAngles = new Vector3(0f, 0f, sweepAngle);
+            sweepImg.color = new Color(readCol.r, readCol.g, readCol.b, 0.9f * scanK);
+            // the rings: easing out over the read arc and a bit beyond, thinning and fading
+            float reach = ArcPixels(Brush) * 2.6f;
+            Vector2 centre = reticle.anchoredPosition;
+            for (int i = 0; i < Waves; i++)
+            {
+                if (waveAge[i] < 0f) continue;
+                waveAge[i] += dt / 0.9f;
+                float k = Mathf.Clamp01(waveAge[i]);
+                float e = 1f - Mathf.Pow(1f - k, 3f);
+                float size = Mathf.Lerp(70f, reach, e);
+                waves[i].anchoredPosition = centre;
+                waves[i].sizeDelta = new Vector2(size, size);
+                var wc = waveCol[i]; wc.a = 0.95f * (1f - k) * (1f - k);
+                waveImgs[i].color = wc;
+                if (waveAge[i] >= 1f) { waveAge[i] = -1f; waveImgs[i].color = Color.clear; }
+            }
 
             // a short right click (no drag): a flag where the reticle is, or pull out the one there
             if (Input.GetMouseButtonUp(1) && !rightDrag && Time.unscaledTime - rightDownAt < 0.35f)
@@ -485,7 +448,10 @@ namespace MarsBloom
                 else
                 {
                     D.orbitFlagDirs.Add(under);
-                    flagObjs.Add(PlantFlag(under));
+                    var fo = PlantFlag(under);
+                    flagObjs.Add(fo);
+                    StartCoroutine(Pop(fo.transform));
+                    shake = Mathf.Max(shake, 0.15f);
                     Sfx.Play(Sfx.Clink, 0.5f, 0.1f);
                     Say("DRAPEAU PLANTÉ.");
                 }
@@ -505,30 +471,49 @@ namespace MarsBloom
                     {
                         float v = trace[k, b];
                         bars[k, b].rectTransform.sizeDelta = new Vector2(6f, 1f + v * 54f);
-                        var col = KindColor[k]; col.a = 0.25f + 0.75f * v * (0.4f + 0.6f * b / (float)Bars);
+                        var col = Color.Lerp(KindColor[k], Color.white, v * v * 0.5f * b / (float)Bars);
+                        col.a = 0.25f + 0.75f * v * (0.4f + 0.6f * b / (float)Bars);
                         bars[k, b].color = col;
                     }
                 }
             }
 
-            // the scan wave: a ring growing out of the reticle over the read arc, fading
-            if (waveT >= 0f)
-            {
-                waveT += dt / 0.6f;
-                float k = Mathf.Clamp01(waveT);
-                float size = Mathf.Lerp(84f, ArcPixels(Brush) * 2f, 1f - (1f - k) * (1f - k));
-                wave.sizeDelta = new Vector2(size, size);
-                waveImg.color = new Color(0.45f, 1f, 0.95f, 0.85f * (1f - k));
-                if (waveT >= 1f) { waveT = -1f; waveImg.color = Color.clear; }
-            }
-
             bombsText.text = $"BOMBES  {D.orbitBombs}\n<size=15><color=#ffffff80>commandées à l'ONU, au terminal · drapeaux {D.orbitFlagDirs.Count}/{MaxFlags}</color></size>";
-            reticleImg.color = flag >= 0 ? new Color(1f, 0.55f, 0.2f) : new Color(1f, 1f, 1f, 0.75f);
-            reticle.localScale = Vector3.one * (flag >= 0 ? 0.88f + 0.06f * Mathf.Sin(Time.unscaledTime * 10f) : 1f);
+            punch = Mathf.MoveTowards(punch, 0f, dt * 4f);
+            spinAngle -= dt * (20f + 140f * scanK);
+            reticle.localEulerAngles = new Vector3(0f, 0f, spinAngle);
+            reticleImg.color = flag >= 0 ? new Color(1f, 0.55f, 0.2f) : Color.Lerp(new Color(1f, 1f, 1f, 0.75f), readCol, scanK);
+            float beat = flag >= 0 ? 0.06f * Mathf.Sin(Time.unscaledTime * 10f) - 0.12f : 0f;
+            reticle.localScale = Vector3.one * (1f + beat + 0.16f * punch * punch + 0.06f * scanK);
+            // the read-out: the numbers roll towards what is read, and jump when the ground gets richer
+            for (int k = 0; k < 2; k++)
+            {
+                float before = shown[k];
+                shown[k] = Mathf.Lerp(shown[k], sig[k], 1f - Mathf.Exp(-dt * 6f));
+                if (scanning && sig[k] - before > 0.08f) readPunch = 1f;
+            }
+            readPunch = Mathf.MoveTowards(readPunch, 0f, dt * 3f);
+            readout.rectTransform.localScale = Vector3.one * (1f + 0.18f * readPunch * readPunch);
             if (flag >= 0) readout.text = UI.Col(D.orbitBombs > 0 ? "CIBLE MARQUÉE" : "CIBLE MARQUÉE — AUCUNE BOMBE", new Color(1f, 0.55f, 0.2f));
-            else if (scanning)
-                readout.text = $"{UI.Col($"{KindName[0]} {sig[0] * 100f:0} %", KindColor[0])}     {UI.Col($"{KindName[1]} {sig[1] * 100f:0} %", KindColor[1])}     {UI.Col($"{KindName[2]} {sig[2] * 100f:0} %", KindColor[2])}";
+            else if (scanK > 0.05f)
+            {
+                string a = UI.Col($"{KindName[0]} {shown[0] * 100f:0} %", KindColor[0]), b = UI.Col($"{KindName[1]} {shown[1] * 100f:0} %", KindColor[1]);
+                readout.text = $"{a}        {b}";
+            }
             else readout.text = "";
+        }
+
+        /// A flag planted: it springs up out of the ground with a little overshoot.
+        IEnumerator Pop(Transform f)
+        {
+            for (float t = 0f; t < 0.45f && f; t += Time.unscaledDeltaTime)
+            {
+                float k = t / 0.45f;
+                float s = 1f + 0.35f * Mathf.Sin(k * Mathf.PI) * (1f - k) - (1f - k) * (1f - k) * (1f - k);
+                f.localScale = new Vector3(1f, Mathf.Max(0.01f, s), 1f) * Mathf.Max(0.01f, s);
+                yield return null;
+            }
+            if (f) f.localScale = Vector3.one;
         }
 
         /// A target flag on the globe: a little pole and its pennant.
@@ -560,7 +545,6 @@ namespace MarsBloom
             flagObjs.RemoveAt(flag);
             d.orbitStrikes.Add(dir);
             Scar(dir, c, true);
-            Refield(dir);
             Sfx.Play(Sfx.Thud, 0.8f, 0.1f);
             float kept = g.AddVapour(18f * water);
             if (water > 0.05f) g.AddAtmosphere(0f, 0f, 0.15f * water);

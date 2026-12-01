@@ -415,7 +415,7 @@ namespace MarsBloom
         public List<int> orbitHits = new List<int>();        // (old saves: the deposits fired on, no longer used)
         public List<Vector3> orbitFlagDirs = new List<Vector3>();   // orbital strike: the flags planted (directions on Mars)
         public List<Vector3> orbitStrikes = new List<Vector3>();    // orbital strike: where the bombs fell (the ground there is spent)
-        public string orbitScanMask = "";                           // orbital strike: the ground scanned (heat map), base64
+        public string orbitScanMask = "";                           // (old saves: the heat map, no longer used)
         public int orbitBombs;                               // orbital bombs in store (bought from the UN)
         public Vector3 flagPos;
         public float flagYaw;
