@@ -139,6 +139,9 @@ namespace MarsBloom
             new ItemDef { id = "scanner", name = "Scanner de zone+", kind = ItemKind.ShipUpgrade, currency = Currency.Subsidies,
                 basePrice = 60, priceGrowth = 2f, maxLevel = 3, color = new Color(0.4f, 1f, 0.8f),
                 desc = "Amélioration du scanner de zone (touche 4) : zone plus large, trésors plus rares." },
+            new ItemDef { id = "mining_tank", name = "Cuve de minage", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
+                basePrice = 60, priceGrowth = 1.8f, maxLevel = 5, color = new Color(0.55f, 0.85f, 1f),
+                desc = "La cuve de ta combinaison garde la glace que tu mines jusqu'au vaisseau (ou un réservoir d'ergols du réseau), qui la stocke sans limite. 40 L au départ, puis 80, 140, 220, 320 et 450 L." },
             new ItemDef { id = "excavator", name = "Pelle sonique", kind = ItemKind.ShipUpgrade, currency = Currency.Subsidies,
                 basePrice = 45, priceGrowth = 1.9f, maxLevel = 3, color = new Color(1f, 0.85f, 0.4f),
                 desc = "Les fouilles sont 40 % plus rapides par niveau." },
@@ -219,7 +222,7 @@ namespace MarsBloom
                 desc = "Mât à enrouleur : un câble y arrive, d'autres en repartent jusqu'à 32 m plus loin. Pour porter les ergols là où il n'y a pas de machine." },
             new ItemDef { id = "fuel_tank", name = "Réservoir d'ergols", kind = ItemKind.Placeable, currency = Currency.Subsidies, network = true,
                 basePrice = 80, priceGrowth = 1.25f, color = new Color(1f, 0.78f, 0.45f),
-                desc = "Sphère cryogénique raccordée au réseau : +40 kg de réserve d'ergols. Relaie aussi les câbles." },
+                desc = "Sphère cryogénique raccordée au réseau : vide ici ta cuve de minage sans rentrer au vaisseau (pose-la près de la carrière). Relaie aussi les câbles." },
             new ItemDef { id = "fuel_station", name = "Station de recharge", kind = ItemKind.Placeable, currency = Currency.Subsidies, network = true,
                 basePrice = 60, priceGrowth = 1.2f, color = new Color(0.45f, 0.95f, 0.85f),
                 desc = "Borne raccordée au réseau : monte sur sa plateforme et ta combinaison fait le plein d'ergols, loin du vaisseau. Relaie aussi les câbles." },
@@ -376,6 +379,7 @@ namespace MarsBloom
         public List<string> suitsOwned = new List<string>();
         public int commander = 1;        // how many commanders have held the base (a new one after each death)
         public List<FallenAstronaut> fallen = new List<FallenAstronaut>();
+        public float carried;            // litres of mined ice in the suit's mining tank, not yet emptied into the ship
         public RoverState rover = new RoverState();                     // the first rover delivered
         public List<RoverState> moreRovers = new List<RoverState>();    // the ones ordered after it
         public List<string> unlocksSeen = new List<string>();   // shop items already announced as "new"

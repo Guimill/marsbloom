@@ -68,7 +68,7 @@ namespace MarsBloom
             ["ammonia"] = "Il craque l'ammoniac livré par l'ONU en azote… et en hydrogène. Branché au réseau, il renvoie cet hydrogène dans les réserves d'ergols de la base.",
             ["lunar_rover"] = "Quatre roues à bande de roulement en treillis, deux sièges, une antenne parabolique et un réservoir d'ergols de 3 kg à l'arrière. [E] pour monter, ZQSD pour conduire. Quand il est à sec, branche-lui un câble pris au vaisseau ou sur une machine branchée.",
             ["cable_relay"] = "Un mât à enrouleur planté dans le régolithe. Il reçoit un câble souple et le relance jusqu'à 32 m plus loin : en chaîne, les relais portent les ergols du vaisseau jusqu'à n'importe quelle machine. Utile là où aucune machine ne peut servir de relais.",
-            ["fuel_tank"] = "Une sphère cryogénique sur quatre pieds. Raccordée, elle agrandit la réserve d'ergols de la base (25 kg dans le vaisseau seul, +40 kg par réservoir) et relaie les câbles comme un relais.",
+            ["fuel_tank"] = "Une sphère cryogénique sur quatre pieds. Raccordée au réseau, elle reçoit ce que contient ta cuve de minage (le vaisseau stocke tout sans limite) : pose-la près de la carrière pour ne pas rentrer à chaque plein. Elle relaie aussi les câbles.",
             ["fuel_station"] = "Une borne de ravitaillement sur sa plateforme : monte dessus et ta combinaison refait le plein d'ergols (de quoi respirer et voler), deux fois plus vite qu'au vaisseau. Loin de la base, c'est elle qui te permet d'explorer plus longtemps. Elle relaie aussi les câbles.",
         };
 

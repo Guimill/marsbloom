@@ -260,6 +260,7 @@ namespace MarsBloom
         {
             Say("Excellent ! Je convertis l'eau en ergols… hydrogène et oxygène : réservoirs remplis !");
             yield return new WaitForSeconds(2.5f);
+            Game.I.UnloadCarried();                        // PIP empties the commander's mining tank first
             Game.I.Electrolyse(Mathf.Min(Game.I.Data.water, 15f));
             Game.I.Data.hydrogen = Mathf.Max(Game.I.Data.hydrogen, 2.5f);
             Game.I.RaiseChanged();

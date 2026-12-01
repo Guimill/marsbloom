@@ -288,7 +288,7 @@ namespace MarsBloom
             zz.text = "";
             Game.I.Save();
             Game.I.ShowBanner($"SOL {d.sol}", made > 0.05f
-                ? $"Bien dormi. Pendant la nuit, le vaisseau a produit {made:0.0} kg d'ergols (réserve {d.hydrogen:0.0} / {Game.I.ErgolCapacity:0} kg)."
+                ? $"Bien dormi. Pendant la nuit, le vaisseau a produit {made:0.0} kg d'ergols (réserve {d.hydrogen:0.0} kg)."
                 : d.suitOnline ? "Bien dormi. Les réserves d'ergols du vaisseau sont pleines." : "Bien dormi. Le soleil se lève sur Arcadia Planitia.", UI.Orange);
             for (float t = 0f; t < 1.5f; t += Time.unscaledDeltaTime) { black.color = new Color(0f, 0f, 0f, 1f - t / 1.5f); yield return null; }
             UI.MenuOpen = false;

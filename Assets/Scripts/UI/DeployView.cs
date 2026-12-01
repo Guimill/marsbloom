@@ -284,7 +284,7 @@ namespace MarsBloom
             switch (d.id)
             {
                 case "cable_relay": return $"Câbles : portée {FuelNetwork.Range:0} m";
-                case "fuel_tank": return $"+{Game.TankErgols:0} kg de réserve d'ergols";
+                case "fuel_tank": return "Point de vidage de la cuve de minage · relaie les câbles";
                 case "fuel_station": return "Plein de la combinaison : 1,2 kg/s";
                 case LunarRover.Id: return $"Véhicule : {LunarRover.MaxSpeed:0} m/s · {LunarRover.MaxFuel:0} kg d'ergols";
                 case BubbleTurbine.Id: return $"Bulles géantes : +O₂ {d.rate * BubbleTurbine.O2PerN2:0.####} · +N₂ {d.rate} Pa/s · ni câble ni ergols";
@@ -489,7 +489,7 @@ namespace MarsBloom
             title.text = $"SOL {g.Data.sol:000}   <color=#ffffff55>·</color>   " + UI.Col($"LIAISON TERRE {(Mathf.Repeat(Time.unscaledTime, 1.6f) < 1.2f ? "●" : "○")}", UI.Blue);
             balCredits.text = g.Data.credits.ToString();
             balSubsidies.text = g.Data.subsidies.ToString();
-            balErgols.text = $"ERGOLS  {g.Data.hydrogen:0.0} / {g.ErgolCapacity:0} KG     RÉSEAU  {FuelNetwork.ConnectedCount("cable_relay")} RELAIS";
+            balErgols.text = $"ERGOLS  {g.Data.hydrogen:0.0} KG     RÉSEAU  {FuelNetwork.ConnectedCount("cable_relay")} RELAIS";
             foreach (var c in cards)
             {
                 var d = c.d;

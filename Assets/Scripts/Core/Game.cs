@@ -142,6 +142,64 @@ namespace MarsBloom
             return true;
         }
 
+        // ---- the mining tank: what the commander mines rides in the suit's tank (limited; bigger with the shop's
+        // "Cuve de minage") and is emptied into the ship's stores, which have no limit, at the lander or at any ergols
+        // tank of the network
+
+        public static float CarryCapacityFor(int lvl) => lvl <= 0 ? 40f : lvl == 1 ? 80f : lvl == 2 ? 140f : lvl == 3 ? 220f : lvl == 4 ? 320f : 450f;
+        public float CarryCapacity => CarryCapacityFor(Level("mining_tank"));
+        public float CarryRoom => Mathf.Max(0f, CarryCapacity - Data.carried);
+        float unloaded, fullWarn;
+
+        /// Mined ice into the suit's tank (counts as mined at once: objectives and contracts).
+        public void AddCarried(float litres)
+        {
+            if (litres <= 0f) return;
+            Data.carried += litres;
+            Data.waterMined += litres;
+            Progress(ContractType.MineIce, litres);
+            if (CarryRoom <= 0.01f && fullWarn <= 0f)
+            {
+                fullWarn = 20f;
+                Notify($"Cuve de minage pleine ({CarryCapacity:0} L) : vide-la au vaisseau ou à un réservoir d'ergols. Plus grande cuve à la boutique.", UI.Orange);
+            }
+        }
+
+        /// Empties the mining tank into the ship's stores at once (PIP takes it at the start).
+        public void UnloadCarried()
+        {
+            if (Data.carried <= 0f) return;
+            Data.water += Data.carried;
+            Data.carried = 0f;
+            Changed?.Invoke();
+        }
+
+        /// Near the lander (or inside it) or next to an ergols tank, the mining tank empties itself.
+        void UpdateUnload(float dt)
+        {
+            fullWarn -= dt;
+            if (Data.carried <= 0f || !ToolBelt.I || !World.I) return;
+            Vector3 p = ToolBelt.I.transform.position;
+            Vector3 ship = World.I.Builder.ShipPos;
+            bool at = (ShipInterior.I && ShipInterior.I.Inside) || new Vector2(p.x - ship.x, p.z - ship.z).sqrMagnitude < 16f * 16f;
+            if (!at)
+                foreach (var m in Machine.All)
+                    if (m && m.def != null && m.def.id == "fuel_tank" && (m.transform.position - p).sqrMagnitude < 6f * 6f) { at = true; break; }
+            if (!at) return;
+            if (unloaded <= 0f) Sfx.Play(Sfx.Buy, 0.5f, 0.1f);
+            float l = Mathf.Min(Data.carried, 80f * dt);
+            Data.carried -= l;
+            Data.water += l;
+            unloaded += l;
+            if (Data.carried <= 0.001f)
+            {
+                Data.carried = 0f;
+                Notify($"Cuve de minage vidée : +{unloaded:0} L d'eau dans les réserves du vaisseau.", new Color(0.55f, 0.85f, 1f));
+                unloaded = 0f;
+                Changed?.Invoke();
+            }
+        }
+
         public void AddWater(float litres)
         {
             Data.water += litres;
@@ -164,7 +222,8 @@ namespace MarsBloom
         /// The lander's own ergols plant (solar panels + Sabatier reactor), running day and night once restarted
         /// by the first ergols ever made: kg per sol.
         public const float ShipErgolsPerSol = 2.4f;
-        public float ErgolCapacity => ShipErgols + TankErgols * FuelNetwork.ConnectedCount("fuel_tank");
+        /// The ship stores ergols without limit (the ergols tanks are where the mining tank can be emptied).
+        public float ErgolCapacity => float.PositiveInfinity;
 
         /// Adds ergols to the reserve, up to the capacity (an old save above it keeps what it has). Returns the kg added.
         public float AddErgols(float kg)
@@ -181,7 +240,6 @@ namespace MarsBloom
             litres = Mathf.Min(litres, Data.water, Mathf.Max(0f, ErgolCapacity - Data.hydrogen) / 0.11f);
             if (litres <= 0.01f)
             {
-                if (Data.water > 0f) Notify($"Réserves d'ergols pleines ({ErgolCapacity:0} kg) : commande un réservoir d'ergols.", UI.Orange);
                 return;
             }
             Data.water -= litres;
@@ -225,6 +283,7 @@ namespace MarsBloom
         void Update()
         {
             Data.playTime += Time.deltaTime;
+            UpdateUnload(Time.deltaTime);
             unlockTick -= Time.deltaTime;
             if (unlockTick <= 0f) { unlockTick = 1f; CheckUnlocks(); }
 

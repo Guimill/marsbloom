@@ -450,6 +450,7 @@ namespace MarsBloom
                 case "bubble_up": return Thumbs.Tool(ToolBelt.LauncherKey(Mathf.Min(lvl + 1, d.maxLevel)));
                 case "bazooka": return Thumbs.Tool("tool_bubblebazooka");
                 case "laser": return Thumbs.Tool("tool_laser");
+                case "mining_tank": return Thumbs.Machine(GameDB.Item("fuel_tank"));
                 case "vacuum_up": return Thumbs.Tool("tool_vacuum");
                 case "seedgun": return Thumbs.Tool("tool_seedgun");
                 case "excavator": return Thumbs.Tool("tool_icepick");
@@ -560,8 +561,8 @@ namespace MarsBloom
 
             var info = UI.Label(wrap,
                 $"Réservoir : {UI.Col(d.water.ToString("0") + " L d'eau", new Color(0.55f, 0.85f, 1f))}     →     " +
-                $"Ergols : {UI.Col(d.hydrogen.ToString("0.0") + $" / {g.ErgolCapacity:0} kg", new Color(1f, 0.8f, 0.5f))}\n" +
-                "<size=18><color=#ffffffcc>① Mine la glace (pic, touche 2)   ② ici, l'<b>électrolyse</b> change l'eau en ergols (hydrogène)   " +
+                $"Ergols : {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))}  <size=18><color=#ffffff88>(stockage illimité)</color></size>\n" +
+                "<size=18><color=#ffffffcc>① Mine la glace (touche 2) : ta cuve de minage la garde, et se vide toute seule au vaisseau ou près d'un réservoir d'ergols   ② ici, l'<b>électrolyse</b> change l'eau en ergols (hydrogène)   " +
                 "③ ta combinaison en fait ton oxygène (branche-la à la prise de la cabine pour la recharger) et les câbles que tu branches les portent aux machines : une machine ne tourne que branchée. " +
                 $"Le vaisseau en produit aussi {Game.ShipErgolsPerSol:0.0} kg par sol, même pendant ton sommeil.</color></size>",
                 22, UI.Text, TextAnchor.UpperLeft);

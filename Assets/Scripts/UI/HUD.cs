@@ -370,7 +370,9 @@ namespace MarsBloom
             float temp = g.SurfaceTempC;
             tempText.text = UI.Col($"{temp:0} °C", temp >= 0f ? UI.Green : temp > -30f ? UI.Gold : UI.Blue) + $" <size=13><color=#ffffff70>moy. {g.TemperatureC:0}</color></size>" +
                 $"   <color=#ffffff88>·</color>   humidité {g.Humidity:0.0} %   <color=#ffffff88>·</color>   {g.PressureKPa:0.00} kPa";
-            resourcesText.text = $"{UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))} d'eau   ·   {UI.Col(d.hydrogen.ToString("0.0") + $" / {g.ErgolCapacity:0} kg", new Color(1f, 0.8f, 0.5f))} d'ergols";
+            bool full = g.CarryRoom <= 0.01f;
+            resourcesText.text = $"{UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))} d'eau   ·   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))} d'ergols"
+                + $"   ·   cuve {UI.Col($"{d.carried:0} / {g.CarryCapacity:0} L", full ? UI.Orange : new Color(0.55f, 0.85f, 1f))}";
             indexText.text = $"{g.TerraformIndex * 100f:0.0} %";
             UI.SetFill(indexFill, g.TerraformIndex);
 

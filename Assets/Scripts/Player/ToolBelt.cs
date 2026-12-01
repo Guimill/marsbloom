@@ -294,6 +294,8 @@ namespace MarsBloom
             PlacementHint = ice ? $"{ice.Label}   ·   [clic gauche maintenu] {(laser ? (ice.nitrate ? "désagréger au laser" : "faire fondre au laser") + " " + LaserNames[Mathf.Clamp(lvl, 1, 5)] : "piocher")}"
                                 : laser ? "Vise un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) (portée " + range.ToString("0") + " m)" : "Approche-toi d'un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) et pioche";
 
+            if (ice && !ice.nitrate && Game.I.CarryRoom <= 0f)
+                PlacementHint = UI.Col($"Cuve de minage pleine ({Game.I.CarryCapacity:0} L) : vide-la au vaisseau ou à un réservoir d'ergols", UI.Orange);
             bool use = Input.GetMouseButton(0);
             if (!laser) { PickSwing(use, ice, hitSomething, hit); return; }
             // a bubble in the beam's way (even one still being blown in a wind turbine's ring): the laser bursts it
@@ -437,9 +439,10 @@ namespace MarsBloom
         static void Collect(IceRock rock, float amount)
         {
             bool nitrate = rock.nitrate;
+            if (!nitrate) { amount = Mathf.Min(amount, Game.I.CarryRoom); if (amount <= 0f) return; }    // the mining tank is full
             float got = rock.Mine(amount);
             if (nitrate) Game.I.ReleaseNitrates(got);
-            else Game.I.AddWater(got);
+            else Game.I.AddCarried(got);
         }
 
         void VacuumUse()

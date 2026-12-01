@@ -81,7 +81,7 @@ namespace MarsBloom
             switch (def.id)
             {
                 case "fuel_tank":
-                    return $"{def.name} — +{Game.TankErgols:0} kg · réserve {g.Data.hydrogen:0.0} / {g.ErgolCapacity:0} kg{CableLine()}";
+                    return $"{def.name} — vide ici ta cuve de minage · réserve {g.Data.hydrogen:0.0} kg{CableLine()}";
                 case "fuel_station":
                     var motor = ToolBelt.I ? ToolBelt.I.GetComponent<PlayerMotor>() : null;
                     string suit = motor ? $" · combinaison {motor.Fuel:0.00} / {motor.MaxFuel:0.0} kg" : "";
