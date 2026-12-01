@@ -29,7 +29,6 @@ namespace MarsBloom
         Transform wand;
         float blowTimer;
         float wandKick;
-        float beepTimer;
 
         // view model ("juice"): every hand-held tool hangs under this root, which bobs, sways and plays the draw animation
         Transform viewRoot;
@@ -960,13 +959,7 @@ namespace MarsBloom
                 float d = Vector3.Distance(transform.position, s.transform.position);
                 if (d < NearestDistance) { NearestDistance = d; NearestSite = s; }
             }
-            if (true) return;      // the bleeping scanner was replaced by the area scanner (flags)
-            beepTimer -= Time.deltaTime;
-            if (beepTimer <= 0f)
-            {
-                beepTimer = Mathf.Lerp(0.12f, 1.6f, NearestDistance / ScanRange);
-                Sfx.Play(Sfx.Beep, Mathf.Lerp(0.35f, 0.08f, NearestDistance / ScanRange), 0f);
-            }
+            // (the bleeping scanner was replaced by the area scanner: flags)
         }
     }
 }

@@ -65,7 +65,7 @@ namespace MarsBloom
                 QualitySettings.SetQualityLevel(Quality, true);
             var cam = GameCamera;
             if (cam) cam.fieldOfView = Fov;
-            foreach (var sc in Object.FindObjectsByType<UnityEngine.UI.CanvasScaler>(FindObjectsSortMode.None))
+            foreach (var sc in Object.FindObjectsByType<UnityEngine.UI.CanvasScaler>())
                 if (sc.uiScaleMode == UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize) sc.referenceResolution = ReferenceResolution;
             if (!display || Application.isEditor) return;
             var res = Resolutions();

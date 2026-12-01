@@ -20,7 +20,7 @@ namespace MarsBloom
 
         public static void Ensure()
         {
-            if (!FindFirstObjectByType<SaveIndicator>()) new GameObject("SaveIndicator").AddComponent<SaveIndicator>();
+            if (!FindAnyObjectByType<SaveIndicator>()) new GameObject("SaveIndicator").AddComponent<SaveIndicator>();
         }
 
         void Start()

@@ -5,7 +5,7 @@ namespace MarsBloom
     /// A placed terraforming machine: produces/converts gas every frame.
     public class Machine : MonoBehaviour, IInteractable, ISecondaryInteractable, ITapInteractable
     {
-        public ItemDef def;
+        [System.NonSerialized] public ItemDef def;
         public PlacedMachine record;
         Transform spinner;
         Transform growth;

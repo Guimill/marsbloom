@@ -361,19 +361,6 @@ namespace MarsBloom
             }
 
             // (the brown rocks with green crystals were removed from the map at the user's request)
-            if (true) return;
-            var cparent = new GameObject("Crystals").transform;
-            cparent.SetParent(Root);
-            for (int i = 0; i < 32; i++)
-            {
-                float a = R(0f, Mathf.PI * 2f), d = R(60f, 400f);
-                float x = Center.x + Mathf.Cos(a) * d, z = Center.z + Mathf.Sin(a) * d;
-                float size = R(1f, 4.5f);
-                var c = ModelFit.Spawn(lib.crystals[rng.Next(lib.crystals.Count)], cparent, size, true,
-                    Quaternion.Euler(R(-10f, 10f), 0f, R(-10f, 10f)), 0.01f);
-                if (!SeatOnSlope(c, x, z, size, R(0f, 360f), 0.06f, 0.7f)) { Object.Destroy(c.gameObject); continue; }
-                if (size > 1.2f) ModelFit.AddBoxCollider(c, 0.6f);
-            }
         }
 
         void BuildRocks()

@@ -35,14 +35,6 @@ namespace MarsBloom
                     return Make(ContractType.ProduceN2, null, goal, $"Libérer {goal:0.#} Pa de N₂", Currency.Subsidies, 20f * scale);
                 });
             // (no museum contracts: only the UN gives orders)
-            if (false) options.Add(() =>
-            {
-                int cat = UnityEngine.Random.Range(0, 3);
-                if (d.contracts.Exists(c => c.type == ContractType.FindCategory && c.target == cat.ToString())) return null;
-                int n = R(1, 3);
-                return Make(ContractType.FindCategory, cat.ToString(), n, $"Trouver {n} trésor{(n > 1 ? "s" : "")} : {GameDB.CategoryName[cat]}",
-                    Currency.Credits, 45f * n * Mathf.Sqrt(scale));
-            });
             if (!Has(ContractType.InstallMachines) && (d.credits >= 50 || d.subsidies >= 150 || d.stock.Exists(s => s.n > 0)))
                 options.Add(() =>
                 {
@@ -61,21 +53,8 @@ namespace MarsBloom
                     int n = R(8, 20);
                     return Make(ContractType.PlantSeeds, null, n, $"Planter {n} pousses au canon à graines", Currency.Subsidies, 4f * n * scale);
                 });
-            // (no "search the wreck X" contract: naming the wrecks and pinning them on the map spoiled the exploration)
-            if (false)
-                options.Add(() =>
-                {
-                    var free = Wreck.Defs.FindAll(w => !d.searchedWrecks.Contains(w.id));
-                    if (free.Count == 0) return null;
-                    var w = free[UnityEngine.Random.Range(0, free.Count)];
-                    return Make(ContractType.SearchWreck, w.id, 1, $"Fouiller l'épave : {w.name}", Currency.Credits, 120f * Mathf.Sqrt(scale));
-                });
-            if (false)
-                options.Add(() =>
-                {
-                    int n = R(2, 5);
-                    return Make(ContractType.SellTreasures, null, n, $"Confier {n} trésors au musée", Currency.Credits, 20f * n * Mathf.Sqrt(scale));
-                });
+            // (no "search the wreck X" contract: naming the wrecks and pinning them on the map spoiled the exploration;
+            //  no "give treasures to the museum" either)
             if (!Has(ContractType.ClearCloud) && GasCloud.All.Count > 0)
                 options.Add(() => Make(ContractType.ClearCloud, null, 1, "Aspirer le nuage de gaz toxique", Currency.Subsidies, 50f * scale));
             if (!Has(ContractType.MineIce))

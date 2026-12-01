@@ -178,7 +178,7 @@ namespace MarsBloom
     public class IceSpawner : MonoBehaviour
     {
         public static IceSpawner I;
-        public WorldBuilder world;
+        [System.NonSerialized] public WorldBuilder world;
         public Transform player;
         Transform parent;
 

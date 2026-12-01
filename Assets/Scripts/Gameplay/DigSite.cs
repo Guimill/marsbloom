@@ -246,7 +246,7 @@ namespace MarsBloom
     public class DigSiteSpawner : MonoBehaviour
     {
         public static DigSiteSpawner I;
-        public WorldBuilder world;
+        [System.NonSerialized] public WorldBuilder world;
         public Transform player;
         public int count = 32;
         Transform parent;

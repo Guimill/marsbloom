@@ -15,7 +15,7 @@ namespace MarsBloom
         public float repeat = 0.2f;              // metres of ground per tread pattern
         public int maxPoints = 700;              // per ribbon
         public string meshName = "PipTracks";
-        public System.Func<bool> skip;
+        [System.NonSerialized] public System.Func<bool> skip;
         const float Life = 200f, Fade = 50f, RebuildEvery = 0.12f;
 
         struct Pt { public Vector3 p, side; public float born, v; public bool start; }

@@ -118,7 +118,7 @@ namespace MarsBloom
             {
                 yield return Visit(geysers.pos, 30f, W.ShipPos, 3f);
                 yield return Wait(0.5f);
-                foreach (var gz in FindObjectsByType<Geyser>(FindObjectsSortMode.None)) gz.Erupt();
+                foreach (var gz in FindObjectsByType<Geyser>()) gz.Erupt();
                 yield return Wait(1.6f);
                 yield return Shot("geysers");
             }

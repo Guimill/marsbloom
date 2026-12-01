@@ -16,7 +16,7 @@ namespace MarsBloom
 
         public static void Ensure()
         {
-            if (!FindFirstObjectByType<PipTips>()) new GameObject("PipTips").AddComponent<PipTips>();
+            if (!FindAnyObjectByType<PipTips>()) new GameObject("PipTips").AddComponent<PipTips>();
         }
 
         static SaveData D => Game.I.Data;

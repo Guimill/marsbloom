@@ -12,7 +12,7 @@ namespace MarsBloom
 
         public Light sun;
         public Material sky;
-        public WorldBuilder world;
+        [System.NonSerialized] public WorldBuilder world;
         public ParticleSystem dust;
 
         Volume volume;

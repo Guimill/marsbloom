@@ -119,7 +119,7 @@ namespace MarsBloom
             if (on)
             {
                 sceneLights.Clear();
-                foreach (var l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                foreach (var l in UnityEngine.Object.FindObjectsByType<Light>())
                     if (l.enabled && l != key && l != fill && l.type == LightType.Directional) { sceneLights.Add(l); l.enabled = false; }
                 savedFog = RenderSettings.fog;
                 savedAmbient = RenderSettings.ambientProbe;

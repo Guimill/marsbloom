@@ -20,7 +20,7 @@ namespace MarsBloom
         };
 
         public static readonly List<Wreck> All = new List<Wreck>();
-        public Def def;
+        [System.NonSerialized] public Def def;
         GameObject beacon;
         ParticleSystem smoke;
 

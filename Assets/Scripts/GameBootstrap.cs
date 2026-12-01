@@ -8,7 +8,7 @@ namespace MarsBloom
     public class World : MonoBehaviour
     {
         public static World I;
-        public WorldBuilder Builder;
+        [System.NonSerialized] public WorldBuilder Builder;
         public Transform MachinesRoot;
         void Awake() => I = this;
     }

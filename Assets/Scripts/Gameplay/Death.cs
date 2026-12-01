@@ -219,7 +219,7 @@ namespace MarsBloom
     /// A fallen commander's body: settles (ragdoll), then freezes in place; [E] to pay one's respects.
     public class FallenBody : MonoBehaviour, IInteractable
     {
-        public Toy.AstronautRig Rig;
+        [System.NonSerialized] public Toy.AstronautRig Rig;
         public FallenAstronaut Record;
         float age;
         bool frozen;
