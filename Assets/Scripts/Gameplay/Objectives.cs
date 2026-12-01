@@ -38,6 +38,16 @@ namespace MarsBloom
         }
 
         static Vector3? Ship() => World.I ? World.I.Builder.ShipPos : (Vector3?)null;
+        /// The nearest point of the dust wall round the base: straight out from the lander, towards the commander.
+        static Vector3? DustWall()
+        {
+            if (!World.I || !I || !I.player) return null;
+            Vector3 c = World.I.Builder.ShipPos, d = I.player.position - c;
+            d.y = 0f;
+            if (d.sqrMagnitude < 1f) d = Vector3.forward;
+            Vector3 p = c + d.normalized * DustFog.Radius;
+            return World.I.Builder.Ground(p.x, p.z);
+        }
         static bool SteamPlugged()
         {
             foreach (var m in Machine.All) if (m && m.def != null && m.def.id == "steam" && FuelNetwork.Linked(m)) return true;
@@ -70,8 +80,8 @@ namespace MarsBloom
                 done = g => g.Data.nitrateMined > 0f, target = () => NearestRock(true), reward = 10 },
             new Step { title = "Explore : le cratère de glace", hint = "C'est pour ce cratère que l'ONU t'a posé ici : une immense lentille de glace affleure sur ses pentes. Descends-y : tire sur la pente ou sur ses rochers de glace, c'est la plus grande réserve d'eau de la région.",
                 done = g => g.Data.places.Contains("lake"), target = () => PlaceOf("lake"), reward = 20 },
-            new Step { title = "Perce la tempête", hint = "Une tempête de poussière entoure la base et cache la plupart des fossiles. Achète les lampes frontales à l'ONU, ou aspire la poussière (aspirateur, touche 3) pour t'y frayer un chemin.",
-                done = g => g.Level("headlamp") > 0 || DustFog.Murk > 0.4f, target = Ship, reward = 10 },
+            new Step { title = "Traverse le mur de poussière", hint = "Un mur de poussière qui ne retombe jamais encercle la base : la plupart des fossiles dorment derrière. Entre dedans. Les lampes frontales de l'ONU t'y feront voir plus loin, et l'aspirateur y ouvre un passage.",
+                done = g => g.Level("headlamp") > 0 || DustFog.Murk > 0.4f, target = DustWall, reward = 10 },
             new Step { title = "Fouille une épave", hint = "Une colonne de fumée à l'horizon signale une épave. Approche-toi et fouille-la.",
                 done = g => g.Data.searchedWrecks.Count >= 1, reward = 25 },
             new Step { title = "Atteins 1 % d'O₂", hint = "Bulles, algues, bactéries, convertisseurs : tout ce qui transforme le CO₂.",
