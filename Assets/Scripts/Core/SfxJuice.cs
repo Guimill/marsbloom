@@ -10,7 +10,9 @@ namespace MarsBloom
     {
         public static AudioClip Blop, CableTake, CablePlug, CableUnplug, Alarm, ChargeLoop, ChargeDone, ServoLoop;
         public static AudioClip[] Keys, Chirps, Grit;
-        public static AudioClip GasLoop, Pebble;
+        public static AudioClip GasLoop, Pebble, SquelchIn, SquelchOut;
+        public static AudioClip[] Static, Garble;
+        static float radioTimer = 45f;
         static AudioSource dustSrc, gasSrc;
         static float gritTimer;
 
@@ -43,6 +45,10 @@ namespace MarsBloom
             var grng = new System.Random(91);
             for (int i = 0; i < Grit.Length; i++) Grit[i] = GritClip(grng);
             Pebble = PebbleClip();
+            SquelchIn = SquelchClip(true);
+            SquelchOut = SquelchClip(false);
+            Static = new[] { StaticClip(61, 0.5f), StaticClip(62, 0.9f), StaticClip(63, 1.4f) };
+            Garble = new[] { GarbleClip(71, 2.2f), GarbleClip(72, 3f), GarbleClip(73, 1.6f) };
             dustSrc = host.AddComponent<AudioSource>();
             dustSrc.clip = WindLoop; dustSrc.loop = true; dustSrc.playOnAwake = false; dustSrc.spatialBlend = 0f; dustSrc.volume = 0f; dustSrc.pitch = 0.8f;
             dustSrc.Play();
@@ -120,6 +126,25 @@ namespace MarsBloom
                 dustSrc.pitch = Mathf.MoveTowards(dustSrc.pitch, 0.75f + 0.25f * murk, dt * 0.3f);
             }
             if (gasSrc) gasSrc.volume = Mathf.MoveTowards(gasSrc.volume, gas * 0.5f, dt * 0.8f);
+            // the radio in the dust: crackles of interference now and then
+            float interference = Mathf.Max(murk, storm) * (cabin ? 0.3f : 1f);
+            if (interference > 0.1f && Random.value < dt * 0.12f * interference)
+                Play(Static[Random.Range(0, Static.Length)], 0.12f + 0.15f * interference, 0.08f);
+            // far from the base, now and then, a garbled transmission from nobody knows where (alone out there)
+            if (live && !cabin && World.I)
+            {
+                radioTimer -= dt;
+                float far = Vector3.Distance(cam.transform.position, World.I.Builder.ShipPos);
+                if (radioTimer <= 0f)
+                {
+                    radioTimer = Random.Range(70f, 150f);
+                    if (far > 150f && !UI.Blocking)
+                    {
+                        Play(SquelchIn, 0.15f, 0.05f);
+                        Play(Garble[Random.Range(0, Garble.Length)], 0.16f, 0.05f);
+                    }
+                }
+            }
             // the grains on the visor: a patter that thickens with the dust, now and then a pebble
             float grit = cabin ? 0f : Mathf.Max(murk, storm);
             if (grit > 0.05f)
@@ -170,6 +195,115 @@ namespace MarsBloom
             System.Array.Copy(d, trimmed, n - fade);
             for (int i = 0; i < trimmed.Length; i++) trimmed[i] = Mathf.Clamp(trimmed[i] * 0.6f, -1f, 1f);
             return Make(trimmed);
+        }
+
+        /// A band-pass filter (RBJ biquad) run over a buffer in place.
+        static void BandPass(float[] x, float f, float q)
+        {
+            float w = 2f * Mathf.PI * f / SR, alpha = Mathf.Sin(w) / (2f * q), cw = Mathf.Cos(w);
+            float b0 = alpha, b2 = -alpha, a0 = 1f + alpha, a1 = -2f * cw, a2 = 1f - alpha;
+            float x1 = 0f, x2 = 0f, y1 = 0f, y2 = 0f;
+            for (int i = 0; i < x.Length; i++)
+            {
+                float y = (b0 * x[i] + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+                x2 = x1; x1 = x[i]; y2 = y1; y1 = y;
+                x[i] = y;
+            }
+        }
+
+        /// The radio keying in ("kshh-k") or out ("k-shh"): a burst of band-limited static cut by a click.
+        static AudioClip SquelchClip(bool opening)
+        {
+            float dur = 0.16f;
+            int n = (int)(dur * SR);
+            var d = new float[n];
+            var rng = new System.Random(opening ? 41 : 42);
+            for (int i = 0; i < n; i++) d[i] = (float)rng.NextDouble() * 2f - 1f;
+            BandPass(d, 1900f, 0.8f);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR, x = t / dur;
+                float env = opening ? Mathf.Min(1f, x / 0.05f) * (x < 0.78f ? 1f : 0f) : (x > 0.12f ? Mathf.Exp(-(x - 0.12f) * 9f) : 0f);
+                float click = opening ? (x >= 0.78f && x < 0.8f ? 1f : 0f) : (x < 0.02f ? 1f : 0f);
+                float sign = rng.NextDouble() < 0.5 ? 1f : -1f;
+                d[i] = Mathf.Clamp(d[i] * 2.2f * env + click * 0.5f * sign, -1f, 1f) * 0.45f;
+            }
+            return Make(d);
+        }
+
+        /// Radio interference: crackling static, fluttering, with sharp pops in it.
+        static AudioClip StaticClip(int seed, float dur)
+        {
+            int n = (int)(dur * SR);
+            var d = new float[n];
+            var rng = new System.Random(seed);
+            for (int i = 0; i < n; i++) d[i] = (float)rng.NextDouble() * 2f - 1f;
+            BandPass(d, 2200f, 0.6f);
+            float hold = 0f; int holdN = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR, x = t / dur;
+                float flutter = 0.55f + 0.45f * Mathf.Sin(2f * Mathf.PI * (7f + 5f * Mathf.Sin(t * 3f)) * t);
+                if (holdN-- <= 0) { hold = d[i]; holdN = 2; }                           // a little bit-crushed
+                float pop = rng.NextDouble() < 0.0009 ? ((float)rng.NextDouble() * 2f - 1f) * 3f : 0f;
+                float env = Mathf.Min(1f, x / 0.04f) * Mathf.Min(1f, (1f - x) / 0.15f);
+                d[i] = Mathf.Clamp((hold * 2f * flutter + pop) * env * 0.35f, -1f, 1f);
+            }
+            return Make(d);
+        }
+
+        /// A garbled voice through the static: a buzzing throat (a pulse train wobbling round 130 Hz) shaped into
+        /// syllables by two formants, squeezed into the radio's narrow band, chopped by drop-outs, under hiss.
+        static AudioClip GarbleClip(int seed, float dur)
+        {
+            int n = (int)(dur * SR);
+            var voice = new float[n];
+            var rng = new System.Random(seed);
+            float ph = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR;
+                float f0 = 130f * (1f + 0.12f * Mathf.Sin(2f * Mathf.PI * 0.7f * t) + 0.05f * Mathf.Sin(2f * Mathf.PI * 3.1f * t));
+                ph += f0 / SR;
+                voice[i] = ph % 1f < 0.12f ? 1f : -0.14f;                                    // glottal-ish pulses
+            }
+            // syllables: 4-6 a second, each with its own vowel (two formants)
+            var outv = new float[n];
+            float[,] vowels = { { 730f, 1090f }, { 270f, 2290f }, { 530f, 1840f }, { 570f, 840f }, { 300f, 870f }, { 660f, 1720f } };
+            int pos = 0;
+            while (pos < n)
+            {
+                int len = (int)(SR * (0.15f + 0.12f * (float)rng.NextDouble()));
+                int v = rng.Next(6);
+                var a = new float[Mathf.Min(len, n - pos)];
+                var b = new float[a.Length];
+                System.Array.Copy(voice, pos, a, 0, a.Length);
+                System.Array.Copy(voice, pos, b, 0, b.Length);
+                BandPass(a, vowels[v, 0], 5f);
+                BandPass(b, vowels[v, 1], 6f);
+                bool gap = rng.NextDouble() < 0.18;
+                for (int i = 0; i < a.Length; i++)
+                {
+                    float x = i / (float)a.Length;
+                    float env = gap ? 0f : Mathf.Sin(x * Mathf.PI);
+                    outv[pos + i] = (a[i] + b[i] * 0.7f) * env;
+                }
+                pos += len;
+            }
+            BandPass(outv, 1400f, 0.5f);                                                     // the radio's narrow band
+            var hiss = new float[n];
+            for (int i = 0; i < n; i++) hiss[i] = (float)rng.NextDouble() * 2f - 1f;
+            BandPass(hiss, 2500f, 0.7f);
+            var d = new float[n];
+            float drop = 1f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR, x = t / dur;
+                if (i % 800 == 0) drop = rng.NextDouble() < 0.12 ? 0.15f : 1f;               // drop-outs
+                float env = Mathf.Min(1f, x / 0.05f) * Mathf.Min(1f, (1f - x) / 0.1f);
+                d[i] = Mathf.Clamp((outv[i] * 1.6f * drop + hiss[i] * 0.55f) * env * 0.45f, -1f, 1f);
+            }
+            return Make(d);
         }
 
         /// A grain of dust on the visor: a tiny dry snap (a click of bright noise, a glint of glass ringing for a few

@@ -689,7 +689,8 @@ namespace MarsBloom
                 current = lines.Dequeue();
                 shown = 0f;
                 holdUntil = -1f;
-                Sfx.Play(Sfx.Beep, 0.35f, 0.2f);
+                Sfx.Play(Sfx.SquelchIn, 0.35f, 0.05f);          // the radio keys in: "kshh-k"
+                Sfx.Play(Sfx.Beep, 0.25f, 0.2f);
             }
             bubble.SetActive(canShow);
             if (!canShow) return;
@@ -707,7 +708,11 @@ namespace MarsBloom
             if (after / 3 != before / 3 && after < text.Length && text[after] != ' ') Sfx.PlayChirp(0.16f);     // his voice: little chirps
             bool blink = Mathf.Repeat(Time.time, 0.8f) < 0.45f;
             bubbleText.text = "PIP> " + text.Substring(0, after) + (blink || after < text.Length ? "█" : " ");
-            if (after >= text.Length && holdUntil < 0f) holdUntil = Time.time + 2.2f + text.Length * 0.03f;
+            if (after >= text.Length && holdUntil < 0f)
+            {
+                holdUntil = Time.time + 2.2f + text.Length * 0.03f;
+                Sfx.Play(Sfx.SquelchOut, 0.3f, 0.05f);         // and out: "k-shh"
+            }
             if (holdUntil > 0f && Time.time > holdUntil)
             {
                 history.Add(text.Length > 70 ? text.Substring(0, 67) + "..." : text);
