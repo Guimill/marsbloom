@@ -152,7 +152,7 @@ namespace MarsBloom
                 desc = "Amélioration du scanner de zone (touche 4) : zone plus large, trésors plus rares." },
             new ItemDef { id = OrbitalScan.BombId, name = "Bombe orbitale", kind = ItemKind.ShipUpgrade, currency = Currency.Subsidies,
                 basePrice = 90, priceGrowth = 1f, maxLevel = 999, color = new Color(1f, 0.45f, 0.15f),
-                desc = "Larguée depuis le satellite relais sur une cible marquée d'un drapeau, au terminal (FRAPPE ORBITALE) : sur un champ de glace elle vaporise la glace, sur des nitrates elle libère l'azote, sur un artefact elle le déterre.",
+                desc = "Larguée depuis le satellite relais sur un drapeau planté au terminal (FRAPPE ORBITALE). Elle rend ce que le sol contient là : la glace part en vapeur d'eau, les nitrates libèrent l'azote, et un artefact enfoui peut être déterré. Scanne d'abord pour trouver les zones les plus riches.",
                 requirement = g => !g.Data.endingSeen },
             new ItemDef { id = "mining_tank", name = "Cuve de minage", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
                 basePrice = 60, priceGrowth = 1.8f, maxLevel = 5, color = new Color(0.55f, 0.85f, 1f),
@@ -398,9 +398,10 @@ namespace MarsBloom
         public int objectivesVersion = 4;      // 4: the alien storyline (obelisks, sanctuary) was removed
         public bool flagPlanted;
         public int orbitProbes = 3;                          // (old saves: the orbital scanner's probes, no longer used)
-        public List<int> orbitHits = new List<int>();        // orbital deposits already struck
-        public List<int> orbitFound = new List<int>();       // orbital deposits found by a scan
-        public List<int> orbitFlags = new List<int>();       // orbital deposits flagged as targets
+        public List<int> orbitHits = new List<int>();        // (old saves: the deposits fired on, no longer used)
+        public List<Vector3> orbitFlagDirs = new List<Vector3>();   // orbital strike: the flags planted (directions on Mars)
+        public List<Vector3> orbitStrikes = new List<Vector3>();    // orbital strike: where the bombs fell (the ground there is spent)
+        public string orbitScanMask = "";                           // orbital strike: the ground scanned (heat map), base64
         public int orbitBombs;                               // orbital bombs in store (bought from the UN)
         public Vector3 flagPos;
         public float flagYaw;
