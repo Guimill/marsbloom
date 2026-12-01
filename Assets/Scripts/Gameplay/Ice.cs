@@ -218,6 +218,7 @@ namespace MarsBloom
             ci.transform.position = world.Ground(WorldBuilder.LakeCenter.x, WorldBuilder.LakeCenter.y);
             IceRock.SetCraterIce(IceRock.AddFace(ci));
             for (int i = 0; i < 26; i++) SpawnInCrater();
+            for (int i = 0; i < 20; i++) SpawnInCrater(0.95f, 1.7f);         // and round it, thrown out over the rim
             // nitrate crusts: break them to release nitrogen
             for (int i = 0; i < 8; i++) SpawnCluster(world.ShipPos, 70f, 360f, -1, true);
             SpawnCluster(world.ShipPos, 30f, 50f, 1, true);
@@ -266,12 +267,13 @@ namespace MarsBloom
             return false;
         }
 
-        /// One ice boulder (or a small group) somewhere on the crater's slopes or floor.
-        bool SpawnInCrater()
+        /// One ice boulder (or a small group) in the crater (default: slopes and floor) or, with a wider range of
+        /// radii, round it on the ejecta blanket outside the rim.
+        bool SpawnInCrater(float minK = 0f, float maxK = 0.88f)
         {
             for (int tries = 0; tries < 25; tries++)
             {
-                float a = Random.Range(0f, Mathf.PI * 2f), d = Mathf.Sqrt(Random.value) * WorldBuilder.LakeRadius * 0.88f;
+                float a = Random.Range(0f, Mathf.PI * 2f), d = Mathf.Sqrt(Random.Range(minK * minK, maxK * maxK)) * WorldBuilder.LakeRadius;
                 float x = WorldBuilder.LakeCenter.x + Mathf.Cos(a) * d, z = WorldBuilder.LakeCenter.y + Mathf.Sin(a) * d;
                 if (world.Normal(x, z).y < 0.72f) continue;
                 int n = Random.Range(1, 3);
@@ -290,7 +292,7 @@ namespace MarsBloom
 
         public void Respawn(IceRock used, bool nitrate)
         {
-            if (used.InCrater) { SpawnInCrater(); return; }                  // the crater stays strewn with ice
+            if (used.InCrater) { if (Random.value < 0.6f) SpawnInCrater(); else SpawnInCrater(0.95f, 1.7f); return; }   // the crater stays strewn with ice
             // still at the start (no ergols made yet): new ice comes back close to the lander
             if (!nitrate && Game.I && !Game.I.Data.suitOnline) { SpawnCluster(world.ShipPos, 22f, 40f, 1); EnsureIceNearShip(); return; }
             SpawnCluster(player ? player.position : used.transform.position, 70f, 230f, 1, nitrate);
