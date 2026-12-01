@@ -160,8 +160,6 @@ namespace MarsBloom
             if (FuelNetwork.Carrying >= 0) FuelNetwork.DropCable();
         }
 
-        GameObject warning;
-        float top = 2f;
         bool fueled = true;
         public bool Fueled => fueled;
         ParticleSystem[] fx;
@@ -169,8 +167,6 @@ namespace MarsBloom
 
         void Start()
         {
-            var b = ModelFit.LocalBounds(transform, transform);
-            top = Mathf.Clamp(b.max.y, 1f, 7f);   // ignore the mirror's sky beam
             fx = GetComponentsInChildren<ParticleSystem>(true);
             if (def.id == "fuel_station") SuitDock.OnStation(this);       // its hose: a socket for the suit
         }
@@ -206,20 +202,6 @@ namespace MarsBloom
                 foreach (var p in fx) { if (!p) continue; var em = p.emission; em.enabled = powered; }
             }
             if (growth) growth.localScale = Vector3.one * Mathf.Lerp(def.id == "sprout" ? 0.1f : 0.3f, 1f, Grown);
-
-            // blinking warning light when the machine needs cleaning
-            bool warn = !Living && !def.network && record.dust > 0.45f;
-            if (warn && !warning)
-            {
-                warning = Art.Prim(PrimitiveType.Sphere, "DustWarning", transform, Art.Emissive(new Color(1f, 0.5f, 0.1f), new Color(5f, 2f, 0.3f)),
-                    Vector3.up * (top + 0.5f), Vector3.one * 0.35f);
-                Art.NoShadows(warning);
-            }
-            if (warning)
-            {
-                warning.SetActive(warn && Mathf.Repeat(Time.time, 1f) < 0.5f);
-                if (!warn && record.dust < 0.01f) { Destroy(warning); warning = null; }
-            }
         }
 
         // ----------------------------------------------------------- models
