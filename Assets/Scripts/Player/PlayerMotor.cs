@@ -40,6 +40,7 @@ namespace MarsBloom
         /// Taking ergols this frame (at the lander or a refuelling station).
         public bool Refuelling { get; private set; }
         bool wasRefuelling;
+        float alarmTimer;
         /// Life support running on ergols (from the first ergols made).
         public static bool SuitOnline => Game.I && Game.I.Data.suitOnline;
         /// Near / inside the lander: the suit is fed by the ship.
@@ -328,7 +329,17 @@ namespace MarsBloom
                 Fuel = Mathf.Max(0f, Fuel - LifeRate * Drain * dt);
             hoseWarn -= dt;
             if (Refuelling && !wasRefuelling) Sfx.Play(Sfx.Hiss, 0.3f, 0.1f);
+            if (Refuelling) Sfx.Charging(1f, Fuel / Mathf.Max(0.01f, MaxFuel));
+            if (wasRefuelling && !Refuelling && Fuel >= MaxFuel * 0.99f) Sfx.Play(Sfx.ChargeDone, 0.5f, 0f);
             wasRefuelling = Refuelling;
+            // the suit's alarm: now and then when it runs low out there, fast once it is dry (emergency oxygen)
+            alarmTimer -= dt;
+            bool outside = !sheltered && SuitOnline && !IntroSequence.Playing && !UI.Cinematic && !UI.Title && !Dying;
+            if (outside && alarmTimer <= 0f)
+            {
+                if (Suffocating) { Sfx.Play(Sfx.Alarm, 0.55f, 0f); alarmTimer = 2.2f; }
+                else if (Fuel < MaxFuel * 0.15f) { Sfx.Play(Sfx.Alarm, 0.3f, 0f); alarmTimer = 9f; }
+            }
             Game.I.Data.suitErgols = Fuel;
 
             // empty tank away from shelter: a minute of emergency oxygen, then death

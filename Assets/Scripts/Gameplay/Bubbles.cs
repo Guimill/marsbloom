@@ -199,7 +199,7 @@ namespace MarsBloom
             Juice.Flash(p, new Color(0.7f, 0.85f, 1f), 1.5f, 0.12f);
             var cam = Camera.main;
             float dist = cam ? Vector3.Distance(cam.transform.position, p) : 99f;
-            if (dist < 45f) Sfx.Play(Sfx.Pop, Mathf.Clamp01(1.1f - dist / 45f), 0.12f);
+            if (dist < 45f) Sfx.BubblePop(r, Mathf.Clamp01(1.1f - dist / 45f));
             if (dist < 14f) Juice.Shake(0.05f * (1f - dist / 14f), 0.25f);
             if (onVisor) HelmetView.Splash(0.35f);
         }
@@ -253,7 +253,7 @@ namespace MarsBloom
             popFx.Emit(new ParticleSystem.EmitParams { startColor = c, applyShapeToPosition = true }, Mathf.RoundToInt(6 + b.size * 10));
             if (popSoundCooldown <= 0f && Camera.main && Vector3.Distance(Camera.main.transform.position, b.t.position) < 12f)
             {
-                Sfx.Play(Sfx.Pop, 0.35f, 0.25f);
+                Sfx.BubblePop(b.size, 0.4f);
                 popSoundCooldown = 0.05f;
             }
             b.t.gameObject.SetActive(false);

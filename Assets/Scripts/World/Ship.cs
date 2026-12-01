@@ -37,7 +37,11 @@ namespace MarsBloom
         {
             get { var d = Game.I.Data; return d.water >= 5f && !d.roverFueled && d.hydrogen < Rover.FuelCost; }
         }
-        public void Interact() => ShipMenu.I.Open(NeedsErgols ? ShipMenu.Tab.Water : ShipMenu.Tab.Sell);
+        public void Interact()
+        {
+            Sfx.PlayKeys(0.55f);                          // clack-clack-clack on the keyboard as it wakes up
+            ShipMenu.I.Open(NeedsErgols ? ShipMenu.Tab.Water : ShipMenu.Tab.Sell);
+        }
     }
 
     /// The lander's hatch: the ramp folds up against the door to shut the cabin (the only shelter in a dust

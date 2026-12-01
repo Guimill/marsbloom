@@ -111,7 +111,7 @@ namespace MarsBloom
             if (FuelNetwork.Carrying >= 0)
             {
                 pluggedFrom = FuelNetwork.HandOver();
-                Sfx.Play(Sfx.Clink, 0.7f, 0.05f);
+                Sfx.Play(Sfx.CablePlug, 0.85f, 0.05f);
                 Game.I.Notify("Câble branché au rover : recharge en cours.", UI.Green);
                 return;
             }
@@ -130,7 +130,7 @@ namespace MarsBloom
         {
             if (pluggedFrom < 0) return;
             pluggedFrom = -1;
-            Sfx.Play(Sfx.Clink, 0.45f, 0.2f);
+            Sfx.Play(Sfx.CableUnplug, 0.7f, 0.1f);
             if (why != null) Game.I.Notify(why, UI.Orange);
         }
 
@@ -165,7 +165,12 @@ namespace MarsBloom
                 else
                 {
                     float take = Mathf.Min(Mathf.Min(MaxFuel - S.fuel, RefuelRate * dt), Game.I.Data.hydrogen);
-                    if (take > 0f) { S.fuel += take; Game.I.Data.hydrogen -= take; if (S.fuel >= MaxFuel - 0.001f) Game.I.Notify("Rover plein d'ergols.", UI.Green); }
+                    if (take > 0f)
+                    {
+                        S.fuel += take; Game.I.Data.hydrogen -= take;
+                        Sfx.Charging(0.7f, S.fuel / MaxFuel);
+                        if (S.fuel >= MaxFuel - 0.001f) { Game.I.Notify("Rover plein d'ergols.", UI.Green); Sfx.Play(Sfx.ChargeDone, 0.5f, 0f); }
+                    }
                 }
             }
 

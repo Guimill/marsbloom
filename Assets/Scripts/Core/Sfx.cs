@@ -3,7 +3,7 @@ using UnityEngine;
 namespace MarsBloom
 {
     /// Procedural sound synth — no audio assets needed.
-    public static class Sfx
+    public static partial class Sfx
     {
         const int SR = 44100;
         static AudioSource src;
@@ -42,6 +42,7 @@ namespace MarsBloom
             Exhale = Breath(2.2f, false);
             Charge = Sweep(1.8f, 180f, 1400f, 0.12f, 1);
             Chatter = Bleeps(1.6f);
+            InitJuice(host);
         }
 
         /// A looping source on the listener (volume driven by the caller).

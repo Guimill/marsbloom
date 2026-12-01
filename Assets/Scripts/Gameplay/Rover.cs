@@ -23,6 +23,7 @@ namespace MarsBloom
         enum Mode { Waiting, Driving, Parked, Following, Riding, Docked }
         Mode mode = Mode.Waiting;
         float bob, antennaPulse;
+        AudioSource motor;
 
         // speech
         readonly Queue<string> lines = new Queue<string>();
@@ -470,6 +471,7 @@ namespace MarsBloom
             if (mode != Mode.Docked) return false;
             if (!inside) { route = StartCoroutine(LeaveBay()); return true; }
             antennaPulse = Mathf.Max(antennaPulse, 0.2f + 0.2f * Mathf.Sin(Time.time * 1.5f));   // slow charging blink
+            Sfx.Charging(0.35f, 0.6f);
             return true;
         }
 
@@ -586,6 +588,7 @@ namespace MarsBloom
                 // sitting on the deck of his cradle, carried along
                 var seat = LunarRover.I ? LunarRover.I.transform.Find("PipSeat") : null;
                 if (seat) transform.SetPositionAndRotation(seat.position, seat.rotation);
+                if (motor) motor.volume = Mathf.MoveTowards(motor.volume, 0f, Time.deltaTime * 2f);   // carried: his motor rests
                 lastPos = transform.position;
                 lastYaw = transform.eulerAngles.y;
                 return;
@@ -593,6 +596,15 @@ namespace MarsBloom
             if (mode == Mode.Following || mode == Mode.Parked) FitToGround();
             Vector3 p = transform.position;
             float d = Vector3.Dot(p - lastPos, transform.forward);
+            // his motor: a servo whine that rises with his speed
+            if (!motor) motor = Sfx.Loop3D(Sfx.ServoLoop, transform, 0f, 60f);
+            if (motor)
+            {
+                float sp = Mathf.Abs(d) < 2f ? Mathf.Abs(d) / Mathf.Max(Time.deltaTime, 1e-4f) : 0f;
+                float want = Mathf.Clamp01(sp / 4f);
+                motor.volume = Mathf.MoveTowards(motor.volume, want * 0.35f, Time.deltaTime * 2f);
+                motor.pitch = Mathf.MoveTowards(motor.pitch, 0.8f + 0.5f * want, Time.deltaTime * 2f);
+            }
             float yaw = transform.eulerAngles.y, dYaw = Mathf.DeltaAngle(lastYaw, yaw) * Mathf.Deg2Rad;
             lastPos = p;
             lastYaw = yaw;
@@ -692,7 +704,7 @@ namespace MarsBloom
             int before = Mathf.FloorToInt(shown);
             shown = Mathf.Min(text.Length, shown + dt * 45f);
             int after = Mathf.FloorToInt(shown);
-            if (after / 6 != before / 6 && after < text.Length) Sfx.Play(Sfx.Click, 0.12f, 0.35f);
+            if (after / 3 != before / 3 && after < text.Length && text[after] != ' ') Sfx.PlayChirp(0.16f);     // his voice: little chirps
             bool blink = Mathf.Repeat(Time.time, 0.8f) < 0.45f;
             bubbleText.text = "PIP> " + text.Substring(0, after) + (blink || after < text.Length ? "█" : " ");
             if (after >= text.Length && holdUntil < 0f) holdUntil = Time.time + 2.2f + text.Length * 0.03f;

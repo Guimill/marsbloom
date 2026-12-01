@@ -110,7 +110,7 @@ namespace MarsBloom
         {
             Ensure();
             Carrying = from;
-            Sfx.Play(Sfx.Clink, 0.5f, 0.1f);
+            Sfx.Play(Sfx.CableTake, 0.6f, 0.08f);
             Game.I.Notify(from == Ship ? $"Câble d'ergols en main : tire-le jusqu'à une machine (32 m max) et [E] pour la brancher. [R] : lâcher."
                 : "Câble en main depuis cette machine : [E] sur une autre machine pour la brancher. [R] : lâcher.", new Color(1f, 0.78f, 0.45f));
         }
@@ -145,7 +145,7 @@ namespace MarsBloom
             if (len > Range + 2f) { Sfx.Play(Sfx.Zap, 0.4f); return; }
             Links.Add(new CableLink { from = Carrying, to = m.record.uid });
             Carrying = -1;
-            Sfx.Play(Sfx.Clink, 0.7f, 0.05f);
+            Sfx.Play(Sfx.CablePlug, 0.85f, 0.05f);
             Sfx.Play(Sfx.Hiss, 0.35f, 0.1f);
             Game.I.Notify($"{m.def.name} branchée au réseau d'ergols", UI.Green);
             Game.I.Save();
@@ -158,7 +158,7 @@ namespace MarsBloom
             if (!m) return;
             int n = Links.RemoveAll(l => l.to == m.record.uid);
             if (n == 0) return;
-            Sfx.Play(Sfx.Clink, 0.5f, 0.2f);
+            Sfx.Play(Sfx.CableUnplug, 0.7f, 0.1f);
             Game.I.Notify($"{m.def.name} débranchée : elle s'arrête (et ce qu'elle alimentait aussi).", UI.Orange);
             Game.I.Save();
             if (I) I.timer = 0f;
