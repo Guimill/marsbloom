@@ -77,7 +77,7 @@ namespace MarsBloom
             }
         }
 
-        static GameData D => Game.I.Data;
+        static SaveData D => Game.I.Data;
         bool Spent(int i) => D.orbitHits.Contains(i);
         bool Found(int i) => D.orbitFound.Contains(i);
         bool Flagged(int i) => D.orbitFlags.Contains(i);
