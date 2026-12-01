@@ -189,15 +189,15 @@ namespace MarsBloom
         TreasureDef Roll()
         {
             int scanner = Game.I.Level("scanner");
-            float[] w = { 60f - scanner * 8f, 27f + scanner * 3f, 10f + scanner * 3.5f, 3f + scanner * 1.5f };
+            float[] w = { 80f - scanner * 8f, 22f + scanner * 3f, 8f + scanner * 3.5f, 2.5f + scanner * 1.5f };      // plenty of common finds (and their doubles)
             if (special) w = new[] { 0f, 0f, 70f, 30f };
             var pool = GameDB.Treasures.FindAll(x => x.category == category);
-            // Prefer undiscovered items a little so the catalogue fills up.
+            // Prefer undiscovered items a little so the catalogue fills up (not the common ones: doubles are welcome).
             float total = 0f;
             var weights = new float[pool.Count];
             for (int i = 0; i < pool.Count; i++)
             {
-                weights[i] = w[(int)pool[i].rarity] * (Game.I.IsDiscovered(pool[i].id) ? 1f : 1.6f);
+                weights[i] = w[(int)pool[i].rarity] * (pool[i].rarity == Rarity.Common || Game.I.IsDiscovered(pool[i].id) ? 1f : 1.6f);
                 total += weights[i];
             }
             float r = Random.value * total;
