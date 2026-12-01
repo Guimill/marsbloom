@@ -446,9 +446,9 @@ namespace MarsBloom
                     if (flagObjs[flag]) Destroy(flagObjs[flag]);
                     flagObjs.RemoveAt(flag);
                     Sfx.Play(Sfx.Click, 0.4f);
-                    Say("DRAPEAU RETIRÉ.");
+                    Say("SONDE RAPPELÉE.");
                 }
-                else if (D.orbitFlagDirs.Count >= MaxFlags) { Sfx.Play(Sfx.Zap, 0.3f); Say($"{MaxFlags} DRAPEAUX AU PLUS : RETIRES-EN UN."); }
+                else if (D.orbitFlagDirs.Count >= MaxFlags) { Sfx.Play(Sfx.Zap, 0.3f); Say($"{MaxFlags} SONDES AU PLUS : RAPPELLES-EN UNE."); }
                 else
                 {
                     D.orbitFlagDirs.Add(under);
@@ -457,7 +457,7 @@ namespace MarsBloom
                     StartCoroutine(Pop(fo.transform));
                     shake = Mathf.Max(shake, 0.15f);
                     Sfx.Play(Sfx.Clink, 0.5f, 0.1f);
-                    Say("DRAPEAU PLANTÉ.");
+                    Say("SONDE DE MARQUAGE POSÉE.");
                 }
                 Game.I.Save();
             }
@@ -482,7 +482,7 @@ namespace MarsBloom
                 }
             }
 
-            bombsText.text = $"BOMBES  {D.orbitBombs}\n<size=15><color=#ffffff80>commandées à l'ONU, au terminal · drapeaux {D.orbitFlagDirs.Count}/{MaxFlags}</color></size>";
+            bombsText.text = $"BOMBES  {D.orbitBombs}\n<size=15><color=#ffffff80>commandées à l'ONU, au terminal · sondes {D.orbitFlagDirs.Count}/{MaxFlags}</color></size>";
             punch = Mathf.MoveTowards(punch, 0f, dt * 4f);
             spinAngle -= dt * (20f + 140f * scanK);
             reticle.localEulerAngles = new Vector3(0f, 0f, spinAngle);
@@ -520,17 +520,25 @@ namespace MarsBloom
             if (f) f.localScale = Vector3.one;
         }
 
-        /// A target flag on the globe: a little pole and its pennant.
+        /// A target on the globe: a marker probe set down there, a small Colibri capsule (the UN's delivery capsule)
+        /// with its petals half open like a flower, a thin orange ring glowing on the ground round its feet.
         GameObject PlantFlag(Vector3 dir)
         {
-            var f = new GameObject("Flag").transform;
+            var f = new GameObject("Probe").transform;
             f.SetParent(markers, false);
             f.localPosition = dir * Radius;
-            f.localRotation = Quaternion.FromToRotation(Vector3.up, dir);
-            var pole = Art.Prim(PrimitiveType.Cylinder, "Pole", f, Toy.White, new Vector3(0f, 0.6f, 0f), new Vector3(0.06f, 0.6f, 0.06f), false);
-            var cloth = Art.Prim(PrimitiveType.Cube, "Pennant", f, Art.Emissive(new Color(1f, 0.45f, 0.15f), new Color(2.2f, 0.8f, 0.2f)), new Vector3(0.24f, 1.05f, 0f), new Vector3(0.44f, 0.26f, 0.03f), false);
-            Destroy(pole.GetComponent<Collider>());
-            Destroy(cloth.GetComponent<Collider>());
+            f.localRotation = Quaternion.FromToRotation(Vector3.up, dir) * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            var holder = new GameObject("Capsule").transform;
+            holder.SetParent(f, false);
+            holder.localScale = Vector3.one * 0.32f;
+            var parts = Toy.Capsule(0, holder);
+            if (parts.shield) parts.shield.gameObject.SetActive(false);          // dropped on the way down
+            for (int i = 0; i < parts.petals.Length; i++)
+                parts.petals[i].localRotation = parts.petalYaw[i] * Quaternion.Euler(62f, 0f, 0f);
+            foreach (var c in f.GetComponentsInChildren<Collider>()) Destroy(c);
+            var ring = Art.MeshObject("Mark", f, Art.Torus, Art.Emissive(new Color(1f, 0.45f, 0.15f), new Color(2.4f, 0.9f, 0.25f)),
+                new Vector3(0f, 0.03f, 0f), new Vector3(1.1f, 0.08f, 1.1f));
+            Art.NoShadows(ring);
             return f.gameObject;
         }
 
