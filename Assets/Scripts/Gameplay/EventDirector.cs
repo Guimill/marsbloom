@@ -107,9 +107,12 @@ namespace MarsBloom
                         stormDir = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
                         stormPeak = Mathf.Lerp(1f, 0.35f, Game.I.TerraformIndex) * Random.Range(0.75f, 1f);
                         // the relay satellite reloads: the orbital scanner gives something to do while sheltering
-                        Game.I.Data.orbitProbes = Mathf.Max(Game.I.Data.orbitProbes, OrbitalScan.MaxProbes);
                         Game.I.ShowBanner("TEMPÊTE DE POUSSIÈRE EN APPROCHE", "Elle videra ta combinaison très vite ! Rentre dans le vaisseau et ferme le sas (panneau près de la porte). Après, elle déterre des trésors.", UI.Red);
-                        Game.I.Notify($"Satellite relais rechargé : {OrbitalScan.MaxProbes} sondes au SCANNER ORBITAL du terminal, de quoi occuper la tempête.", new Color(1f, 0.8f, 0.3f));
+                        if (!Game.I.Data.endingSeen)
+                        {
+                            Game.I.Data.orbitProbes = Mathf.Max(Game.I.Data.orbitProbes, OrbitalScan.MaxProbes);
+                            Game.I.Notify($"Satellite relais rechargé : {OrbitalScan.MaxProbes} sondes au SCANNER ORBITAL du terminal, de quoi occuper la tempête.", new Color(1f, 0.8f, 0.3f));
+                        }
                     }
                     break;
                 case StormState.Warning:

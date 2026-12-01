@@ -108,7 +108,7 @@ namespace MarsBloom
             if (source != Source.Remote) OrderTab();
             if (source == Source.Ship) TabButton("COMBINAISONS", Tab.Suits, new Color(0.45f, 0.95f, 0.85f));
             if (source == Source.Ship) TabButton("ERGOLS · EAU", Tab.Water, new Color(0.5f, 0.85f, 1f));
-            if (source == Source.Ship) OrbitTab();
+            if (source == Source.Ship && !Game.I.Data.endingSeen) OrbitTab();      // (no orbital scanner after the ending)
             // (the catalogue now lives in the journal, [Tab]; the machines in COMMANDE TERRE)
 
             switch (tab)
