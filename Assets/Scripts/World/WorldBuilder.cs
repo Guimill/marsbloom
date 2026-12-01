@@ -49,6 +49,7 @@ namespace MarsBloom
             SpawnPos = ShipPos + new Vector3(0f, 0.2f, -14f);
             Ship.Build(ShipPos, Root);
             BuildRocks();
+            BuildQuarryWalls();
             BuildVegetation();
             BuildDecor();
             BuildWrecksAndCrystals();
@@ -432,6 +433,95 @@ namespace MarsBloom
             if (t < -8f || t > LakeRadius * 1.15f) return 0f;
             float side = (o - dir * t).magnitude;
             return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(4f, 7f, side));
+        }
+
+        /// The quarry's benches get their cut ice faces: walking out from the centre along 720 rays, wherever the
+        /// ground climbs from one bench to the next a stretch of sculpted wall (Toy.IceWallSculpture) is set at the
+        /// foot of the riser, facing the pit, its top flush with the upper bench; one every ~6.5 m along each bench.
+        /// The copies are merged into a few meshes (by sector and material); each stretch keeps a box collider and an
+        /// inexhaustible IceRock (the walls are the quarry's ice: lasered or picked straight from the face).
+        void BuildQuarryWalls()
+        {
+            var parent = new GameObject("QuarryWalls").transform;
+            parent.SetParent(Root);
+            const int Variants = 3, Rays = 720, Sectors = 12;
+            const float Step = 4f, Spacing = 6.5f;
+            var meshes = new Mesh[Variants];
+            var mats = new Material[Variants][];
+            for (int v = 0; v < Variants; v++)
+            {
+                var src = Toy.IceWallSculpture(v).Build("Sdf_IceWall", parent, "ice_wall_" + v);
+                meshes[v] = src.GetComponent<MeshFilter>().sharedMesh;
+                mats[v] = src.GetComponent<MeshRenderer>().sharedMaterials;
+                Object.Destroy(src);
+            }
+            var groups = new Dictionary<(int, Material), List<CombineInstance>>();
+            var lastArc = new Dictionary<int, float>();
+            Matrix4x4 inv = parent.worldToLocalMatrix;
+            for (int i = 0; i < Rays; i++)
+            {
+                float th = i * Mathf.PI * 2f / Rays;
+                var dir = new Vector2(Mathf.Cos(th), Mathf.Sin(th));
+                int prev = int.MinValue;
+                for (float r = LakeRadius * 0.1f; r < LakeRadius * 0.97f; r += 0.5f)
+                {
+                    Vector2 p = LakeCenter + dir * r;
+                    float h = Ground(p.x, p.y).y;
+                    int level = Mathf.FloorToInt(h / Step - 0.5f);     // benches lie at whole steps: a riser crosses the half
+                    bool riser = prev != int.MinValue && level > prev;
+                    prev = level;
+                    if (!riser || QuarryRoad(p) > 0.05f) continue;
+                    Vector2 pl = LakeCenter + dir * (r - 3f), ph = LakeCenter + dir * (r + 3f);
+                    float low = Ground(pl.x, pl.y).y, high = Ground(ph.x, ph.y).y;
+                    if (high - low < 2.2f) continue;                   // the benches fade out near the rim
+                    // the foot of the riser: back down towards the pit while the ground is still above the lower bench
+                    float foot = r;
+                    for (int k = 0; k < 14; k++)
+                    {
+                        Vector2 q = LakeCenter + dir * (foot - 0.25f);
+                        if (Ground(q.x, q.y).y <= low + 0.25f) break;
+                        foot -= 0.25f;
+                    }
+                    float faceR = foot + 0.15f;
+                    float arc = th * faceR;
+                    if (lastArc.TryGetValue(level, out float last) && arc - last < Spacing) continue;
+                    lastArc[level] = arc;
+
+                    Vector2 fp = LakeCenter + dir * faceR;
+                    float wallH = high - low + 0.5f;
+                    var pos = new Vector3(fp.x, low - 0.35f, fp.y);
+                    var rot = Quaternion.LookRotation(new Vector3(-dir.x, 0f, -dir.y));
+                    float sx = R(0.95f, 1.1f);
+                    var scale = new Vector3(sx, wallH / Toy.IceWallH, 1f);
+                    int v = rng.Next(Variants);
+                    int sector = Mathf.Min(Sectors - 1, (int)(th / (Mathf.PI * 2f) * Sectors));
+                    var m = inv * Matrix4x4.TRS(pos, rot, scale);
+                    for (int sm = 0; sm < meshes[v].subMeshCount && sm < mats[v].Length; sm++)
+                    {
+                        var key = (sector, mats[v][sm]);
+                        if (!groups.TryGetValue(key, out var list)) groups[key] = list = new List<CombineInstance>();
+                        list.Add(new CombineInstance { mesh = meshes[v], subMeshIndex = sm, transform = m });
+                    }
+                    // the stretch's collider and its ice
+                    var face = new GameObject("IceFace");
+                    face.transform.SetParent(parent, false);
+                    face.transform.SetPositionAndRotation(pos, rot);
+                    var col = face.AddComponent<BoxCollider>();
+                    col.size = new Vector3(Toy.IceWallW * sx, wallH, Toy.IceWallT);
+                    col.center = new Vector3(0f, wallH * 0.5f, -Toy.IceWallT * 0.5f);
+                    IceRock.AddFace(face);
+                }
+            }
+            foreach (var kv in groups)
+            {
+                var mesh = new Mesh { name = "QuarryWall_" + kv.Key.Item2.name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                mesh.CombineMeshes(kv.Value.ToArray(), true, true);
+                mesh.RecalculateBounds();
+                var g = new GameObject("QuarryWallMesh");
+                g.transform.SetParent(parent, false);
+                g.AddComponent<MeshFilter>().sharedMesh = mesh;
+                g.AddComponent<MeshRenderer>().sharedMaterial = kv.Key.Item2;
+            }
         }
 
         /// True inside the quarry's ice (benches and pit), off its haul road.

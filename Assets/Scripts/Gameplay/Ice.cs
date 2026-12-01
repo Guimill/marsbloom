@@ -8,83 +8,28 @@ namespace MarsBloom
     public class IceRock : MonoBehaviour
     {
         public bool nitrate;
-        public string Label => nitrate ? $"Nitrates — {litres:0} kg restants (libèrent du N₂)" : $"Glace — {litres:0} L restants";
+        public string Label => Face ? "Paroi de glace de la carrière — inépuisable"
+            : nitrate ? $"Nitrates — {litres:0} kg restants (libèrent du N₂)" : $"Glace — {litres:0} L restants";
         public static readonly List<IceRock> All = new List<IceRock>();
         public float litres, maxLitres;
         Transform visual;
         Vector3 baseScale;
         float sizeK = 1f, punch, shake;
         public float Size { get; private set; }
-        /// A block cut in the ice quarry (it comes back in the quarry when mined out).
-        public bool Quarry { get; private set; }
+        /// A stretch of the ice quarry's wall: the face of the great ice lens, inexhaustible (no shrink, no wobble).
+        public bool Face { get; private set; }
+
+        public static IceRock AddFace(GameObject go)
+        {
+            var r = go.AddComponent<IceRock>();
+            r.Face = true;
+            r.maxLitres = r.litres = 1e6f;
+            r.Size = 3f;
+            return r;
+        }
 
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
-
-        /// A block of the ice quarry: cut square by the UN's robot precursors, on a bench of the crater.
-        public static IceRock SpawnBlock(Vector3 ground, Transform parent, float size, float yaw)
-        {
-            var go = new GameObject("IceBlock");
-            go.transform.SetParent(parent);
-            go.transform.position = ground;
-            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-            var iceRock = go.AddComponent<IceRock>();
-            iceRock.maxLitres = iceRock.litres = Mathf.Round(40f * size * size);      // dense, clean ice: more than a boulder
-            iceRock.Size = size;
-            iceRock.Quarry = true;
-            var vis = new GameObject("Visual").transform;
-            vis.SetParent(go.transform, false);
-            iceRock.visual = vis;
-            int variant = Random.Range(0, BlockDims.Length);
-            var holder = new GameObject("Block").transform;
-            holder.SetParent(vis, false);
-            holder.localScale = Vector3.one * size * 0.62f;
-            BlockSculpture(variant).BuildAsync("Sdf_IceBlock", holder, "ice_block_" + variant);
-            var col = go.AddComponent<BoxCollider>();
-            Vector3 dims = BlockDims[variant] * size * 0.62f;
-            col.size = dims;
-            col.center = Vector3.up * dims.y * 0.5f;
-            iceRock.baseScale = vis.localScale;
-            Art.Particles("Frost", go.transform, Vector3.up * dims.y, new Color(0.85f, 0.95f, 1f, 0.3f), 1.5f, 0.5f * size, 0.2f, 3f, -0.01f);
-            return iceRock;
-        }
-
-        static readonly Vector3[] BlockDims = { new Vector3(1.6f, 1f, 1.1f), new Vector3(1.25f, 1.2f, 1.05f), new Vector3(2f, 0.8f, 1f) };
-        static Material blockIce, blockCut, blockDust, blockDark;
-
-        /// A quarried ice block (1 unit ~ the block's height): clean blue-white water ice cut square, edges softened
-        /// by sublimation. Story details: two saw kerfs across the top (the robot cutter's blade), a row of half drill
-        /// holes along one top edge where it was split off the bench (feather-and-wedge, like any stone quarry),
-        /// darker bands of dust laid down in the ice over ancient winters; one corner knocked off when it fell.
-        static Sdf BlockSculpture(int variant)
-        {
-            if (!blockIce)
-            {
-                blockIce = Art.Lit(new Color(0.8f, 0.88f, 0.95f), 0.82f);
-                blockCut = Art.Lit(new Color(0.66f, 0.82f, 0.96f), 0.9f);
-                blockDust = Art.Lit(new Color(0.62f, 0.52f, 0.46f), 0.45f);
-                blockDark = Art.Lit(new Color(0.36f, 0.46f, 0.56f), 0.7f);
-            }
-            Vector3 d = BlockDims[variant];
-            var s = new Sdf(0.022f);
-            s.Box(blockIce, Vector3.up * d.y * 0.5f, d, 0.07f);
-            // the dust bands of old winters, across every face (a thin one, a wider one)
-            s.PaintBox(blockDust, Vector3.up * d.y * 0.36f, new Vector3(d.x + 0.2f, 0.05f, d.z + 0.2f));
-            s.PaintBox(blockDust, Vector3.up * d.y * 0.7f, new Vector3(d.x + 0.2f, 0.022f, d.z + 0.2f));
-            // two saw kerfs across the top
-            for (int k = -1; k <= 1; k += 2)
-                s.CutBox(new Vector3(k * d.x * 0.22f, d.y, 0f), new Vector3(0.045f, 0.09f, d.z + 0.1f), 0.01f, default, 0f, blockDark);
-            // half drill holes along the top front edge, where it was split from the bench
-            int holes = Mathf.Max(3, Mathf.RoundToInt(d.x / 0.28f));
-            for (int i = 0; i < holes; i++)
-            {
-                float x = Mathf.Lerp(-d.x * 0.5f + 0.16f, d.x * 0.5f - 0.16f, holes > 1 ? i / (holes - 1f) : 0.5f);
-                s.CutCyl(new Vector3(x, d.y - 0.2f, -d.z * 0.5f), 0.045f, 0.42f, 0.01f, default, 0f, blockCut);
-            }
-            // a corner knocked off
-            s.CutBall(new Vector3(d.x * 0.5f, d.y, d.z * 0.5f), 0.26f, 0.03f, blockCut);
-            return s;
-        }
 
         public static IceRock Spawn(Vector3 ground, Transform parent, float size, bool nitrate = false)
         {
@@ -203,6 +148,7 @@ namespace MarsBloom
         /// Removes up to `amount` litres; returns what was actually mined.
         public float Mine(float amount)
         {
+            if (Face) return amount;                       // the lens is far too big to run out
             float got = Mathf.Min(amount, litres);
             litres -= got;
             sizeK = Mathf.Lerp(0.35f, 1f, litres / maxLitres);
@@ -259,8 +205,6 @@ namespace MarsBloom
             // the start (the commander may not go farther than 50 m from the lander before the first ergols)
             for (int i = 0; i < 2; i++) SpawnCluster(world.ShipPos, 22f, 40f, 1);
             EnsureIceNearShip();
-            // the ice quarry: blocks on its benches and in its pit (the game's great store of water)
-            for (int i = 0; i < 34; i++) SpawnQuarryBlock();
             // nitrate crusts: break them to release nitrogen
             for (int i = 0; i < 8; i++) SpawnCluster(world.ShipPos, 70f, 360f, -1, true);
             SpawnCluster(world.ShipPos, 30f, 50f, 1, true);
@@ -309,29 +253,8 @@ namespace MarsBloom
             return false;
         }
 
-        /// One block on a random bench of the quarry (off the haul road), lying flat on it.
-        bool SpawnQuarryBlock()
-        {
-            for (int tries = 0; tries < 30; tries++)
-            {
-                float a = Random.Range(0f, Mathf.PI * 2f), d = Mathf.Sqrt(Random.value) * WorldBuilder.LakeRadius * 0.78f;
-                float x = WorldBuilder.LakeCenter.x + Mathf.Cos(a) * d, z = WorldBuilder.LakeCenter.y + Mathf.Sin(a) * d;
-                if (!WorldBuilder.InQuarry(new Vector2(x, z), 0.78f)) continue;
-                if (world.Normal(x, z).y < 0.94f) continue;                                    // on a bench, not a riser
-                bool crowded = false;
-                foreach (var r in IceRock.All)
-                    if (r && r.Quarry && (new Vector2(r.transform.position.x - x, r.transform.position.z - z)).sqrMagnitude < 16f) { crowded = true; break; }
-                if (crowded) continue;
-                float size = Random.Range(1.4f, 2.6f);
-                IceRock.SpawnBlock(world.Ground(x, z) - Vector3.up * 0.06f, parent, size, Random.Range(0f, 360f));
-                return true;
-            }
-            return false;
-        }
-
         public void Respawn(IceRock used, bool nitrate)
         {
-            if (used.Quarry) { SpawnQuarryBlock(); return; }                // the quarry stays stocked
             // still at the start (no ergols made yet): new ice comes back close to the lander
             if (!nitrate && Game.I && !Game.I.Data.suitOnline) { SpawnCluster(world.ShipPos, 22f, 40f, 1); EnsureIceNearShip(); return; }
             SpawnCluster(player ? player.position : used.transform.position, 70f, 230f, 1, nitrate);
