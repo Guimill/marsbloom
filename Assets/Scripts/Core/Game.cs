@@ -427,7 +427,10 @@ namespace MarsBloom
         public int DiscoveredCount => Data.discovered.Count;
         public bool IsDiscovered(string id) => Data.discovered.Contains(id);
 
-        public int Price(ItemDef d) => Mathf.RoundToInt(d.basePrice * Mathf.Pow(d.priceGrowth, Level(d.id)));
+        public int Price(ItemDef d) => d.priceFn != null ? d.priceFn(this) : Mathf.RoundToInt(d.basePrice * Mathf.Pow(d.priceGrowth, Level(d.id)));
+
+        /// A tool's tuning factor: 1 + `perRank` for each rank bought of that tuning.
+        public static float ModK(string id, float perRank) => I ? 1f + perRank * I.Level(id) : 1f;
         public int Balance(Currency c) => c == Currency.Credits ? Data.credits : Data.subsidies;
         public bool Maxed(ItemDef d) => Level(d.id) >= d.maxLevel;
 
@@ -447,6 +450,9 @@ namespace MarsBloom
             if (d.currency == Currency.Credits) Data.credits -= p; else Data.subsidies -= p;
             SaveData.Add(Data.levels, d.id, 1);
             Sfx.Play(Sfx.Buy);
+            // a new model of a tool: its tunings start again from zero
+            foreach (var m in GameDB.Items)
+                if (m.modOf == d.id && Level(m.id) > 0) SaveData.Add(Data.levels, m.id, -Level(m.id));
 
             switch (d.kind)
             {

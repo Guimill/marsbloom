@@ -447,7 +447,9 @@ namespace MarsBloom
             {
                 case "bubble_up": return Thumbs.Tool(ToolBelt.LauncherKey(Mathf.Min(lvl + 1, d.maxLevel)));
                 case "bazooka": return Thumbs.Tool("tool_bubblebazooka");
-                case "laser": return Thumbs.Tool("tool_laser");
+                case "laser": case "mod_laser_power": case "mod_laser_reach": return Thumbs.Tool("tool_laser");
+                case "mod_bubble_rate": case "mod_bubble_power": return Thumbs.Tool(ToolBelt.LauncherKey(Game.I.Level("bubble_up")));
+                case "mod_vacuum_power": case "mod_vacuum_reach": return Thumbs.Tool("tool_vacuum");
                 case "mining_tank": return Thumbs.Machine(GameDB.Item("fuel_tank"));
                 case "vacuum_up": return Thumbs.Tool("tool_vacuum");
                 case "seedgun": return Thumbs.Tool("tool_seedgun");

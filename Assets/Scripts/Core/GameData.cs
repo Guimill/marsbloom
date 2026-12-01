@@ -30,6 +30,9 @@ namespace MarsBloom
         public MachineEffect effect;
         public float rate;               // Pa per second (machines), °C per second for AddHeat
         public bool hidden;              // not sold in shops (e.g. sprouts from the seed cannon)
+        /// A tuning of a tool (its id): bought rank by rank for the tool's current model, back to zero at the next one.
+        public string modOf;
+        public Func<Game, int> priceFn;  // a price of its own (the tunings: a share of the tool's next model)
         public float fuel;               // hydrogen kg/s burnt at full power (runs at 40 % without fuel)
         public Color color = Color.white;
         public string requirementText = "";
@@ -84,8 +87,12 @@ namespace MarsBloom
         {
             // ---------------- MUSÉE (crédits) : outils
             new ItemDef { id = "bubble_up", name = "Lanceur de bulles+", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
-                basePrice = 40, priceGrowth = 2.2f, maxLevel = 6, color = new Color(0.6f, 0.9f, 1f),
+                basePrice = 60, priceGrowth = 2.6f, maxLevel = 6, color = new Color(0.6f, 0.9f, 1f),
                 desc = "La baguette v1 du départ devient pistolet à deux coups, puis mitrailleuse rotative (4, puis 6, puis 8 canons) : cadence plus rapide, bulles plus grosses, plus d'O₂ et de N₂. Le bazooka en profite aussi." },
+            Mod("bubble_up", "mod_bubble_rate", "Lanceur · cadence", new Color(0.6f, 0.9f, 1f),
+                "+12 % de cadence par cran : les bulles sortent plus vite (le barillet tourne plus vite), et Mars respire d'autant plus.", null),
+            Mod("bubble_up", "mod_bubble_power", "Lanceur · puissance", new Color(0.6f, 0.9f, 1f),
+                "+15 % d'O₂ et de N₂ dans chaque bulle par cran (le bazooka en profite aussi).", null),
             new ItemDef { id = "bazooka", name = "Bazooka à bulles", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
                 basePrice = 150, maxLevel = 1, color = new Color(1f, 0.62f, 0.3f),
                 desc = "Le grand frère du lanceur, à l'épaule. Maintiens la détente : la bulle gonfle dans le pavillon comme une bulle soufflée avec la bouche ; relâche pour lancer une bulle géante chargée d'O₂ et de N₂. Gonflée trop longtemps, elle t'éclate au nez !" },
@@ -100,12 +107,20 @@ namespace MarsBloom
                 desc = "Chauffe le régolithe à 600 °C : ses nitrates se décomposent et libèrent de l'azote. Brûle un peu d'ergols.",
                 requirementText = "3 trésors découverts", requirement = g => g.DiscoveredCount >= 3 },
             new ItemDef { id = "laser", name = "Laser de minage", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
-                basePrice = 150, priceGrowth = 1.9f, maxLevel = 5, color = new Color(1f, 0.3f, 0.3f),
+                basePrice = 220, priceGrowth = 2.3f, maxLevel = 5, color = new Color(1f, 0.3f, 0.3f),
                 desc = "Remplace le pic à glace : fait fondre la glace à distance, bien plus vite. Cinq modèles, chacun plus gros, plus puissant et de plus longue portée : Mk I découpeur (rouge), Mk II foreuse, Mk III fondeuse, Mk IV lance thermique, Mk V lance à plasma (bleu-blanc). Les deux lances font aussi fondre la glace autour du point visé : idéal au cratère de glace.",
                 requirementText = "N₂ ≥ 3 %", requirement = g => g.Pct(g.Data.n2) >= 3f },
+            Mod("laser", "mod_laser_power", "Laser · puissance", new Color(1f, 0.3f, 0.3f),
+                "+12 % de glace fondue par seconde par cran.", g => g.Level("laser") > 0),
+            Mod("laser", "mod_laser_reach", "Laser · portée", new Color(1f, 0.3f, 0.3f),
+                "+10 % de portée par cran.", g => g.Level("laser") > 0),
             new ItemDef { id = "vacuum_up", name = "Turbine d'aspirateur", kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
-                basePrice = 80, priceGrowth = 2f, maxLevel = 3, color = new Color(0.7f, 0.8f, 0.7f),
+                basePrice = 120, priceGrowth = 2.4f, maxLevel = 3, color = new Color(0.7f, 0.8f, 0.7f),
                 desc = "Aspirateur atmosphérique plus puissant et à plus longue portée contre les nuages de CO / CO₂." },
+            Mod("vacuum_up", "mod_vacuum_power", "Aspirateur · puissance", new Color(0.7f, 0.8f, 0.7f),
+                "+15 % d'aspiration par cran.", null),
+            Mod("vacuum_up", "mod_vacuum_reach", "Aspirateur · portée", new Color(0.7f, 0.8f, 0.7f),
+                "+12 % de portée par cran.", null),
             new ItemDef { id = "permafrost", name = "Extracteur de pergélisol", kind = ItemKind.Placeable, currency = Currency.Credits,
                 basePrice = 300, effect = MachineEffect.AddWater, rate = 0.4f, color = new Color(0.6f, 0.85f, 1f),
                 desc = "Fore la glace du sous-sol et remplit ton réservoir d'eau automatiquement (L/s).",
@@ -239,6 +254,21 @@ namespace MarsBloom
         };
 
         public static TreasureDef Treasure(string id) => Treasures.Find(t => t.id == id);
+
+        /// A tuning of a tool: three ranks for each model of the tool, cheap next to the next model (a tenth of its
+        /// price per rank, then two, then three tenths), back to zero when the next model is bought.
+        static ItemDef Mod(string tool, string id, string name, Color color, string desc, Func<Game, bool> req) => new ItemDef
+        {
+            id = id, name = name, kind = ItemKind.ToolUpgrade, currency = Currency.Credits, maxLevel = 3, color = color, modOf = tool,
+            desc = desc + " Trois crans par modèle de l'outil, remis à zéro au modèle suivant.",
+            requirementText = req != null ? "L'outil d'abord" : "", requirement = req ?? (_ => true),
+            priceFn = g =>
+            {
+                var t = Item(tool);
+                int next = t != null ? Mathf.RoundToInt(t.basePrice * Mathf.Pow(t.priceGrowth, g.Level(tool))) : 100;
+                return Mathf.Max(15, Mathf.RoundToInt(next * 0.1f * (g.Level(id) + 1)));
+            },
+        };
         /// True when the category still has treasures (the Martian civilisation's relics are gone: it stays empty).
         public static bool HasCategory(int cat) => Treasures.Exists(t => (int)t.category == cat);
         /// What a buried find is: a fossil or a trace of life (meteorites fall from the sky).

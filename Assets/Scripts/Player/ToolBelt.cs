@@ -277,8 +277,8 @@ namespace MarsBloom
         // the two lances also melt the ice round the spot they hit (the blocks next to it in the quarry)
         public static readonly string[] LaserNames = { "", "Mk I · découpeur", "Mk II · foreuse", "Mk III · fondeuse", "Mk IV · lance thermique", "Mk V · lance à plasma" };
         static float LaserSize(int l) => 0.6f * (1f + 0.13f * Mathf.Max(0, l - 1));
-        static float LaserPower(int l) => 6f * Mathf.Pow(1.65f, Mathf.Max(0, l - 1));          // litres a second: 6 to 44
-        static float LaserReach(int l) => 12f + 4f * l;
+        static float LaserPower(int l) => 6f * Mathf.Pow(1.65f, Mathf.Max(0, l - 1)) * Game.ModK("mod_laser_power", 0.12f);   // litres a second: 6 to 44
+        static float LaserReach(int l) => (12f + 4f * l) * Game.ModK("mod_laser_reach", 0.1f);
         static float LaserSplash(int l) => l >= 5 ? 3.2f : l >= 4 ? 1.8f : 0f;
         static Color LaserColor(int l) => l <= 1 ? new Color(6f, 0.5f, 0.3f) : l == 2 ? new Color(6f, 1.2f, 0.35f)
             : l == 3 ? new Color(6f, 2.6f, 0.6f) : l == 4 ? new Color(5.5f, 4.6f, 2.4f) : new Color(3.2f, 4.5f, 7f);
@@ -451,7 +451,7 @@ namespace MarsBloom
         {
             int lvl = Game.I.Level("vacuum_up");
             // no aim assist: only the gas the beam actually goes through, straight ahead, within the nozzle's reach
-            float range = 7f + 4f * lvl;
+            float range = (7f + 4f * lvl) * Game.ModK("mod_vacuum_reach", 0.12f);
             Vector3 o = cam.transform.position, f = cam.transform.forward;
             GasCloud target = null;
             float best = float.MaxValue, centre = 0f;
@@ -519,7 +519,7 @@ namespace MarsBloom
                 Vector3 nozzle = vacuumTool.TransformPoint(vacNozzle);
                 // weak at first (about a minute for a whole cloud), the turbine upgrades make it much stronger;
                 // aiming at the dense heart of the cloud draws more
-                float rate = (0.016f + 0.03f * lvl) * Mathf.Lerp(0.4f, 1.2f, centre);
+                float rate = (0.016f + 0.03f * lvl) * Mathf.Lerp(0.4f, 1.2f, centre) * Game.ModK("mod_vacuum_power", 0.15f);
                 target.Suck(rate, nozzle, hitAt);
                 if (Random.value < Time.deltaTime * 30f)
                 {
@@ -701,9 +701,10 @@ namespace MarsBloom
 
         /// Gas the cannon releases per second of fire at this level (Pa/s): the oxygen the old bubble blower gave,
         /// and the nitrogen that goes with it in breathable air (78 % N₂ for 21 % O₂).
-        public static float CannonO2PerSec(int lvl) => 0.008f * (1f + 0.6f * lvl) * (5f + 3f * lvl);
+        public static float CannonO2PerSec(int lvl) => 0.008f * (1f + 0.6f * lvl) * (5f + 3f * lvl) * BubbleRateK * Game.ModK("mod_bubble_power", 0.15f);
+        static float BubbleRateK => Game.ModK("mod_bubble_rate", 0.12f);
         public static float CannonN2PerSec(int lvl) => CannonO2PerSec(lvl) * 3.7f;
-        static float CannonRate(int lvl) => 10f + 4f * lvl;
+        static float CannonRate(int lvl) => (10f + 4f * lvl) * BubbleRateK;
 
         /// Dev: holds the trigger (screenshots and measurements driven from the editor, which cannot press the mouse).
         public static bool DevHoldFire;
@@ -759,7 +760,7 @@ namespace MarsBloom
         Transform muzzleTop, muzzleBottom;
         static readonly Vector3 PistolHome = new Vector3(0.23f, -0.2f, 0.42f);
         static readonly Quaternion PistolHomeRot = Quaternion.Euler(-2f, -6f, 0f);
-        const float PistolPairsPerSec = 2.5f;
+        static float PistolPairsPerSec => 2.5f * BubbleRateK;
 
         void FirePistol(int lvl)
         {
@@ -799,7 +800,7 @@ namespace MarsBloom
         public const string WandV1Key = "tool_bubblewand";
         static readonly Vector3 WandV1Home = new Vector3(0.3f, -0.27f, 0.55f);
         static readonly Quaternion WandV1HomeRot = Quaternion.Euler(-15f, -8f, 0f);
-        const float WandRate = 5f;
+        static float WandRate => 5f * BubbleRateK;
 
         /// Gas the wand blows per second (Pa/s): a little less than the pistol it becomes.
         public static float WandO2PerSec => CannonO2PerSec(0) * 0.85f;
