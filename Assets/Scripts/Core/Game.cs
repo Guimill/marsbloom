@@ -249,7 +249,7 @@ namespace MarsBloom
             if (!Data.plantsAnnounced && Pct(Data.o2) >= GameDB.PlantsO2)
             {
                 Data.plantsAnnounced = true;
-                ShowBanner("L'ONU LIVRE LES PLANTES", $"{GameDB.PlantsO2:0} % d'oxygène : lanceur de graines OGM et arbres disponibles. L'eau va remplir le grand cratère.", UI.Green);
+                ShowBanner("L'ONU LIVRE LES PLANTES", $"{GameDB.PlantsO2:0} % d'oxygène : lanceur de graines OGM et arbres disponibles.", UI.Green);
                 Sfx.Play(Sfx.Fanfare);
             }
 

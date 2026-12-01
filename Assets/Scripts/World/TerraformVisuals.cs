@@ -5,7 +5,7 @@ using UnityEngine.Rendering.Universal;
 namespace MarsBloom
 {
     /// Maps the atmosphere state onto everything you see: HDRI sky grade, fog, sun,
-    /// URP post-processing, crater lake, vegetation and terrain greening.
+    /// URP post-processing, vegetation and terrain greening.
     public class TerraformVisuals : MonoBehaviour
     {
         public static TerraformVisuals I;
@@ -194,17 +194,8 @@ namespace MarsBloom
                 probe.RenderProbe();
             }
 
-            // Lake: water vapour + warmth fill the big crater, once the air holds at least 8 % of O₂ (before that the
-            // water stays in the ground and the air). Frozen below 0 °C.
+            // (the big crater is the ice quarry now: no lake fills it)
             float temp = g.TemperatureC;
-            float fill = Mathf.Clamp01((g.Data.h2o - 2f) / 90f) * Mathf.InverseLerp(GameDB.PlantsO2, GameDB.PlantsO2 + 6f, g.Pct(g.Data.o2));
-            var lake = world.Lake;
-            lake.gameObject.SetActive(fill > 0f);
-            float y = world.LakeBottom - 3f + fill * 24f;
-            lake.position = new Vector3(lake.position.x, Mathf.Lerp(lake.position.y, y, dt * 0.5f), lake.position.z);
-            var lr = lake.GetComponent<Renderer>();
-            var wantMat = temp >= 0f ? Art.A.waterMaterial : Art.A.iceMaterial;
-            if (lr.sharedMaterial != wantMat) lr.sharedMaterial = wantMat;
 
             // Vegetation and terrain greening need oxygen AND warmth.
             float warmth = Mathf.InverseLerp(-55f, 5f, temp);

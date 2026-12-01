@@ -223,6 +223,8 @@ namespace MarsBloom
             mode = Game.I.Data.roverFueled ? Mode.Following : Mode.Parked;
             if (!greet) yield break;
             Say("Bip-bip ! Bonjour, commandant ! Je suis PIP, ton rover d'assistance.");
+            Say("Tu sais pourquoi on s'est posés ici ? Le grand cratère juste à côté cache la plus grosse lentille de glace d'Arcadia. Les robots de l'ONU l'ont ouverte en carrière avant nous.");
+            Say("La glace, c'est notre eau, nos ergols, notre oxygène : tout part de là.");
             Say("Mauvaise nouvelle : mes réservoirs d'ergols sont vides. Je reste garé ici, au pied de la rampe.");
             Say("Bonne nouvelle : l'ONU nous envoie une machine à vapeur dès qu'on aura de quoi la faire tourner.");
             if (!Game.I.Data.flagPlanted)

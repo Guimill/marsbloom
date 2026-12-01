@@ -101,7 +101,7 @@ namespace MarsBloom
 
             if (!skip)
             {
-                Game.I.ShowBanner("CONTACT CONFIRMÉ", "Atterrissage réussi. Déploiement des panneaux solaires et de la rampe.", UI.Gold);
+                Game.I.ShowBanner("CONTACT CONFIRMÉ", "Atterrissage réussi au bord du cratère de glace, la raison de cette base. Déploiement des panneaux solaires et de la rampe.", UI.Gold);
                 // camera frames the hatch while the lander unfolds
                 Vector3 doorView = final + new Vector3(9f, 4.5f, -17f);
                 const float unfold = 4.5f;

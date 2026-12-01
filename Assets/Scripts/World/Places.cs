@@ -98,9 +98,10 @@ namespace MarsBloom
 
             All.Add(new Place { id = "ship", name = "Vaisseau", kind = PlaceKind.Ship, pos = w.ShipPos, blurb = "Ta base." });
 
-            // the crater lake
-            var lake = new Place { id = "lake", name = "Cratère du lac", kind = PlaceKind.Lake, radius = WorldBuilder.LakeRadius,
-                blurb = "Un immense cratère. Un jour, il sera rempli d'eau.", pos = w.Ground(WorldBuilder.LakeCenter.x, WorldBuilder.LakeCenter.y) };
+            // the ice quarry crater (id kept as "lake" for the saves and the objective)
+            var lake = new Place { id = "lake", name = "Carrière de glace", kind = PlaceKind.Lake, radius = WorldBuilder.LakeRadius,
+                blurb = "La plus grande lentille de glace d'Arcadia Planitia, repérée par le radar orbital : c'est pour elle que l'ONU a posé la base ici. Les robots précurseurs y ont taillé des gradins et des blocs avant ton arrivée.",
+                pos = w.Ground(WorldBuilder.LakeCenter.x, WorldBuilder.LakeCenter.y) };
             All.Add(lake);
 
             // canyon
