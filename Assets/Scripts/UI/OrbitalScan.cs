@@ -47,7 +47,8 @@ namespace MarsBloom
         readonly List<GameObject> flagObjs = new List<GameObject>();
 
         // ---- UI
-        Text bombsText, readout, log;
+        Text bombsText, readout, log, buyLabel;
+        Button buyButton;
         RectTransform reticle, sweep;
         RawImage reticleImg, sweepImg;
         const int Waves = 4;
@@ -275,12 +276,16 @@ namespace MarsBloom
 
             // right: the bombs in store, the log
             var side = Codex.Frame(root, "Strike");
-            side.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(-30f, 40f), new Vector2(380f, 360f));
+            side.rectTransform.Place(new Vector2(1f, 0.5f), new Vector2(-30f, 40f), new Vector2(380f, 420f));
             bombsText = UI.Label(side.transform, "", 28, UI.Gold, TextAnchor.UpperLeft, FontStyle.Bold);
             bombsText.rectTransform.Place(new Vector2(0f, 1f), new Vector2(18f, -14f), new Vector2(350f, 80f));
             log = UI.Label(side.transform, "", 15, Codex.Faint, TextAnchor.UpperLeft);
             log.font = Codex.Mono;
-            log.rectTransform.Place(new Vector2(0f, 1f), new Vector2(18f, -100f), new Vector2(350f, 250f));
+            // buy a bomb from the UN right here
+            buyButton = UI.Button(side.transform, "", UI.Blue * 0.6f, BuyBomb, 18);
+            ((RectTransform)buyButton.transform).Place(new Vector2(0f, 1f), new Vector2(18f, -96f), new Vector2(344f, 46f));
+            buyLabel = buyButton.GetComponentInChildren<Text>();
+            log.rectTransform.Place(new Vector2(0f, 1f), new Vector2(18f, -156f), new Vector2(350f, 250f));
             canvas.SetActive(false);
         }
 
@@ -379,8 +384,10 @@ namespace MarsBloom
             }
 
             // left click on a flag: a bomb. Held down anywhere else: the scan reads the ground under the reticle
-            if (Input.GetMouseButtonDown(0)) struckThisPress = false;
-            if (Input.GetMouseButtonDown(0) && flag >= 0) { Strike(flag); struckThisPress = true; flag = -1; }
+            // (a click on the buy button is not a scan)
+            bool overUi = UnityEngine.EventSystems.EventSystem.current && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
+            if (Input.GetMouseButtonDown(0)) struckThisPress = overUi;
+            if (Input.GetMouseButtonDown(0) && !overUi && flag >= 0) { Strike(flag); struckThisPress = true; flag = -1; }
             bool scanning = Input.GetMouseButton(0) && !struckThisPress;
             // scanning, [E] drops a bomb right under the reticle (no flag needed)
             if (scanning && Input.GetKeyDown(KeyCode.E)) StrikeAt(under);
@@ -482,7 +489,15 @@ namespace MarsBloom
                 }
             }
 
-            bombsText.text = $"BOMBES  {D.orbitBombs}\n<size=15><color=#ffffff80>commandées à l'ONU, au terminal · sondes {D.orbitFlagDirs.Count}/{MaxFlags}</color></size>";
+            bombsText.text = $"BOMBES  {D.orbitBombs}\n<size=15><color=#ffffff80>sondes de marquage {D.orbitFlagDirs.Count}/{MaxFlags}</color></size>";
+            var bombDef = GameDB.Item(BombId);
+            if (bombDef != null && buyButton)
+            {
+                bool can = Game.I.CanBuy(bombDef, out _);
+                buyButton.interactable = can;
+                buyLabel.text = can ? $"ACHETER UNE BOMBE   {Game.I.Price(bombDef)} SUBV."
+                    : $"ACHETER UNE BOMBE   <color=#ff8a70>{Game.I.Price(bombDef)} SUBV.</color>";
+            }
             punch = Mathf.MoveTowards(punch, 0f, dt * 4f);
             spinAngle -= dt * (20f + 140f * scanK);
             reticle.localEulerAngles = new Vector3(0f, 0f, spinAngle);
@@ -594,6 +609,16 @@ namespace MarsBloom
             if (flagObjs[flag]) Destroy(flagObjs[flag]);
             flagObjs.RemoveAt(flag);
             StrikeAt(dir);
+        }
+
+        /// Buys one orbital bomb from the UN (subsidies), straight from the strike screen.
+        void BuyBomb()
+        {
+            var def = GameDB.Item(BombId);
+            if (def == null) return;
+            if (!Game.I.Buy(def)) { Sfx.Play(Sfx.Zap, 0.3f); Say("PAS ASSEZ DE SUBVENTIONS."); return; }
+            Say($"BOMBE LIVRÉE AU SATELLITE. EN STOCK : {D.orbitBombs}.");
+            punch = 1f;
         }
 
         /// A bomb straight down on a point of the planet (a flag, or the reticle while scanning).
