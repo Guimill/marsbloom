@@ -69,6 +69,7 @@ namespace MarsBloom
                 // landing after a real jump: both feet side by side
                 Lay(p, transform.forward, true);
                 Lay(p, transform.forward, false);
+                Sfx.Step(true);
                 wasGrounded = true;
                 last = p;
             }
@@ -76,6 +77,7 @@ namespace MarsBloom
             {
                 left = !left;
                 Lay(p, step.normalized, left);
+                Sfx.Step(false);
                 last = p;
             }
 

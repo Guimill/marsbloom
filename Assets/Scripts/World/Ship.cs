@@ -96,11 +96,13 @@ namespace MarsBloom
             Refresh();
         }
 
+        AudioSource hydraulics;
+
         public void Close()
         {
             if (target <= 0f) return;
             target = 0f;
-            Sfx.Play(Sfx.Whoosh, 0.5f, 0.05f);
+            Sfx.Play(Sfx.Clink, 0.35f, 0.05f);                // the lever's clack
             Game.I.Notify("Fermeture du sas : la cabine est à l'abri de la poussière.", UI.Orange);
         }
 
@@ -108,7 +110,8 @@ namespace MarsBloom
         {
             if (target >= 1f) return;
             target = 1f;
-            Sfx.Play(Sfx.Whoosh, 0.5f, 0.05f);
+            Sfx.Play(Sfx.Clink, 0.35f, 0.05f);
+            Sfx.Play(Sfx.Hiss, 0.3f, 0.1f);                   // the seal lets go
         }
 
         /// Straight open (the new commander arrives from outside).
@@ -124,13 +127,15 @@ namespace MarsBloom
             // the lever swings to its new position first (down = shut, up = open)
             leverAngle = Mathf.MoveTowards(leverAngle, target <= 0f ? -140f : 50f, Time.deltaTime * 420f);
             if (lever) lever.localRotation = Quaternion.Euler(0f, 0f, leverAngle);
+            if (!hydraulics && Ship.Root) hydraulics = Sfx.Loop3D(Sfx.HatchLoop, Ship.Root, 0f, 60f);
+            if (hydraulics) hydraulics.volume = Mathf.MoveTowards(hydraulics.volume, Moving && !IntroSequence.Playing ? 0.4f : 0f, Time.deltaTime * 3f);
             if (IntroSequence.Playing || !Moving) return;
             ramp = Mathf.MoveTowards(ramp, target, Time.deltaTime * 0.4f);
             Ship.SetRamp(ramp);
             if (!Moving)
             {
-                Sfx.Play(Sfx.Thud, 0.6f, 0.05f);
-                Sfx.Play(Sfx.Hiss, 0.4f, 0.1f);
+                if (target <= 0f) Sfx.Play(Sfx.HatchClunk, 0.75f, 0.03f);      // shut home: clunk, latches, pressure
+                else Sfx.Play(Sfx.Thud, 0.45f, 0.05f);                          // the ramp's foot on the ground
                 if (target <= 0f) Game.I.Notify("Sas fermé et pressurisé.", UI.Green);
                 Refresh();
             }

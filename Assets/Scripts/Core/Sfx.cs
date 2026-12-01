@@ -11,8 +11,18 @@ namespace MarsBloom
         public static AudioClip JetLoop, SuckLoop, Hiss, Inhale, Exhale, Charge, Chatter;
         static GameObject hostGo;
 
+        static bool voicesSet;
+
         public static void Init(GameObject host)
         {
+            // the default 32 real voices were too few (music layers, loops, patter of grains): the oldest sounds were
+            // cut mid-way. Once, before any sound plays.
+            if (!voicesSet)
+            {
+                voicesSet = true;
+                var cfg = AudioSettings.GetConfiguration();
+                if (cfg.numRealVoices < 96) { cfg.numRealVoices = 96; cfg.numVirtualVoices = Mathf.Max(cfg.numVirtualVoices, 512); AudioSettings.Reset(cfg); }
+            }
             hostGo = host;
             src = host.AddComponent<AudioSource>();
             src.playOnAwake = false;
@@ -164,7 +174,10 @@ namespace MarsBloom
 
         public static void Play(AudioClip c, float vol = 1f, float pitchJitter = 0.05f)
         {
-            if (!src || !c) return;
+            if (!c) return;
+            // on a pooled source of its own: changing the shared source's pitch bent (and clicked) every sound still playing
+            if (pool != null) { PlayPitched(c, vol, 1f + Random.Range(-pitchJitter, pitchJitter)); return; }
+            if (!src) return;
             src.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
             src.PlayOneShot(c, vol);
         }

@@ -106,18 +106,18 @@ namespace MarsBloom
             else if (oF > 0f && Time.time - lastVapour > 1.5f)
             {
                 float before = oM;
-                oM = Mathf.Min(1.1f, oM + 0.065f * heat * dt);
+                oM = Mathf.Min(1.1f, oM + 0.17f * heat * dt);
                 Thaw(outerL, oF, before, oM, 0.08f, false);
                 if (oM >= 1.1f) oF = oM = 0f;
             }
 
             // ---- breath frost: forms with each breath out, thaws in between
-            iF = Mathf.MoveTowards(iF, iFTarget, 0.6f * dt);
+            iF = Mathf.MoveTowards(iF, iFTarget, 0.9f * dt);
             if (Time.time - lastBreath < 0.9f) iM = Mathf.MoveTowards(iM, 0f, 0.9f * dt);
             else if (iF > 0f)
             {
                 float before = iM;
-                iM = Mathf.Min(1.1f, iM + 0.3f * heat * dt);
+                iM = Mathf.Min(1.1f, iM + 0.7f * heat * dt);
                 Thaw(innerL, iF, before, iM, 0.035f, true);
                 if (iM >= 1.1f) iF = iFTarget = iM = 0f;
             }
@@ -172,6 +172,7 @@ namespace MarsBloom
         // ------------------------------------------------------------------ drops on the sphere
 
         float aspect = 16f / 9f, tanV = 0.577f;
+        const float MaxDropRadius = 0.0026f;
 
         Vector3 OnVisor(Vector2 uv)
         {
@@ -231,7 +232,8 @@ namespace MarsBloom
                 {
                     var a = drops[i]; var b = drops[j];
                     if ((a.p - b.p).sqrMagnitude > (a.r + b.r) * (a.r + b.r) * 0.7f) continue;
-                    float r = Mathf.Pow(a.r * a.r * a.r + b.r * b.r * b.r, 1f / 3f);
+                    // (merged drops stay drop-sized: a big one slides off instead of swelling into a blob)
+                    float r = Mathf.Min(MaxDropRadius, Mathf.Pow(a.r * a.r * a.r + b.r * b.r * b.r, 1f / 3f));
                     if (a.r > b.r) b.p = a.p;
                     b.r = r;
                     b.residue = false;
@@ -264,7 +266,7 @@ namespace MarsBloom
                     }
                 }
                 // the heated visor dries them (the tiny ones go first)
-                d.r -= (d.residue ? 0.00012f : 0.00003f) * heat * dt;
+                d.r -= (d.residue ? 0.00035f : 0.0001f) * heat * dt;
                 if (d.r < 0.00035f || !ToScreen(d.p, out var uv)) { Kill(i); continue; }
 
                 // drawn: size from the distance to the eye, squashed where the glass turns away (towards the rim),

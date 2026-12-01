@@ -9,7 +9,8 @@ namespace MarsBloom
     public static partial class Sfx
     {
         public static AudioClip Blop, CableTake, CablePlug, CableUnplug, Alarm, ChargeLoop, ChargeDone, ServoLoop;
-        public static AudioClip[] Keys, Chirps, Grit;
+        public static AudioClip[] Keys, Chirps, Grit, Steps;
+        public static AudioClip RocketLoop, DirtLoop, BarrelLoop, HatchLoop, HatchClunk, StepLand;
         public static AudioClip GasLoop, Pebble, SquelchIn, SquelchOut;
         public static AudioClip[] Static, Garble;
         static float radioTimer = 45f;
@@ -24,13 +25,22 @@ namespace MarsBloom
 
         static void InitJuice(GameObject host)
         {
-            pool = new AudioSource[10];
+            pool = new AudioSource[24];
             for (int i = 0; i < pool.Length; i++)
             {
                 var a = host.AddComponent<AudioSource>();
-                a.playOnAwake = false; a.spatialBlend = 0f;
+                a.playOnAwake = false; a.spatialBlend = 0f; a.priority = 96;
                 pool[i] = a;
             }
+            RocketLoop = Rumble(2f, 0.07f, 0.95f);
+            DirtLoop = DirtClip();
+            BarrelLoop = BarrelClip();
+            HatchLoop = HatchLoopClip();
+            HatchClunk = HatchClunkClip();
+            Steps = new AudioClip[5];
+            var srng = new System.Random(19);
+            for (int i = 0; i < Steps.Length; i++) Steps[i] = StepClip(srng, false);
+            StepLand = StepClip(srng, true);
             Blop = BlopClip();
             Keys = new[] { KeysClip(101), KeysClip(202), KeysClip(303) };
             CableTake = CableTakeClip();
@@ -195,6 +205,127 @@ namespace MarsBloom
             System.Array.Copy(d, trimmed, n - fade);
             for (int i = 0; i < trimmed.Length; i++) trimmed[i] = Mathf.Clamp(trimmed[i] * 0.6f, -1f, 1f);
             return Make(trimmed);
+        }
+
+        /// One footstep on the regolith (or a landing, heavier): a soft thud of the boot, then the crunch of grit
+        /// under the sole.
+        public static void Step(bool landing, float vol = 1f)
+        {
+            if (Steps == null) return;
+            if (landing) PlayPitched(StepLand, 0.45f * vol, Random.Range(0.9f, 1.05f));
+            else PlayPitched(Steps[Random.Range(0, Steps.Length)], Random.Range(0.18f, 0.26f) * vol, Random.Range(0.9f, 1.12f));
+        }
+
+        static AudioClip StepClip(System.Random rng, bool landing)
+        {
+            float dur = landing ? 0.32f : 0.2f;
+            int n = (int)(dur * SR);
+            var d = new float[n];
+            float lp = 0f, lp2 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR;
+                float w = (float)rng.NextDouble() * 2f - 1f;
+                lp += (w - lp) * 0.08f;                                     // the dull thump of the boot
+                lp2 += (w - lp2) * 0.45f;                                   // the grit crunching
+                float thud = lp * Mathf.Exp(-t * (landing ? 22f : 38f)) * (landing ? 3.2f : 2.2f);
+                float grains = (lp2 - lp) * Mathf.Exp(-(t - 0.012f) * (landing ? 18f : 30f)) * (t > 0.008f ? 1f : 0f);
+                float crackle = rng.NextDouble() < 0.012 ? ((float)rng.NextDouble() * 2f - 1f) * Mathf.Exp(-t * 20f) : 0f;
+                d[i] = Mathf.Clamp(thud + grains * 0.9f + crackle * 0.5f, -1f, 1f) * 0.6f;
+            }
+            return Make(d);
+        }
+
+        /// Wheels on dirt (loops): a low gritty rumble with little stones popping under the tracks.
+        static AudioClip DirtClip()
+        {
+            const float dur = 2f;
+            int n = (int)(dur * SR), fade = SR / 5;
+            var d = new float[n];
+            var rng = new System.Random(23);
+            float lp = 0f, lp2 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float w = (float)rng.NextDouble() * 2f - 1f;
+                lp += (w - lp) * 0.05f;
+                lp2 += (w - lp2) * 0.3f;
+                float pop = rng.NextDouble() < 0.0025 ? ((float)rng.NextDouble() * 2f - 1f) * 1.2f : 0f;
+                d[i] = lp * 2.4f + (lp2 - lp) * 0.35f + pop;
+            }
+            for (int i = 0; i < n; i++) if (d[i] != 0f && i > 0 && System.Math.Abs(d[i] - d[i - 1]) > 1f) d[i] *= 0.8f;
+            for (int i = 0; i < fade; i++) { float k = i / (float)fade; d[i] = d[i] * k + d[n - fade + i] * (1f - k); }
+            var trimmed = new float[n - fade];
+            for (int i = 0; i < trimmed.Length; i++) trimmed[i] = Mathf.Clamp(d[i] * 0.45f, -1f, 1f);
+            return Make(trimmed);
+        }
+
+        /// The gatling's barrels turning (loops): a mechanical whir, the bearing's hum, a tick as each barrel passes
+        /// the top (pitch it with the spin).
+        static AudioClip BarrelClip()
+        {
+            const float dur = 1f;                                           // 8 ticks, 160 and 320 Hz: whole cycles
+            int n = (int)(dur * SR);
+            var d = new float[n];
+            var rng = new System.Random(29);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR;
+                float whir = Mathf.Sin(2f * Mathf.PI * 160f * t) * 0.3f + ((t * 320f) % 1f - 0.5f) * 0.18f;
+                float tickT = (t * 8f) % 1f / 8f;
+                float tick = Mathf.Sin(2f * Mathf.PI * 2400f * tickT) * Mathf.Exp(-tickT * 260f) * 0.5f
+                           + ((float)rng.NextDouble() * 2f - 1f) * Mathf.Exp(-tickT * 900f) * 0.3f;
+                float air = ((float)rng.NextDouble() * 2f - 1f) * 0.05f;
+                d[i] = (whir + tick + air) * 0.4f;
+            }
+            return Make(d);
+        }
+
+        /// The hatch moving (loops): the hydraulic rams' whine over a low motor drone, a little rattle.
+        static AudioClip HatchLoopClip()
+        {
+            const float dur = 1f;
+            int n = (int)(dur * SR);
+            var d = new float[n];
+            var rng = new System.Random(33);
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR;
+                lp += (((float)rng.NextDouble() * 2f - 1f) - lp) * 0.06f;
+                float whine = Mathf.Sin(2f * Mathf.PI * 440f * t + 0.6f * Mathf.Sin(2f * Mathf.PI * 6f * t)) * 0.12f;
+                float drone = Mathf.Sin(2f * Mathf.PI * 70f * t) * 0.35f + Mathf.Sin(2f * Mathf.PI * 140f * t) * 0.15f;
+                float rattle = lp * 1.2f * (0.6f + 0.4f * Mathf.Sin(2f * Mathf.PI * 11f * t));
+                d[i] = (whine + drone + rattle) * 0.45f;
+            }
+            return Make(d);
+        }
+
+        /// The hatch shutting home: a heavy metal clunk, the latches snapping, a long pressure hiss.
+        static AudioClip HatchClunkClip()
+        {
+            float dur = 1.4f;
+            int n = (int)(dur * SR);
+            var d = new float[n];
+            var rng = new System.Random(37);
+            float lp = 0f, hp = 0f;
+            float[] parts = { 180f, 410f, 760f, 1290f };
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR;
+                float w = (float)rng.NextDouble() * 2f - 1f;
+                lp += (w - lp) * 0.04f;
+                hp += (w - hp) * 0.5f;
+                float clunk = 0f;
+                for (int k = 0; k < parts.Length; k++) clunk += Mathf.Sin(2f * Mathf.PI * parts[k] * t) * Mathf.Exp(-t * (14f + 10f * k)) / (1f + k);
+                clunk += lp * 4f * Mathf.Exp(-t * 18f);
+                float t2 = t - 0.16f, t3 = t - 0.22f;
+                float latch = (t2 > 0f ? Mathf.Sin(2f * Mathf.PI * 2100f * t2) * Mathf.Exp(-t2 * 120f) : 0f)
+                            + (t3 > 0f ? Mathf.Sin(2f * Mathf.PI * 1900f * t3) * Mathf.Exp(-t3 * 130f) : 0f);
+                float t4 = t - 0.3f;
+                float hiss = t4 > 0f ? (w - hp) * Mathf.Min(1f, t4 / 0.05f) * Mathf.Exp(-t4 * 2.2f) * 0.5f : 0f;
+                d[i] = Mathf.Clamp((clunk * 0.7f + latch * 0.35f + hiss) * 0.7f, -1f, 1f);
+            }
+            return Make(d);
         }
 
         /// A band-pass filter (RBJ biquad) run over a buffer in place.

@@ -57,9 +57,11 @@ namespace MarsBloom
 
             const float descent = 11f;
             bool skip = false;
+            var roar = Sfx.Loop(Sfx.RocketLoop);                   // the retro-rockets, roaring louder as the ground comes up
             float t = 0f;
             for (; t < descent && !skip; t += Time.deltaTime)
             {
+                if (roar) { float kk = t / descent; roar.volume = Mathf.Lerp(0.25f, 0.85f, kk * kk); roar.pitch = Mathf.Lerp(0.75f, 1.05f, kk); }
                 skip = SkipPressed();
                 float k = t / descent;
                 float h = 420f * Mathf.Pow(1f - k, 2.3f);
@@ -87,6 +89,7 @@ namespace MarsBloom
             // touchdown
             lander.position = final;
             lander.rotation = Quaternion.identity;
+            if (roar) Destroy(roar);
             Destroy(flames.gameObject);
             dust.Emit(400);
             var dem = dust.emission; dem.rateOverTime = 0f;
