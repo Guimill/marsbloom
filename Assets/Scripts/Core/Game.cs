@@ -309,7 +309,7 @@ namespace MarsBloom
                 if (grant > 0)
                 {
                     Data.subsidies += grant;
-                    Notify($"Rapport à l'ONU : +{grant} subventions. {UnNotes[Random.Range(0, UnNotes.Length)]}", UI.Blue);
+                    Notify($"Rapport à l'ONU : +{grant} subventions. {UnNotes[UnityEngine.Random.Range(0, UnNotes.Length)]}", UI.Blue);
                     Sfx.Play(Sfx.Coin);
                     Changed?.Invoke();
                 }
