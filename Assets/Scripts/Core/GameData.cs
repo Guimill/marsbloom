@@ -282,9 +282,22 @@ namespace MarsBloom
         // Milestones (percent thresholds) and their UN bonuses.
         // Mars starts at 0,13 % O₂ and 2,7 % N₂: the first steps are a real effort away (not +2 Pa), and the early
         // rewards stay small so the UN upgrades are bought one by one, not all in the first twenty minutes.
-        public static readonly float[] O2Milestones = { 0.3f, 0.5f, 0.75f, 1f, 1.5f, 2f, 3f, 5f, 7.5f, 10f, 12f, 15f, 20f };
-        public static readonly float[] N2Milestones = { 4f, 5f, 6f, 8f, 10f, 15f, 20f, 25f, 30f, 40f, 50f, 58f, 65f };
-        public static readonly int[] MilestoneRewards = { 10, 15, 20, 30, 45, 65, 90, 130, 180, 250, 350, 450, 800 };
+        /// The UN's bonuses as the air improves: O₂ at 0,25 / 0,5 / 0,75 % then every +1 % up to Earth's 21 %;
+        /// N₂ every +1 % from 3 % up to Earth's 78 %. Each bonus is bigger than the last.
+        public static readonly float[] O2Milestones = Steps(new[] { 0.25f, 0.5f, 0.75f }, 1, 21);
+        public static readonly float[] N2Milestones = Steps(new float[0], 3, 78);
+        static float[] Steps(float[] first, int from, int to)
+        {
+            var l = new List<float>(first);
+            for (int k = from; k <= to; k++) l.Add(k);
+            return l.ToArray();
+        }
+        public static int O2Reward(int i)
+        {
+            float m = O2Milestones[i];
+            return m < 1f ? Mathf.RoundToInt(10f + 20f * m) : m >= 21f ? 800 : Mathf.RoundToInt(20f + 12f * m + 0.6f * m * m);
+        }
+        public static int N2Reward(int i) => N2Milestones[i] >= 78f ? 600 : Mathf.RoundToInt(8f + 3f * N2Milestones[i]);
 
         // Win condition
         public const float WinO2 = 20f, WinN2 = 65f, WinTemp = 0f, WinHumidity = 30f;
@@ -360,6 +373,7 @@ namespace MarsBloom
         public List<Entry> stock = new List<Entry>();    // placeables waiting to be placed
         public List<PlacedMachine> machines = new List<PlacedMachine>();
         public int o2Milestone, n2Milestone;
+        public bool milestonesEvery1;    // (old saves: their milestone counters moved to the every-1 % tables)
         public float reportTimer = 60f, producedO2, producedN2;
         public bool hasPlayerPos;
         public Vector3 playerPos;

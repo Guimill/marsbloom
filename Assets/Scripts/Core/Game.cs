@@ -399,9 +399,18 @@ namespace MarsBloom
 
         void CheckMilestones()
         {
+            if (!Data.milestonesEvery1)
+            {
+                // an older save: the bonuses already earned are not paid again, the next ones come every +1 %
+                Data.milestonesEvery1 = true;
+                Data.o2Milestone = 0;
+                while (Data.o2Milestone < GameDB.O2Milestones.Length && Pct(Data.o2) >= GameDB.O2Milestones[Data.o2Milestone]) Data.o2Milestone++;
+                Data.n2Milestone = 0;
+                while (Data.n2Milestone < GameDB.N2Milestones.Length && Pct(Data.n2) >= GameDB.N2Milestones[Data.n2Milestone]) Data.n2Milestone++;
+            }
             while (Data.o2Milestone < GameDB.O2Milestones.Length && Pct(Data.o2) >= GameDB.O2Milestones[Data.o2Milestone])
             {
-                int r = GameDB.MilestoneRewards[Data.o2Milestone];
+                int r = GameDB.O2Reward(Data.o2Milestone);
                 Data.subsidies += r;
                 ShowBanner($"O₂ {GameDB.O2Milestones[Data.o2Milestone]:0.##} %", $"Palier atteint ! L'ONU t'accorde {r} subventions.", UI.Blue);
                 Data.o2Milestone++;
@@ -410,7 +419,7 @@ namespace MarsBloom
             }
             while (Data.n2Milestone < GameDB.N2Milestones.Length && Pct(Data.n2) >= GameDB.N2Milestones[Data.n2Milestone])
             {
-                int r = GameDB.MilestoneRewards[Data.n2Milestone];
+                int r = GameDB.N2Reward(Data.n2Milestone);
                 Data.subsidies += r;
                 ShowBanner($"N₂ {GameDB.N2Milestones[Data.n2Milestone]:0.##} %", $"Palier atteint ! L'ONU t'accorde {r} subventions.", UI.Blue);
                 Data.n2Milestone++;
