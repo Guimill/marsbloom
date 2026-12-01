@@ -47,31 +47,31 @@ namespace MarsBloom
             // the driver's seat (left)
             {
                 const int k = -1;
-                Pipes(f, Bronze, 0.018f, new Vector3(k * 0.32f, y, 0.1f), new Vector3(k * 0.32f, 0.76f, 0.1f), new Vector3(k * 0.32f, 0.76f, -0.3f), new Vector3(k * 0.32f, y, -0.3f));
-                Box(f, White, new Vector3(k * 0.32f, 0.79f, -0.08f), new Vector3(0.46f, 0.06f, 0.46f), 0.025f);
-                Box(f, White, new Vector3(k * 0.32f, 1.05f, -0.33f), new Vector3(0.46f, 0.5f, 0.06f), 0.025f, new Vector3(-10f, 0f, 0f));
-                Box(f, Orange, new Vector3(k * 0.32f, 1.05f, -0.30f), new Vector3(0.06f, 0.48f, 0.02f), 0.008f, new Vector3(-10f, 0f, 0f));
+                Pipes(f, Bronze, 0.018f, new Vector3(k * 0.32f, y, 0.5f), new Vector3(k * 0.32f, 0.76f, 0.5f), new Vector3(k * 0.32f, 0.76f, 0.1f), new Vector3(k * 0.32f, y, 0.1f));
+                Box(f, White, new Vector3(k * 0.32f, 0.79f, 0.32f), new Vector3(0.46f, 0.06f, 0.46f), 0.025f);
+                Box(f, White, new Vector3(k * 0.32f, 1.05f, 0.07f), new Vector3(0.46f, 0.5f, 0.06f), 0.025f, new Vector3(-10f, 0f, 0f));
+                Box(f, Orange, new Vector3(k * 0.32f, 1.05f, 0.10f), new Vector3(0.06f, 0.48f, 0.02f), 0.008f, new Vector3(-10f, 0f, 0f));
             }
             // PIP's cradle on the right (he is too wide for a seat): a deck on two outriggers, a padded back with his
             // name plate, a lap bar over his tracks, chocks in front of them
-            Box(f, Shade, new Vector3(0.5f, 0.66f, -0.08f), new Vector3(0.92f, 0.04f, 0.88f), 0.012f);
-            foreach (float z in new[] { 0.28f, -0.44f }) Pipe(f, Steel, new Vector3(0.6f, y, z), new Vector3(0.9f, 0.645f, z), 0.022f);
-            Box(f, White, new Vector3(0.5f, 0.98f, -0.54f), new Vector3(0.86f, 0.6f, 0.07f), 0.03f, new Vector3(-8f, 0f, 0f));
-            Box(f, Orange, new Vector3(0.5f, 0.98f, -0.505f), new Vector3(0.08f, 0.56f, 0.02f), 0.008f, new Vector3(-8f, 0f, 0f));
-            Plate(f, new Vector3(0.5f, 1.2f, -0.5f), new Vector2(0.24f, 0.06f), new Vector3(-8f, 180f, 0f));
-            Pipes(f, Orange, 0.022f, new Vector3(0.04f, 1.05f, -0.5f), new Vector3(0.04f, 1.06f, 0.36f), new Vector3(0.96f, 1.06f, 0.36f), new Vector3(0.96f, 1.05f, -0.5f));
-            foreach (float x in new[] { 0.22f, 0.78f }) Box(f, Orange, new Vector3(x, 0.7f, 0.33f), new Vector3(0.14f, 0.05f, 0.06f), 0.01f, new Vector3(-30f, 0f, 0f));
+            Box(f, Shade, new Vector3(0.5f, 0.66f, 0.32f), new Vector3(0.92f, 0.04f, 0.88f), 0.012f);
+            foreach (float z in new[] { 0.68f, -0.04f }) Pipe(f, Steel, new Vector3(0.6f, y, z), new Vector3(0.9f, 0.645f, z), 0.022f);
+            Box(f, White, new Vector3(0.5f, 0.98f, -0.14f), new Vector3(0.86f, 0.6f, 0.07f), 0.03f, new Vector3(-8f, 0f, 0f));
+            Box(f, Orange, new Vector3(0.5f, 0.98f, -0.105f), new Vector3(0.08f, 0.56f, 0.02f), 0.008f, new Vector3(-8f, 0f, 0f));
+            Plate(f, new Vector3(0.5f, 1.2f, -0.1f), new Vector2(0.24f, 0.06f), new Vector3(-8f, 180f, 0f));
+            Pipes(f, Orange, 0.022f, new Vector3(0.04f, 1.05f, -0.1f), new Vector3(0.04f, 1.06f, 0.76f), new Vector3(0.96f, 1.06f, 0.76f), new Vector3(0.96f, 1.05f, -0.1f));
+            foreach (float x in new[] { 0.22f, 0.78f }) Box(f, Orange, new Vector3(x, 0.7f, 0.73f), new Vector3(0.14f, 0.05f, 0.06f), 0.01f, new Vector3(-30f, 0f, 0f));
             // console with its screen, T-handle between the seats
-            Pipe(f, Steel, new Vector3(0f, y, 0.45f), new Vector3(0f, 1.02f, 0.55f), 0.03f);
-            Box(f, White, new Vector3(0f, 1.1f, 0.58f), new Vector3(0.5f, 0.3f, 0.08f), 0.03f, new Vector3(35f, 0f, 0f));
-            Panel(f, new Vector3(0f, 1.11f, 0.535f), new Vector2(0.3f, 0.16f), new Vector3(35f, 0f, 0f));      // facing the seats, tilted up
-            Pipe(f, Steel, new Vector3(0f, y, 0.18f), new Vector3(0f, 0.95f, 0.22f), 0.02f);
-            Box(f, Bronze, new Vector3(0f, 0.97f, 0.22f), new Vector3(0.14f, 0.03f, 0.03f), 0.012f);
+            Pipe(f, Steel, new Vector3(0f, y, 0.85f), new Vector3(0f, 1.02f, 0.95f), 0.03f);
+            Box(f, White, new Vector3(0f, 1.1f, 0.98f), new Vector3(0.5f, 0.3f, 0.08f), 0.03f, new Vector3(35f, 0f, 0f));
+            Panel(f, new Vector3(0f, 1.11f, 0.935f), new Vector2(0.3f, 0.16f), new Vector3(35f, 0f, 0f));      // facing the seats, tilted up
+            Pipe(f, Steel, new Vector3(0f, y, 0.58f), new Vector3(0f, 0.95f, 0.62f), 0.02f);
+            Box(f, Bronze, new Vector3(0f, 0.97f, 0.62f), new Vector3(0.14f, 0.03f, 0.03f), 0.012f);
             // the steering wheel before the driver, almost flat like a bus's, on its column from the floor; the wheel
             // itself ("SteeringWheel/Spin") is not baked: it turns with the front wheels
-            Pipe(f, Steel, new Vector3(-0.34f, y, 0.54f), new Vector3(-0.34f, 1.24f, 0.39f), 0.025f);
-            Cyl(f, Bronze, new Vector3(-0.34f, 1.245f, 0.385f), 0.035f, 0.05f, new Vector3(-12f, 0f, 0f));
-            var steering = Node(t, "SteeringWheel", new Vector3(-0.34f, 1.28f, 0.36f), new Vector3(-12f, 0f, 0f));
+            Pipe(f, Steel, new Vector3(-0.34f, y, 0.94f), new Vector3(-0.34f, 1.24f, 0.79f), 0.025f);
+            Cyl(f, Bronze, new Vector3(-0.34f, 1.245f, 0.785f), 0.035f, 0.05f, new Vector3(-12f, 0f, 0f));
+            var steering = Node(t, "SteeringWheel", new Vector3(-0.34f, 1.28f, 0.76f), new Vector3(-12f, 0f, 0f));
             var spin = Node(steering, "Spin", Vector3.zero);
             Hoop(spin, Rubber, Vector3.zero, 0.16f, 0.017f);
             for (int i = 0; i < 3; i++)
@@ -82,11 +82,11 @@ namespace MarsBloom
             Cyl(spin, Bronze, Vector3.zero, 0.04f, 0.035f);
             Cyl(spin, Orange, new Vector3(0f, 0.02f, 0f), 0.025f, 0.012f);
             Ball(spin, Orange, new Vector3(0.155f, 0.03f, 0f), 0.034f);          // the knob, to turn it with one hand
-            // dish antenna and camera on masts
-            Pipe(f, Steel, new Vector3(-0.55f, y, 0.9f), new Vector3(-0.55f, 1.6f, 0.9f), 0.025f);
-            Ball(f, White, new Vector3(-0.55f, 1.66f, 0.95f), new Vector3(0.62f, 0.12f, 0.62f), new Vector3(-60f, 0f, 0f));
-            Ring(f, Bronze, new Vector3(-0.55f, 1.66f, 0.95f), 0.31f, 0.03f, new Vector3(-60f, 0f, 0f));
-            Pipe(f, Bronze, new Vector3(-0.55f, 1.66f, 0.95f), new Vector3(-0.55f, 1.82f, 1.05f), 0.012f);
+            // dish antenna on its mast behind the driver (out of his view), camera on the front right
+            Pipe(f, Steel, new Vector3(-0.55f, y, -0.6f), new Vector3(-0.55f, 1.6f, -0.6f), 0.025f);
+            Ball(f, White, new Vector3(-0.55f, 1.66f, -0.55f), new Vector3(0.62f, 0.12f, 0.62f), new Vector3(-60f, 0f, 0f));
+            Ring(f, Bronze, new Vector3(-0.55f, 1.66f, -0.55f), 0.31f, 0.03f, new Vector3(-60f, 0f, 0f));
+            Pipe(f, Bronze, new Vector3(-0.55f, 1.66f, -0.55f), new Vector3(-0.55f, 1.82f, -0.45f), 0.012f);
             Pipe(f, Steel, new Vector3(0.55f, y, 1.0f), new Vector3(0.55f, 1.25f, 1.0f), 0.02f);
             Box(f, Dark, new Vector3(0.55f, 1.3f, 1.02f), new Vector3(0.12f, 0.1f, 0.16f), 0.02f);
             Ball(f, Lens, new Vector3(0.55f, 1.3f, 1.1f), 0.06f);
@@ -128,10 +128,10 @@ namespace MarsBloom
             }
             seat = new GameObject("DriverSeat").transform;
             seat.SetParent(t, false);
-            seat.localPosition = new Vector3(-0.32f, 0.82f, -0.08f);
+            seat.localPosition = new Vector3(-0.32f, 0.82f, 0.32f);
             var pip = new GameObject("PipSeat").transform;                 // where PIP rides (on his cradle's deck)
             pip.SetParent(t, false);
-            pip.localPosition = new Vector3(0.5f, 0.68f, -0.06f);
+            pip.localPosition = new Vector3(0.5f, 0.68f, 0.34f);
         }
 
         /// The rover's wheel: a tyre of woven steel wire (its weave in rows of little dark holes) with titanium chevrons
