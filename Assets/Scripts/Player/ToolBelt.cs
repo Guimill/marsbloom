@@ -934,7 +934,7 @@ namespace MarsBloom
                     {
                         HoldProgress = 0f;
                         eHeld = 0f;
-                        if (tappable) eSpent = true;           // released afterwards, it is not a quick press
+                        eSpent = true;           // released afterwards, it is not a quick press; held on, no second action
                         Target.Interact();
                     }
                 }
@@ -943,7 +943,13 @@ namespace MarsBloom
             {
                 HoldProgress = 0f;
                 if (!Input.GetKey(KeyCode.E)) { eSpent = false; eHeld = 0f; }
-                if (Input.GetKeyDown(KeyCode.E)) { if (tappable) tap.Tap(); else Target.Interact(); }
+                if (Input.GetKeyDown(KeyCode.E))
+                {
+                    // one press, one action: the target may change its mind under the key (a cable just plugged makes
+                    // a machine offer to take one back): its release must not count as a new quick press
+                    eSpent = true;
+                    if (tappable) tap.Tap(); else Target.Interact();
+                }
             }
             if (Target is ISecondaryInteractable second && Input.GetKeyDown(KeyCode.R)) second.Secondary();
         }
