@@ -202,6 +202,93 @@ namespace MarsBloom
                 foreach (var p in fx) { if (!p) continue; var em = p.emission; em.enabled = powered; }
             }
             if (growth) growth.localScale = Vector3.one * Mathf.Lerp(def.id == "sprout" ? 0.1f : 0.3f, 1f, Grown);
+            UpdateDust(dt);
+        }
+
+        // ------------------------------------------------------------ dust
+
+        // The dust the machine gathers shows on it: a shell of MarsBloom/MachineDust over each of its meshes (same mesh,
+        // same transform), its _Dust set from record.dust. Built once there is dust to show, and again if the model's
+        // meshes change (sculptures finish building asynchronously); cleaning takes it off at once.
+        static Material dustMat;
+        static readonly int DustId = Shader.PropertyToID("_Dust");
+        readonly System.Collections.Generic.List<MeshRenderer> dustShells = new System.Collections.Generic.List<MeshRenderer>();
+        MaterialPropertyBlock dustBlock;
+        int dustMeshes = -1;
+        float dustShown = -1f, dustCheck;
+
+        void UpdateDust(float dt)
+        {
+            if (Living || def.network) return;
+            float d = record.dust;
+            dustCheck -= dt;
+            if (dustCheck <= 0f)
+            {
+                dustCheck = 2f;
+                if (d > 0.01f && CountDustable() != dustMeshes) BuildDust();
+            }
+            if (dustShells.Count == 0 || Mathf.Abs(d - dustShown) < 0.003f) return;
+            dustShown = d;
+            dustBlock.SetFloat(DustId, d);
+            foreach (var r in dustShells)
+            {
+                if (!r) continue;
+                r.SetPropertyBlock(dustBlock);
+                r.enabled = d > 0.01f;
+            }
+        }
+
+        /// The meshes that take dust: opaque, shown, not a dust shell themselves (glass, soap film, glows stay clean).
+        static bool Dustable(MeshFilter mf)
+        {
+            if (!mf.sharedMesh || mf.name == "Dust") return false;
+            var mr = mf.GetComponent<MeshRenderer>();
+            return mr && mr.enabled && mr.sharedMaterial && mr.sharedMaterial.renderQueue < 2450;
+        }
+
+        int CountDustable()
+        {
+            int n = 0;
+            foreach (var mf in GetComponentsInChildren<MeshFilter>()) if (Dustable(mf)) n++;
+            return n;
+        }
+
+        void BuildDust()
+        {
+            if (!dustMat) dustMat = Resources.Load<Material>("Fx/MachineDust");
+            if (!dustMat) return;
+            foreach (var r in dustShells) if (r) Destroy(r.gameObject);
+            dustShells.Clear();
+            if (dustBlock == null) dustBlock = new MaterialPropertyBlock();
+            var sources = new System.Collections.Generic.List<MeshFilter>();
+            foreach (var mf in GetComponentsInChildren<MeshFilter>()) if (Dustable(mf)) sources.Add(mf);
+            foreach (var mf in sources)
+            {
+                var go = new GameObject("Dust");
+                go.transform.SetParent(mf.transform, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                var r = go.AddComponent<MeshRenderer>();
+                var mats = new Material[Mathf.Max(1, mf.sharedMesh.subMeshCount)];
+                for (int k = 0; k < mats.Length; k++) mats[k] = dustMat;
+                r.sharedMaterials = mats;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = true;
+                // a scanned model fades out with its LOD group: its dust goes with it
+                var lod = mf.GetComponentInParent<LODGroup>();
+                if (lod)
+                {
+                    var lods = lod.GetLODs();
+                    if (lods.Length > 0)
+                    {
+                        var list = new System.Collections.Generic.List<Renderer>(lods[0].renderers) { r };
+                        lods[0].renderers = list.ToArray();
+                        lod.SetLODs(lods);
+                    }
+                }
+                dustShells.Add(r);
+            }
+            dustMeshes = sources.Count;
+            dustShown = -1f;
         }
 
         // ----------------------------------------------------------- models
