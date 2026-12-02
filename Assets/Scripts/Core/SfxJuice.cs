@@ -248,7 +248,7 @@ namespace MarsBloom
                 {
                     float t = i / (float)SR;
                     float env = Mathf.Min(1f, t / 0.035f) * Mathf.Exp(-t * 7.5f);
-                    float grain = rng.NextDouble() < 0.004 * Mathf.Exp(-t * 10f) ? ((float)rng.NextDouble() * 2f - 1f) * 0.8f : 0f;
+                    float grain = rng.NextDouble() < 0.004 * Mathf.Exp(-t * 10f) ? ((float)rng.NextDouble() * 2f - 1f) * 0.15f : 0f;   // (no clicks)
                     d[s0 + i] += (noise[s0 + i] * env + grain) * amp;
                 }
             }

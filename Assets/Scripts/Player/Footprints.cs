@@ -59,7 +59,7 @@ namespace MarsBloom
             if (!sand) sand = Sfx.Loop(Sfx.SandLoop);
             if (!sand) return;
             float k = Mathf.Clamp01(speed / 4.5f);
-            sand.volume = Mathf.MoveTowards(sand.volume, speed > 0.4f ? 0.1f + 0.2f * k : 0f, Time.deltaTime * 3f);
+            sand.volume = Mathf.MoveTowards(sand.volume, speed > 0.4f ? 0.035f + 0.07f * k : 0f, Time.deltaTime * 3f);   // a light shuffle
             sand.pitch = Mathf.MoveTowards(sand.pitch, 0.8f + 0.45f * k, Time.deltaTime * 2f);
         }
 

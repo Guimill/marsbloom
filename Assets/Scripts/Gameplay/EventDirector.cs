@@ -25,7 +25,7 @@ namespace MarsBloom
 
         enum StormState { Calm, Warning, Active }
         StormState storm = StormState.Calm;
-        float stormTimer = 760f, stormLength, stormPeak;
+        float stormTimer = 1600f, stormLength, stormPeak;          // the first one after a good while
         Vector3 stormDir;
         float meteorTimer = 1150f, meteorEnd = -1f, nextMeteor;
         float signalTimer = 200f;
@@ -62,13 +62,16 @@ namespace MarsBloom
                 d.suitOnline = true;
                 d.suitErgols = -1f;         // a full suit tank to start with
                 Game.I.ShowBanner((L.En ? "LIFE SUPPORT ONLINE" : "SYSTÈME DE SURVIE EN LIGNE"), (L.En ? "Your suit now makes your oxygen from propellant: watch the gauge at the bottom left. To recharge it, plug it into a socket (the lander's cabin, or the post near the cable inlet)." : "Ta combinaison fabrique désormais ton oxygène avec des ergols : surveille la jauge en bas à gauche. Pour la recharger, branche-la à une prise (cabine du vaisseau, ou la borne près de l'entrée de câble)."), UI.Orange);
-                Game.I.Notify((L.En ? "The lander has restarted its propellant plant (Sabatier reactor): +2.4 kg per sol, even at night." : "Le vaisseau a redémarré son usine d'ergols (réacteur Sabatier) : +2,4 kg par sol, même la nuit."), new Color(1f, 0.8f, 0.5f));
+                Game.I.Notify((L.En ? $"The lander has restarted its propellant plant (Sabatier reactor): +{Game.ShipErgolsPerSol:0.#} kg per sol, even at night." : $"Le vaisseau a redémarré son usine d'ergols (réacteur Sabatier) : +{Game.ShipErgolsPerSol:0.#} kg par sol, même la nuit."), new Color(1f, 0.8f, 0.5f));
                 SuitOnlineAt = Time.time;
             }
             if (d.suitOnline) Game.I.AddErgols(Game.ShipErgolsPerSol / SolLength * dt);
 
             // ------------------------------------------------ day / night
-            d.dayTime += dt / SolLength;
+            // the night goes by faster: about 2.5x the day's pace once the sun is well down
+            float elevNow = Mathf.Sin((d.dayTime - 0.25f) * Mathf.PI * 2f) * 62f;
+            float pace = Mathf.Lerp(2.5f, 1f, Mathf.InverseLerp(-8f, 0f, elevNow));
+            d.dayTime += dt * pace / SolLength;
             if (d.dayTime >= 1f)
             {
                 d.dayTime -= 1f;
@@ -125,7 +128,7 @@ namespace MarsBloom
                     if (stormTimer <= 0f)
                     {
                         storm = StormState.Calm;
-                        stormTimer = Random.Range(900f, 1500f);                   // one or two a sol, no more
+                        stormTimer = Random.Range(2200f, 3400f);                  // rare: one every three or four sols
                         int n = Random.Range(3, 6);
                         DigSiteSpawner.I.SpawnBonus(n, player.position, 150f);
                         Game.I.ShowBanner((L.En ? "THE STORM IS DYING DOWN" : "LA TEMPÊTE SE CALME"), (L.En ? $"The wind has stirred the regolith: new treasures are showing, sweep the scanner. Remember to dust off your machines!" : $"Le vent a remué le régolithe : de nouveaux trésors affleurent, passe le scanner. Pense à dépoussiérer tes machines !"), UI.Gold);
