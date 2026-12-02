@@ -122,10 +122,16 @@ namespace MarsBloom
                 return Mathf.Abs(d) >= seg * 1.1f ? 0f : 0.5f + 0.5f * Mathf.Cos(Mathf.PI * d / (seg * 1.1f));
             }
             // a struck note added into a layer (wrapping round the loop)
+            // (it ends on a short fade, ~60 ms: a note cut off while it still sounds - the bass stopped at ~5 % - ticks)
             void Note(float[] dst, float start, float dur, float amp, System.Func<float, float> wave)
             {
                 int s0 = (int)(start * Rate), len = (int)(dur * Rate);
-                for (int i = 0; i < len; i++) dst[(s0 + i) % n] += wave(i / (float)Rate) * amp;
+                int rel = Mathf.Max(1, Mathf.Min(len / 4, Rate / 16));
+                for (int i = 0; i < len; i++)
+                {
+                    float r = i < len - rel ? 1f : 0.5f + 0.5f * Mathf.Cos(Mathf.PI * (i - (len - rel)) / rel);
+                    dst[(s0 + i) % n] += wave(i / (float)Rate) * amp * r;
+                }
             }
 
             // ---- BASE: the pad
@@ -167,20 +173,31 @@ namespace MarsBloom
             // ---- DANGER: wind (its ends blended into each other), a low soft drone, and the theremin (below)
             {
                 float y = 0f, gust = Q(1f / 18f), gust2 = Q(1f / 7.2f);
+                // the wind is noise: it is drawn 2 s past the end, and that run-on melts into the start (equal power),
+                // so the loop's last sample is followed by the very next one of the same gust. Everything else here
+                // is periodic over the loop.
+                int fadeN = Rate * 2;
+                var wind = new float[n + fadeN];
+                for (int i = 0; i < wind.Length; i++)
+                {
+                    y += ((float)rng.NextDouble() * 2f - 1f - y) * 0.03f;
+                    wind[i] = y;
+                }
                 for (int i = 0; i < n; i++)
                 {
                     float t = i / (float)Rate;
-                    y += ((float)rng.NextDouble() * 2f - 1f - y) * 0.03f;
+                    float wv = wind[i];
+                    if (i < fadeN)
+                    {
+                        float a = i / (float)fadeN * Mathf.PI * 0.5f;
+                        wv = wind[i] * Mathf.Sin(a) + wind[n + i] * Mathf.Cos(a);
+                    }
                     float g = 0.45f + 0.35f * Mathf.Sin(twoPi * gust * t) + 0.2f * Mathf.Sin(twoPi * gust2 * t + 1.3f);
                     float drone = (Mathf.Sin(twoPi * Q(73.42f) * t) + Mathf.Sin(twoPi * Q(73.8f) * t)) * 0.5f
                                 + Mathf.Sin(twoPi * Q(110f) * t) * 0.15f;
                     float swell = 0.6f + 0.4f * Mathf.Sin(twoPi * Q(1f / 36f) * t);
-                    s[1][i] = y * 0.11f * g + drone * 0.028f * swell;
+                    s[1][i] = wv * 0.11f * g + drone * 0.028f * swell;
                 }
-                int fadeN = Rate / 2;
-                var head = new float[fadeN];
-                for (int i = 0; i < fadeN; i++) { float k = i / (float)fadeN; head[i] = s[1][i] * k + s[1][n - fadeN + i] * (1f - k); }
-                for (int i = 0; i < fadeN; i++) s[1][i] = head[i];
             }
             // ---- DANGER: the theremin - one long, round, wavering voice gliding from note to note over the chords
             {
