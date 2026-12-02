@@ -414,7 +414,7 @@ namespace MarsBloom
         {
             if (!d.roverGreeted) return "…bip ?";
             if (!d.steamDelivered) return "Je t'attends au pied de la rampe. De l'eau, commandant, de l'eau !";
-            if (!d.roverFueled) return $"Un petit plein ? {Rover.FuelCost:0.0} kg d'ergols et je te suis. Terminal du vaisseau, onglet ERGOLS !";
+            if (!d.roverFueled) return $"Un petit plein ? {Rover.FuelCost:0.0} kg d'ergols et je te suis. Bouton orange ERGOLS, à la station d'eau du vaisseau !";
             if (Objectives.Current == null) return "On a réussi. Bip. Je crois que j'ai une poussière dans l'objectif.";
             return "Je te suis partout. Appuie sur [R] face à moi pour commander via mon antenne. Bip !";
         }

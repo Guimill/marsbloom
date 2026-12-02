@@ -377,7 +377,7 @@ namespace MarsBloom
             if (input && HasJetpack && !grounded && Input.GetButtonDown("Jump") && Fuel <= 0.01f && emptyWarn <= 0f)
             {
                 emptyWarn = 10f;
-                Game.I.Notify(Game.I.Data.hydrogen < 0.05f ? "Combinaison à sec et réserves vides : électrolyse de l'eau au terminal du vaisseau."
+                Game.I.Notify(Game.I.Data.hydrogen < 0.05f ? "Combinaison à sec et réserves vides : de la glace dans la trémie du vaisseau, puis le bouton ERGOLS."
                     : "Combinaison à sec : branche-la à une prise (cabine, borne du vaisseau ou station de recharge).", UI.Orange);
             }
             var em = jetFx.emission;

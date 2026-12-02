@@ -68,7 +68,7 @@ namespace MarsBloom
                 target = () => SteamDelivery.LandingSpot, reward = 10 },
             new Step { title = "Branche la machine à vapeur", hint = "Une machine ne tourne que branchée au réseau d'ergols. Prends un câble à la prise d'ergols, sur le flanc droit du vaisseau, et tire-le jusqu'à la machine à vapeur.",
                 done = g => SteamPlugged(), target = () => FuelNetwork.Carrying >= 0 ? SteamDelivery.LandingSpot : FuelNetwork.InletWorld, reward = 10 },
-            new Step { title = "Fais le plein de PIP", hint = "Au terminal du vaisseau, onglet ERGOLS : l'électrolyse change l'eau en ergols. Puis donne 1,5 kg à PIP : il te suivra et commandera du matériel avec son antenne.",
+            new Step { title = "Fais le plein de PIP", hint = "À la station d'eau, sur le flanc droit du vaisseau : le bouton orange ERGOLS change l'eau en ergols. Puis donne 1,5 kg à PIP : il te suivra et commandera du matériel avec son antenne.",
                 done = g => g.Data.roverFueled, progress = g => $"{g.Data.hydrogen:0.0} / 1,5 kg d'ergols", target = () => Rover.I ? Rover.I.transform.position : (Vector3?)null, reward = 10 },
             new Step { title = "Fouille le sol", hint = "Les fossiles sont enfouis, invisibles. Le scanner de zone plante un drapeau sur chaque trouvaille : fouille au drapeau.",
                 done = g => g.Data.treasuresFound >= 1, reward = 10 },

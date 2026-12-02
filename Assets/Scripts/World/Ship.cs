@@ -27,20 +27,13 @@ namespace MarsBloom
 
     public class ShipTerminal : MonoBehaviour, IInteractable
     {
-        public string Prompt => NeedsErgols
-            ? "[E] Terminal de bord — <color=#8fd8ff>transformer l'eau en ergols</color>"
-            : "[E] Terminal de bord — musée, équipement, commande Terre, ergols";
+        public string Prompt => "[E] Terminal de bord — musée, équipement, commande Terre";
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
-        /// Water in the tank but not enough ergols for PIP yet: the terminal opens straight on the ergols tab.
-        static bool NeedsErgols
-        {
-            get { var d = Game.I.Data; return d.water >= 5f && !d.roverFueled && d.hydrogen < Rover.FuelCost; }
-        }
         public void Interact()
         {
             Sfx.PlayKeys(0.4f);                          // clack-clack-clack on the keyboard as it wakes up
-            ShipMenu.I.Open(NeedsErgols ? ShipMenu.Tab.Water : ShipMenu.Tab.Sell);
+            ShipMenu.I.Open(ShipMenu.Tab.Sell);
         }
     }
 

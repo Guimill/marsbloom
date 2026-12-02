@@ -297,6 +297,15 @@ namespace MarsBloom
                 case "tool_bubblepistol":
                     tip = SdfBubblePistol(t);
                     return true;
+                case "tool_laser":                                  // (the old key: the first model)
+                    tip = SdfLaser(t, 1);
+                    return true;
+                case "tool_laser1": case "tool_laser2": case "tool_laser3": case "tool_laser4": case "tool_laser5":
+                    tip = SdfLaser(t, key[key.Length - 1] - '0');
+                    return true;
+                case "tool_vacuum1": case "tool_vacuum2": case "tool_vacuum3":
+                    tip = SdfVacuumTier(t, key[key.Length - 1] - '0');
+                    return true;
             }
             return false;
         }

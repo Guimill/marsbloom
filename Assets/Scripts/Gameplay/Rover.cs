@@ -78,7 +78,7 @@ namespace MarsBloom
             if (!MissionOneDone) { Say("Bip… On finit d'abord la première mission : l'eau. Ne t'inquiète pas pour moi. Je suis un robot immobile au réservoir vide, je n'ai que ça à faire."); return; }
             if (d.hydrogen < FuelCost)
             {
-                Say($"Il me faut {FuelCost:0.0} kg d'ergols, tu en as {d.hydrogen:0.0}. C'est mathématiquement insuffisant, et émotionnellement blessant. Au terminal du vaisseau, onglet ERGOLS : 15 L d'eau suffisent !");
+                Say($"Il me faut {FuelCost:0.0} kg d'ergols, tu en as {d.hydrogen:0.0}. C'est mathématiquement insuffisant, et émotionnellement blessant. Bouton orange ERGOLS, à la station d'eau sur le flanc droit du vaisseau : 15 L d'eau suffisent !");
                 return;
             }
             d.hydrogen -= FuelCost;

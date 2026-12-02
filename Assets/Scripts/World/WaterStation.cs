@@ -88,13 +88,21 @@ namespace MarsBloom
 
         void MakeButton(Transform t, Vector3 at, Color c, bool ergols)
         {
-            var b = Art.Prim(PrimitiveType.Cylinder, ergols ? "ButtonErgols" : "ButtonH2O", t, Art.Emissive(c, c * 1.8f), at,
+            var idle = Art.Emissive(c, c * 1.8f);
+            var b = Art.Prim(PrimitiveType.Cylinder, ergols ? "ButtonErgols" : "ButtonH2O", t, idle, at,
                 new Vector3(0.15f, 0.035f, 0.15f), false, Quaternion.Euler(-30f, 0f, 0f));
+            // a rubber collar round its foot: the cap sinks into it
+            var collar = Art.Prim(PrimitiveType.Cylinder, "ButtonCollar", t, Toy.Rubber, at + Quaternion.Euler(-30f, 0f, 0f) * new Vector3(0f, -0.012f, 0f),
+                new Vector3(0.185f, 0.018f, 0.185f), false, Quaternion.Euler(-30f, 0f, 0f));
+            Art.NoShadows(collar);
             var box = b.AddComponent<BoxCollider>();
             box.size = new Vector3(1.4f, 3f, 1.4f);                  // easy to aim at (in the button's own scale)
             var btn = b.AddComponent<WaterButton>();
             btn.ergols = ergols;
             btn.station = this;
+            btn.idle = idle;
+            btn.lit = Art.Emissive(Color.Lerp(c, Color.white, 0.35f), c * 7f);
+            btn.color = c;
             // its name over it, on the console (read from the front)
             Label(t, ergols ? "ERGOLS" : "H₂O", at + new Vector3(0f, 0.13f, 0.05f), c);
         }
@@ -140,12 +148,11 @@ namespace MarsBloom
         }
 
         /// A press of a button: one batch of the reserve's water, processed with a show.
-        public void Process(bool ergols, Transform button)
+        public void Process(bool ergols)
         {
             var g = Game.I;
             float w = Mathf.Min(Batch, g.Data.water);
             if (w < 0.5f) { Sfx.Play(Sfx.Zap, 0.3f); g.Notify("Plus d'eau dans les réserves : verse de la glace dans la trémie.", UI.Orange); return; }
-            StartCoroutine(Press(button));
             flow = 1.5f;
             Vector3 top = transform.TransformPoint(new Vector3(-0.38f, 6.4f, 0.8f));
             if (ergols)
@@ -166,17 +173,6 @@ namespace MarsBloom
             }
         }
 
-        System.Collections.IEnumerator Press(Transform b)
-        {
-            Sfx.Play(Sfx.Click, 0.4f, 0.05f);
-            Vector3 home = b.localPosition, dir = b.localRotation * Vector3.down * 0.015f;
-            for (float t = 0f; t < 0.25f && b; t += Time.deltaTime)
-            {
-                b.localPosition = home + dir * Mathf.Sin(t / 0.25f * Mathf.PI);
-                yield return null;
-            }
-            if (b) b.localPosition = home;
-        }
     }
 
     /// One of the water station's two big buttons.
@@ -184,6 +180,9 @@ namespace MarsBloom
     {
         public bool ergols;
         public WaterStation station;
+        public Material idle, lit;
+        public Color color;
+        bool pressing;
         public string Prompt
         {
             get
@@ -196,6 +195,49 @@ namespace MarsBloom
         }
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
-        public void Interact() { if (station) station.Process(ergols, transform); }
+        public void Interact() { if (station && !pressing) StartCoroutine(Press()); }
+
+        /// The press: the cap goes down into its collar (squashed a little, lighting up), the station does its work
+        /// as it bottoms out, it stays down a moment, then springs back up with a little wobble.
+        System.Collections.IEnumerator Press()
+        {
+            pressing = true;
+            var r = GetComponent<Renderer>();
+            Vector3 home = transform.localPosition, size = transform.localScale;
+            Vector3 dir = transform.localRotation * Vector3.down;
+            const float travel = 0.028f, down = 0.07f, hold = 0.12f, back = 0.4f;
+            Sfx.Play(Sfx.Click, 0.5f, 0.05f);
+            if (r && lit) r.sharedMaterial = lit;
+            for (float t = 0f; t < down; t += Time.deltaTime)
+            {
+                float k = t / down;
+                k = k * k * (3f - 2f * k);
+                transform.localPosition = home + dir * travel * k;
+                transform.localScale = new Vector3(size.x * (1f + 0.07f * k), size.y * (1f - 0.25f * k), size.z * (1f + 0.07f * k));
+                yield return null;
+            }
+            transform.localPosition = home + dir * travel;
+            Juice.Flash(transform.position, color, 1.2f, 0.15f);
+            Sfx.Play(Sfx.Clink, 0.25f, 0.1f);
+            if (station) station.Process(ergols);
+            yield return new WaitForSeconds(hold);
+            Sfx.Play(Sfx.Click, 0.3f, 0.12f);
+            for (float t = 0f; t < back; t += Time.deltaTime)
+            {
+                // springs back past its rest, then settles
+                float off = travel * Mathf.Exp(-t * 9f) * Mathf.Cos(t * 24f);
+                transform.localPosition = home + dir * off;
+                float sq = Mathf.Clamp(off / travel, -0.3f, 1f);
+                transform.localScale = new Vector3(size.x * (1f + 0.07f * sq), size.y * (1f - 0.25f * sq), size.z * (1f + 0.07f * sq));
+                if (t > 0.15f && r && idle) r.sharedMaterial = idle;
+                yield return null;
+            }
+            transform.localPosition = home;
+            transform.localScale = size;
+            if (r && idle) r.sharedMaterial = idle;
+            pressing = false;
+        }
+
+        void OnDisable() { pressing = false; }
     }
 }

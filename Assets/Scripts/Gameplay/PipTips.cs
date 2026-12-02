@@ -89,7 +89,7 @@ namespace MarsBloom
                 if (m && !m.Living && m.def != null && !m.def.network && m.record.dust > 0.35f && Tip("dusty",
                     $"« {m.def.name} » est couverte de poussière : elle produit moins. Nettoie-la. Je le ferais bien, mais je n'ai pas de bras. Ni de chiffon. Ni l'envie. Mais je t'encouragerai très fort. Allez. Frotte.")) return;
             if (D.suitOnline && D.hydrogen < 0.5f && Machine.All.Count > 2 && Tip("ergols_low",
-                "Les réserves d'ergols du vaisseau sont presque vides ! Rapporte de la glace et fais l'électrolyse au terminal (onglet ERGOLS·EAU). Pas de panique. Enfin, un peu de panique. Une panique raisonnable, organisée, par ordre alphabétique.")) return;
+                "Les réserves d'ergols du vaisseau sont presque vides ! Verse de la glace dans la trémie, sur le flanc droit, et appuie sur le bouton orange ERGOLS. Pas de panique. Enfin, un peu de panique. Une panique raisonnable, organisée, par ordre alphabétique.")) return;
             if (D.rover.has && D.rover.fuel < 0.05f && Tip("rover_dry",
                 "Le rover est à sec. Il est comme moi au réveil : beau, mais immobile. Branche-lui un câble à sa prise arrière.")) return;
             if (D.credits >= 250 && Tip("credits",

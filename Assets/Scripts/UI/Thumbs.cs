@@ -70,8 +70,8 @@ namespace MarsBloom
             {
                 case ToolBelt.BubbleToy: return Tool(ToolBelt.WandKeyForLevel());
                 case ToolBelt.BubbleBazooka: return Tool("tool_bubblebazooka");
-                case ToolBelt.Mining: return Tool(Game.I && Game.I.Level("laser") > 0 ? "tool_laser" : "tool_icepick");
-                case ToolBelt.Vacuum: return Tool("tool_vacuum");
+                case ToolBelt.Mining: return Tool(Game.I && Game.I.Level("laser") > 0 ? ToolBelt.LaserKey(Game.I.Level("laser")) : "tool_icepick");
+                case ToolBelt.Vacuum: return Tool(ToolBelt.VacuumKey(Game.I ? Game.I.Level("vacuum_up") : 0));
                 case ToolBelt.ScanTool: return Tool("tool_scanner");
                 case ToolBelt.SeedGun: return Tool("tool_seedgun");
                 case ToolBelt.FlagTool: return Get("tool:unflag", ObjectView, 1f, root => UNFlag.Build(root));
@@ -85,8 +85,9 @@ namespace MarsBloom
             float t0 = Time.realtimeSinceStartup;
             Batch(() =>
             {
-                foreach (var k in new[] { "tool_bubblewand", "tool_bubblepistol", "tool_bubblegun1", "tool_bubblegun2", "tool_bubblegun3", "tool_bubblebazooka", "tool_icepick", "tool_laser",
-                                          "tool_vacuum", "tool_seedgun", "tool_scanner" })
+                foreach (var k in new[] { "tool_bubblewand", "tool_bubblepistol", "tool_bubblegun1", "tool_bubblegun2", "tool_bubblegun3", "tool_bubblebazooka", "tool_icepick", "tool_laser1",
+                                          "tool_laser2", "tool_laser3", "tool_laser4", "tool_laser5", "tool_vacuum", "tool_vacuum1", "tool_vacuum2",
+                                          "tool_vacuum3", "tool_seedgun", "tool_scanner" })
                     Tool(k);
                 foreach (var d in GameDB.Items)
                     if (d.kind == ItemKind.Placeable && !d.hidden) Machine(d);

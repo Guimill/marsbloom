@@ -157,6 +157,11 @@ namespace MarsBloom
         public static string LauncherKey(int lvl) =>
             lvl >= 5 ? "tool_bubblegun3" : lvl >= 3 ? "tool_bubblegun2" : lvl >= 2 ? "tool_bubblegun1" : lvl >= 1 ? PistolKey : WandV1Key;
 
+        /// The mining laser's model for a "laser" level (Mk I to Mk V), and the vacuum's for a "vacuum_up" level (the
+        /// first vacuum, then turbines I to III): each one its own sculpture.
+        public static string LaserKey(int lvl) => "tool_laser" + Mathf.Clamp(lvl, 1, 5);
+        public static string VacuumKey(int lvl) => lvl <= 0 ? "tool_vacuum" : "tool_vacuum" + Mathf.Clamp(lvl, 1, 3);
+
         /// The guns' power for a launcher level: the v1 wand came before the pistol, which still fires at gun level 0.
         public static int GunLevel(int lvl) => Mathf.Max(0, lvl - 1);
 
@@ -227,34 +232,12 @@ namespace MarsBloom
             laserGun.SetParent(viewRoot, false);
             laserGun.localPosition = new Vector3(0.28f, -0.25f, 0.5f);
             laserGun.localScale = Vector3.one * 0.6f;
-            laserTip = new Vector3(0f, 0f, 0.29f);
-            var laserModel = SpawnTool("tool_laser", laserGun, LaserYaw, new Vector3(0f, -0.12f, -0.1f));
-            if (laserModel) laserTip = FrontPoint(laserGun, laserModel);
-            else if (Toy.Tool("tool_laser", laserGun, out laserTip)) { }
-            else
-            {
-            Art.Prim(PrimitiveType.Cube, "Body", laserGun, Art.Lit(new Color(0.9f, 0.9f, 0.92f), 0.6f, 0.3f), Vector3.zero, new Vector3(0.11f, 0.12f, 0.34f));
-            Art.Prim(PrimitiveType.Cylinder, "Emitter", laserGun, dark, new Vector3(0f, 0f, 0.22f), new Vector3(0.07f, 0.06f, 0.07f), false, Quaternion.Euler(90f, 0f, 0f));
-            Art.Prim(PrimitiveType.Cylinder, "Lens", laserGun, Art.Emissive(Color.red, new Color(5f, 0.6f, 0.4f)), new Vector3(0f, 0f, 0.28f), new Vector3(0.05f, 0.005f, 0.05f), false, Quaternion.Euler(90f, 0f, 0f));
-            Art.Prim(PrimitiveType.Cube, "Fins", laserGun, dark, new Vector3(0f, 0.08f, -0.02f), new Vector3(0.02f, 0.05f, 0.22f));
-            Art.Prim(PrimitiveType.Cube, "Grip", laserGun, dark, new Vector3(0f, -0.1f, -0.08f), new Vector3(0.06f, 0.14f, 0.07f), false, Quaternion.Euler(-15f, 0f, 0f));
-            }
+            BuildLaserModel();
 
             vacuumTool = new GameObject("Vacuum").transform;
             vacuumTool.SetParent(viewRoot, false);
             vacuumTool.localPosition = new Vector3(0.3f, -0.28f, 0.5f);
-            vacuumTool.localScale = Vector3.one * 0.55f;
-            vacNozzle = new Vector3(0f, 0f, 0.6f);
-            var vacModel = SpawnTool("tool_vacuum", vacuumTool, VacuumYaw, new Vector3(0f, -0.15f, -0.1f));
-            if (vacModel) vacNozzle = FrontPoint(vacuumTool, vacModel);
-            else if (Toy.Tool("tool_vacuum", vacuumTool, out vacNozzle)) { }
-            else
-            {
-            Art.Prim(PrimitiveType.Cylinder, "Tube", vacuumTool, Art.Lit(new Color(0.92f, 0.92f, 0.9f), 0.5f, 0.3f), new Vector3(0f, 0f, 0.1f), new Vector3(0.09f, 0.2f, 0.09f), false, Quaternion.Euler(90f, 0f, 0f));
-            Art.MeshObject("Funnel", vacuumTool, Art.Cone, dark, new Vector3(0f, 0f, 0.42f), new Vector3(0.22f, 0.16f, 0.22f), Quaternion.Euler(-90f, 0f, 0f));
-            Art.Prim(PrimitiveType.Cylinder, "Tank", vacuumTool, Art.Lit(new Color(0.95f, 0.95f, 0.95f), 0.6f), new Vector3(0f, 0.08f, -0.06f), new Vector3(0.1f, 0.08f, 0.1f));
-            Art.Prim(PrimitiveType.Cube, "Gauge", vacuumTool, Art.Emissive(new Color(0.3f, 0.9f, 1f), new Color(0.5f, 2.6f, 3f)), new Vector3(0.052f, 0.02f, 0.05f), new Vector3(0.005f, 0.03f, 0.06f));
-            }
+            BuildVacuumModel();
 
             foreach (var t in new[] { pick, laserGun, vacuumTool }) { Art.NoShadows(t.gameObject); Art.SetLayer(t.gameObject, 2); }
 
@@ -272,11 +255,47 @@ namespace MarsBloom
             suckLoop = Sfx.Loop(Sfx.SuckLoop);
         }
 
+        int laserModelLvl = -1, vacModelLvl = -1;
+        Transform vacFan;
+        float fanSpin;
+
+        /// The laser in hand, rebuilt when a new model is bought (its own sculpture per Mk).
+        void BuildLaserModel()
+        {
+            int l = Mathf.Clamp(Game.I ? Game.I.Level("laser") : 1, 1, 5);
+            laserModelLvl = l;
+            var old = laserGun.Find("Model");
+            if (old) { old.name = "Old"; Destroy(old.gameObject); }
+            var m = new GameObject("Model").transform;
+            m.SetParent(laserGun, false);
+            if (!Toy.Tool(LaserKey(l), m, out laserTip)) laserTip = new Vector3(0f, 0f, 0.29f);
+            Art.NoShadows(m.gameObject);
+            Art.SetLayer(m.gameObject, 2);
+        }
+
+        /// The vacuum in hand, rebuilt when a new turbine is bought; its fan spins while it sucks.
+        void BuildVacuumModel()
+        {
+            int l = Game.I ? Mathf.Clamp(Game.I.Level("vacuum_up"), 0, 3) : 0;
+            vacModelLvl = l;
+            var old = vacuumTool.Find("Model");
+            if (old) { old.name = "Old"; Destroy(old.gameObject); }
+            var m = new GameObject("Model").transform;
+            m.SetParent(vacuumTool, false);
+            if (!Toy.Tool(VacuumKey(l), m, out vacNozzle)) vacNozzle = new Vector3(0f, 0f, 0.6f);
+            vacFan = null;
+            foreach (var tr in m.GetComponentsInChildren<Transform>(true)) if (tr.name == "Fan") vacFan = tr;
+            vacuumTool.localScale = Vector3.one * 0.55f * (l >= 3 ? 0.84f : l == 2 ? 0.92f : 1f);     // the big turbines sit a bit smaller in the view
+            if (vacuumFx) vacuumFx.transform.localPosition = vacNozzle;
+            Art.NoShadows(m.gameObject);
+            Art.SetLayer(m.gameObject, 2);
+        }
+
         // the mining laser's five models (shop levels 1-5), from the hand cutter to the heavy plasma lance: each one
-        // bigger in the hand, with a fatter, hotter beam (red, orange, yellow, white, blue-white), more power and reach;
+        // its own machine, with a fatter, hotter beam (red, orange, yellow, white, blue-white), more power and reach;
         // the two lances also melt the ice round the spot they hit (the blocks next to it in the quarry)
         public static readonly string[] LaserNames = { "", "Mk I · découpeur", "Mk II · foreuse", "Mk III · fondeuse", "Mk IV · lance thermique", "Mk V · lance à plasma" };
-        static float LaserSize(int l) => 0.6f * (1f + 0.13f * Mathf.Max(0, l - 1));
+        static float LaserSize(int l) => 0.6f * (l >= 5 ? 0.86f : l >= 4 ? 0.92f : 1f);      // (the long lances a bit smaller in the view)
         static float LaserPower(int l) => 6f * Mathf.Pow(1.65f, Mathf.Max(0, l - 1)) * Game.ModK("mod_laser_power", 0.12f);   // litres a second: 6 to 44
         static float LaserReach(int l) => (12f + 4f * l) * Game.ModK("mod_laser_reach", 0.1f);
         static float LaserSplash(int l) => l >= 5 ? 3.2f : l >= 4 ? 1.8f : 0f;
@@ -488,6 +507,8 @@ namespace MarsBloom
                 : nearest ? $"{nearest.Name} à {Mathf.Max(0f, nd):0} m — approche-toi et vise-le (portée {range:0} m)" : "Aspirateur atmosphérique — aucun nuage de gaz pour l'instant";
 
             bool use = Input.GetMouseButton(0);
+            fanSpin = Mathf.MoveTowards(fanSpin, use ? 1f : 0.05f, Time.deltaTime * (use ? 2.5f : 0.7f));
+            if (vacFan) vacFan.Rotate(0f, 0f, fanSpin * 1500f * Time.deltaTime, Space.Self);
             var em = vacuumFx.emission;
             em.rateOverTime = use ? 40f : 0f;
             vacuumTool.localPosition = VacPos + (use ? Random.insideUnitSphere * (target ? 0.007f : 0.003f) : Vector3.zero);
@@ -641,7 +662,9 @@ namespace MarsBloom
             bool laser = Game.I.Level("laser") > 0;
             pick.gameObject.SetActive(sel == Mining && !laser);
             laserGun.gameObject.SetActive(sel == Mining && laser);
-            if (laser) laserGun.localScale = Vector3.one * LaserSize(Game.I.Level("laser"));       // each model bigger than the last
+            if (laser && Mathf.Clamp(Game.I.Level("laser"), 1, 5) != laserModelLvl) BuildLaserModel();     // a new model bought
+            if (Mathf.Clamp(Game.I.Level("vacuum_up"), 0, 3) != vacModelLvl) BuildVacuumModel();
+            if (laser) laserGun.localScale = Vector3.one * LaserSize(Game.I.Level("laser"));
             vacuumTool.gameObject.SetActive(sel == Vacuum);
             if (heldFlag) heldFlag.gameObject.SetActive(sel == FlagTool);
             if (AreaScanner.I) AreaScanner.I.Tick(sel == ScanTool, cam);

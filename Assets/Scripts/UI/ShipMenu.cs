@@ -6,7 +6,7 @@ namespace MarsBloom
     /// Lander terminal: sell treasures to the museum, buy museum tools, UN shop, catalogue.
     public class ShipMenu : MonoBehaviour
     {
-        public enum Tab { Sell, Museum, UN, Water, Catalogue, Inventory, Suits }
+        public enum Tab { Sell, Museum, UN, Catalogue, Inventory, Suits }
         /// Where the menu was opened from: orders can only be placed at the lander terminal or through PIP's antenna.
         public enum Source { Ship, Pip, Remote }
         Source source;
@@ -65,7 +65,7 @@ namespace MarsBloom
             source = from;
             if (from == Source.Remote) tab = Tab.Catalogue;
             if (tab == Tab.UN || tab == Tab.Inventory) tab = Tab.Museum;           // one equipment shop for both payers
-            if (from == Source.Pip && (tab == Tab.Sell || tab == Tab.Water)) tab = Tab.Museum;
+            if (from == Source.Pip && tab == Tab.Sell) tab = Tab.Museum;
             root.SetActive(true);
             UI.MenuOpen = true;
             UI.UpdateCursor();
@@ -107,7 +107,6 @@ namespace MarsBloom
             if (source != Source.Remote) TabButton("ÉQUIPEMENT", Tab.Museum, UI.Orange);
             if (source != Source.Remote) OrderTab();
             if (source == Source.Ship) TabButton("COMBINAISONS", Tab.Suits, new Color(0.45f, 0.95f, 0.85f));
-            if (source == Source.Ship) TabButton("ERGOLS · EAU", Tab.Water, new Color(0.5f, 0.85f, 1f));
             if (source == Source.Ship && !Game.I.Data.endingSeen) OrbitTab();      // (no orbital scanner after the ending)
             // (the catalogue now lives in the journal, [Tab]; the machines in COMMANDE TERRE)
 
@@ -117,7 +116,6 @@ namespace MarsBloom
                 case Tab.Museum: BuildShop(); break;
                 case Tab.Suits: BuildSuits(); break;
                 case Tab.Catalogue: BuildCatalogue(); break;
-                case Tab.Water: BuildWater(); break;
             }
             if (source == Source.Pip)
                 header.text = "Antenne de PIP  <size=20><color=#ffffff99>· commandes livrées par capsule</color></size>";
@@ -129,7 +127,7 @@ namespace MarsBloom
             string panel = tab switch
             {
                 Tab.Sell => "MUSEE.VENTES", Tab.Museum => "EQUIPEMENT", Tab.UN => "EQUIPEMENT", Tab.Suits => "VESTIAIRE.COMBINAISONS",
-                Tab.Water => "TRAITEMENT.ERGOLS", Tab.Inventory => "SOUTE.DEPLOIEMENT", _ => "CATALOGUE.TRESORS",
+                Tab.Inventory => "SOUTE.DEPLOIEMENT", _ => "CATALOGUE.TRESORS",
             };
             tsoTop.text = Codex.IspfLine($"MBLOOM.{panel}", $"SOL {Game.I.Data.sol:000}  ROW 0001 OF {GameDB.Items.Count:0000}", 150);
             if (kept.Count > 0) RestoreScroll(oldScrolls, kept);
@@ -452,11 +450,12 @@ namespace MarsBloom
             {
                 case "bubble_up": return Thumbs.Tool(ToolBelt.LauncherKey(Mathf.Min(lvl + 1, d.maxLevel)));
                 case "bazooka": return Thumbs.Tool("tool_bubblebazooka");
-                case "laser": case "mod_laser_power": case "mod_laser_reach": return Thumbs.Tool("tool_laser");
+                case "laser": return Thumbs.Tool(ToolBelt.LaserKey(lvl + 1));
+                case "mod_laser_power": case "mod_laser_reach": return Thumbs.Tool(ToolBelt.LaserKey(Game.I.Level("laser")));
                 case "mod_bubble_rate": case "mod_bubble_power": return Thumbs.Tool(ToolBelt.LauncherKey(Game.I.Level("bubble_up")));
-                case "mod_vacuum_power": case "mod_vacuum_reach": return Thumbs.Tool("tool_vacuum");
+                case "mod_vacuum_power": case "mod_vacuum_reach": return Thumbs.Tool(ToolBelt.VacuumKey(Game.I.Level("vacuum_up")));
                 case "mining_tank": return Thumbs.Machine(GameDB.Item("fuel_tank"));
-                case "vacuum_up": return Thumbs.Tool("tool_vacuum");
+                case "vacuum_up": return Thumbs.Tool(ToolBelt.VacuumKey(Mathf.Min(lvl + 1, d.maxLevel)));
                 case "seedgun": return Thumbs.Tool("tool_seedgun");
                 case "excavator": return Thumbs.Tool("tool_icepick");
                 case "scanner": return Thumbs.ForSlot(ToolBelt.ScanTool);
@@ -488,10 +487,10 @@ namespace MarsBloom
                 pic = l => Thumbs.Tool(ToolBelt.LauncherKey(l)) },
             new Family { id = "laser", title = "Laser de minage",
                 model = l => l <= 0 ? "Pic à glace" : ToolBelt.LaserNames[Mathf.Clamp(l, 1, 5)],
-                pic = l => Thumbs.Tool(l <= 0 ? "tool_icepick" : "tool_laser") },
+                pic = l => Thumbs.Tool(l <= 0 ? "tool_icepick" : ToolBelt.LaserKey(l)) },
             new Family { id = "vacuum_up", title = "Aspirateur atmosphérique",
                 model = l => l <= 0 ? "Aspirateur de série" : $"Turbine {(l == 1 ? "I" : l == 2 ? "II" : "III")}",
-                pic = l => Thumbs.Tool("tool_vacuum") },
+                pic = l => Thumbs.Tool(ToolBelt.VacuumKey(l)) },
         };
 
         static bool IsFamily(string id) { foreach (var f in Families) if (f.id == id) return true; return false; }
@@ -606,50 +605,6 @@ namespace MarsBloom
                 }
             }, 19, can);
             ((RectTransform)b.transform).Place(new Vector2(1, 0), new Vector2(-12, 12), new Vector2(200, 42));
-        }
-
-        // ------------------------------------------------------------ water
-
-        void BuildWater()
-        {
-            var g = Game.I;
-            var d = g.Data;
-            header.text = "Eau → ergols";
-            var wrap = UI.Rect("Wrap", content);
-            wrap.Stretch();
-            UI.VList(wrap, 14);
-
-            var info = UI.Label(wrap,
-                $"Réservoir : {UI.Col(d.water.ToString("0") + " L d'eau", new Color(0.55f, 0.85f, 1f))}     →     " +
-                $"Ergols : {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))}  <size=18><color=#ffffff88>(stockage illimité)</color></size>\n" +
-                "<size=18><color=#ffffffcc>① Mine la glace : ta cuve de minage la garde, et se vide dans la trémie de la station d'eau (flanc droit du vaisseau) ou près d'un réservoir d'ergols   ② ici, l'<b>électrolyse</b> change l'eau en ergols (hydrogène)   " +
-                "③ ta combinaison en fait ton oxygène (branche-la à la prise de la cabine pour la recharger) et les câbles que tu branches les portent aux machines : une machine ne tourne que branchée. " +
-                $"Le vaisseau en produit aussi {Game.ShipErgolsPerSol:0.0} kg par sol, même pendant ton sommeil.</color></size>",
-                22, UI.Text, TextAnchor.UpperLeft);
-            UI.Size(info, -1, 96);
-
-            void Row(string title, string desc, Color c, System.Action<float> act)
-            {
-                var card = Card(wrap);
-                UI.Size(card, -1, 150);
-                var stripe = UI.Panel(card.transform, "Stripe", c);
-                stripe.rectTransform.Place(new Vector2(0, 0.5f), Vector2.zero, new Vector2(6, 150));
-                var t = UI.Label(card.transform, $"<b>{title}</b>\n<size=17><color=#ffffffcc>{desc}</color></size>", 22, UI.Text, TextAnchor.UpperLeft);
-                t.rectTransform.Stretch(22, 60, 22, 14);
-                var bar = UI.Rect("Buttons", card.transform);
-                bar.Place(new Vector2(0, 0), new Vector2(22, 12), new Vector2(900, 44));
-                UI.HList(bar, 12, TextAnchor.MiddleLeft);
-                foreach (var amount in new[] { 10f, 50f, 200f, -1f })
-                {
-                    float a = amount;
-                    bool can = d.water >= (a < 0 ? 0.5f : a);
-                    var b = UI.Button(bar, a < 0 ? "Tout" : $"{a:0} L", c * 0.6f, () => { act(a < 0 ? d.water : a); Show(Tab.Water); }, 19, can);
-                    UI.Size(b, 160, 44);
-                }
-            }
-
-            Row("Fabriquer des ergols  (électrolyse)", $"10 L d'eau → 1,1 kg d'ergols (H₂) + 1,5 Pa d'O₂ relâché dans l'air.   PIP a besoin de {Rover.FuelCost:0.0} kg pour rouler.", new Color(0.5f, 0.85f, 1f), g.Electrolyse);
-            Row("Vaporisation  →  vapeur d'eau", "10 L d'eau donnent 2 Pa de vapeur : plus d'humidité et d'effet de serre (la planète se réchauffe).", new Color(0.85f, 0.9f, 1f), g.Vaporise);
         }
 
         // -------------------------------------------------------- catalogue
