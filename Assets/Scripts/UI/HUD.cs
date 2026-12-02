@@ -408,7 +408,7 @@ namespace MarsBloom
             var belt = ToolBelt.I;
             var sig = new StringBuilder();
             foreach (var s in belt.Slots) sig.Append(s).Append(',');
-            sig.Append(g.Level("laser") > 0).Append(ToolBelt.WandKeyForLevel());       // the picture changes with these upgrades
+            sig.Append(g.Level("laser")).Append(',').Append(g.Level("vacuum_up")).Append(',').Append(ToolBelt.WandKeyForLevel());   // the pictures change with these upgrades
             if (sig.ToString() != hotbarSig) { hotbarSig = sig.ToString(); RebuildHotbar(); }
             for (int i = 0; i < hotbarSlots.Count && i < belt.Slots.Count; i++)
             {

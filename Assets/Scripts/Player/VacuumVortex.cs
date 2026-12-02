@@ -9,13 +9,13 @@ namespace MarsBloom
     {
         struct Mote { public float t, ang, speed, size, radius; public Color color; }
 
-        const int Max = 320;
+        const int Max = 900;
         readonly Mote[] motes = new Mote[Max];
         int count;
         ParticleSystem ps;
         ParticleSystem.Particle[] buf = new ParticleSystem.Particle[Max];
-        LineRenderer[] ribbons;
-        float spawnAcc, power, spin;
+        LineRenderer[] ribbons, rings;
+        float spawnAcc, power, spin, ringPhase;
 
         public static VacuumVortex Create()
         {
@@ -29,7 +29,7 @@ namespace MarsBloom
             var sz = v.ps.sizeOverLifetime; sz.enabled = false;
             Art.NoShadows(go);
 
-            v.ribbons = new LineRenderer[5];
+            v.ribbons = new LineRenderer[7];
             for (int i = 0; i < v.ribbons.Length; i++)
             {
                 var lr = new GameObject("Ribbon").AddComponent<LineRenderer>();
@@ -47,10 +47,48 @@ namespace MarsBloom
                 lr.widthCurve = new AnimationCurve(new Keyframe(0f, 0.03f), new Keyframe(0.5f, 0.16f), new Keyframe(1f, 0.42f));
                 v.ribbons[i] = lr;
             }
+            // the turbines' pulses of air: rings drawn into the nozzle, faster and more of them with each turbine
+            v.rings = new LineRenderer[4];
+            for (int i = 0; i < v.rings.Length; i++)
+            {
+                var lr = new GameObject("Pulse").AddComponent<LineRenderer>();
+                lr.transform.SetParent(go.transform, false);
+                lr.sharedMaterial = RingMaterial();
+                lr.positionCount = 48;
+                lr.loop = true;
+                lr.useWorldSpace = true;
+                lr.numCornerVertices = 2;
+                lr.alignment = LineAlignment.View;
+                lr.textureMode = LineTextureMode.Stretch;
+                lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                lr.enabled = false;
+                v.rings[i] = lr;
+            }
             return v;
         }
 
-        static Material ribbonMat;
+        static Material ribbonMat, ringMat;
+
+        /// The same soft band without the fades at its ends (for the closed rings).
+        static Material RingMaterial()
+        {
+            if (ringMat) return ringMat;
+            const int W = 8, H = 64;
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color[W * H];
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float v = (y + 0.5f) / H * 2f - 1f;
+                    px[y * W + x] = new Color(1f, 1f, 1f, Mathf.Pow(Mathf.Clamp01(1f - v * v), 1.6f));
+                }
+            tex.SetPixels(px);
+            tex.Apply(true);
+            ringMat = new Material(Art.A.particleMaterial) { name = "VacuumPulse" };
+            if (ringMat.HasProperty("_BaseMap")) ringMat.SetTexture("_BaseMap", tex);
+            if (ringMat.HasProperty("_MainTex")) ringMat.SetTexture("_MainTex", tex);
+            return ringMat;
+        }
 
         /// Particle material with a texture that is opaque along the middle of the band and fades to nothing at
         /// both edges (v across the band): no hard, stair-stepped edges.
@@ -77,11 +115,15 @@ namespace MarsBloom
         }
 
         /// Call every frame. `from` = where the vortex starts (gas cloud or a point in front of the nozzle).
-        public void Tick(bool active, Vector3 nozzle, Vector3 from, float mouthRadius, Color gas, bool hasTarget)
+        /// `tier` = the turbine (0 = the first vacuum, 1-3 = turbines I-III): more motes, drawn in faster and whirling
+        /// harder, more wind ribbons, and from turbine I on, pulses of air rings rushing into the nozzle.
+        public void Tick(bool active, Vector3 nozzle, Vector3 from, float mouthRadius, Color gas, bool hasTarget, int tier = 0)
         {
             float dt = Time.deltaTime;
+            tier = Mathf.Clamp(tier, 0, 3);
+            float boost = 1f + 0.7f * tier;
             power = Mathf.MoveTowards(power, active ? 1f : 0f, dt * (active ? 3f : 2f));
-            spin += dt * (8f + 6f * power);
+            spin += dt * (8f + 6f * power) * (1f + 0.35f * tier);
 
             Vector3 axis = nozzle - from;
             float len = axis.magnitude;
@@ -93,7 +135,7 @@ namespace MarsBloom
             // spawn motes at the wide mouth of the funnel
             if (active)
             {
-                spawnAcc += dt * (hasTarget ? 300f : 200f);
+                spawnAcc += dt * (hasTarget ? 300f : 200f) * boost;
                 while (spawnAcc >= 1f && count < Max)
                 {
                     spawnAcc -= 1f;
@@ -102,8 +144,8 @@ namespace MarsBloom
                     {
                         t = Random.Range(0f, 0.15f),
                         ang = Random.Range(0f, Mathf.PI * 2f),
-                        speed = Random.Range(0.55f, 0.9f) * (hasTarget ? 12f : 5f) / Mathf.Max(1f, len),
-                        size = dust ? Random.Range(0.03f, 0.08f) : Random.Range(0.15f, 0.45f) * Mathf.Clamp(mouthRadius * 0.5f, 0.5f, 2f),
+                        speed = Random.Range(0.55f, 0.9f) * (hasTarget ? 12f : 5f) * (1f + 0.4f * tier) / Mathf.Max(1f, len),
+                        size = dust ? Random.Range(0.03f, 0.08f) * (1f + 0.25f * tier) : Random.Range(0.15f, 0.45f) * Mathf.Clamp(mouthRadius * 0.5f, 0.5f, 2f),
                         radius = Random.Range(0.7f, 1.15f),
                         color = dust ? new Color(0.8f, 0.6f, 0.45f, 0.7f) : new Color(gas.r, gas.g, gas.b, Random.Range(0.35f, 0.6f)),
                     };
@@ -117,7 +159,7 @@ namespace MarsBloom
                 var m = motes[i];
                 // accelerate and whirl faster as they near the nozzle, like water down a drain
                 m.t += m.speed * dt * (0.4f + 2.2f * m.t) * (active ? 1f : 1.6f);
-                m.ang += dt * (5f + 26f * m.t * m.t);
+                m.ang += dt * (5f + 26f * m.t * m.t) * (1f + 0.3f * tier);
                 if (m.t >= 1f) continue;
                 motes[n++] = m;
             }
@@ -140,12 +182,14 @@ namespace MarsBloom
             }
             ps.SetParticles(buf, count);
 
-            // twisting wind ribbons
+            // twisting wind ribbons: 3 on the first vacuum, up to 7 on turbine III, wider
+            int shown = Mathf.Min(ribbons.Length, 3 + tier + (tier >= 3 ? 1 : 0));
             for (int k = 0; k < ribbons.Length; k++)
             {
                 var lr = ribbons[k];
-                lr.enabled = power > 0.02f;
+                lr.enabled = power > 0.02f && k < shown;
                 if (!lr.enabled) continue;
+                lr.widthMultiplier = 0.75f + 0.25f * tier;
                 int pc = lr.positionCount;
                 for (int j = 0; j < pc; j++)
                 {
@@ -154,11 +198,37 @@ namespace MarsBloom
                     float r = mouthRadius * 0.95f * Mathf.Pow(t, 1.15f) + 0.03f;
                     lr.SetPosition(j, Vector3.Lerp(nozzle, from, t * power) + (u * Mathf.Cos(a) + w * Mathf.Sin(a)) * r);
                 }
-                float alpha = 0.38f * power;
+                float alpha = (0.3f + 0.06f * tier) * power;
                 var g = new Gradient();
                 g.SetKeys(new[] { new GradientColorKey(new Color(0.95f, 0.97f, 1f), 0f), new GradientColorKey(hasTarget ? gas : new Color(0.9f, 0.75f, 0.6f), 1f) },
                     new[] { new GradientAlphaKey(alpha, 0f), new GradientAlphaKey(alpha * 0.8f, 0.6f), new GradientAlphaKey(0f, 1f) });
                 lr.colorGradient = g;
+            }
+
+            // pulses of air (turbines only): rings drawn from the funnel's mouth into the nozzle, speeding up and
+            // shrinking as they go, 1 / 2 / 4 at a time
+            int nr = tier <= 0 ? 0 : tier == 1 ? 1 : tier == 2 ? 2 : 4;
+            ringPhase += dt * (0.7f + 0.3f * tier) * (0.3f + 0.7f * power);
+            for (int k = 0; k < rings.Length; k++)
+            {
+                var lr = rings[k];
+                lr.enabled = power > 0.05f && k < nr;
+                if (!lr.enabled) continue;
+                float t = Mathf.Repeat(ringPhase + k / (float)nr, 1f);       // 0 = the mouth, 1 = the nozzle
+                float tt = t * t;
+                Vector3 c = Vector3.Lerp(Vector3.Lerp(nozzle, from, power), nozzle, tt);
+                float r = mouthRadius * 1.05f * Mathf.Pow(1f - tt, 1.2f) + 0.04f;
+                int pc = lr.positionCount;
+                for (int j = 0; j < pc; j++)
+                {
+                    float a = j * Mathf.PI * 2f / pc + spin * 0.5f;
+                    float wob = 1f + 0.05f * Mathf.Sin(a * 3f + spin * 2f);
+                    lr.SetPosition(j, c + (u * Mathf.Cos(a) + w * Mathf.Sin(a)) * r * wob);
+                }
+                lr.widthMultiplier = (0.05f + 0.025f * tier) * Mathf.Lerp(1.4f, 0.5f, tt);
+                var rc = hasTarget ? Color.Lerp(new Color(0.95f, 0.97f, 1f), gas, 0.5f) : new Color(0.95f, 0.9f, 0.85f);
+                rc.a = (0.16f + 0.05f * tier) * power * Mathf.Sin(Mathf.PI * t);
+                lr.startColor = lr.endColor = rc;
             }
         }
     }

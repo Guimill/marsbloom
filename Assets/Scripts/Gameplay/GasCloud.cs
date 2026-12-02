@@ -87,13 +87,14 @@ namespace MarsBloom
         {
             if (cleared) return;
             amount -= rate * Time.deltaTime;
+            float pull = 9f + rate * 80f;
             ps.Emit(new ParticleSystem.EmitParams
             {
                 position = at + Random.insideUnitSphere * 1.5f,
-                velocity = (nozzle - at).normalized * 12f,
-                startLifetime = Mathf.Clamp(Vector3.Distance(nozzle, at) / 12f, 0.3f, 1.2f),
+                velocity = (nozzle - at).normalized * pull,
+                startLifetime = Mathf.Clamp(Vector3.Distance(nozzle, at) / pull, 0.3f, 1.2f),
                 startSize = 1.2f,
-            }, 2);
+            }, Mathf.Clamp(Mathf.RoundToInt(rate * 45f), 1, 6));
             if (amount > 0f) return;
             cleared = true;
 

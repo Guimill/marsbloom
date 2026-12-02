@@ -508,16 +508,20 @@ namespace MarsBloom
 
             bool use = Input.GetMouseButton(0);
             fanSpin = Mathf.MoveTowards(fanSpin, use ? 1f : 0.05f, Time.deltaTime * (use ? 2.5f : 0.7f));
-            if (vacFan) vacFan.Rotate(0f, 0f, fanSpin * 1500f * Time.deltaTime, Space.Self);
+            // each turbine sucks visibly harder: a longer, wider, faster whirl, a fan spinning faster, the tool
+            // shaking more in the hand, the ground's dust drawn up, a louder, higher whine
+            int tier = Mathf.Clamp(lvl, 0, 3);
+            float funnel = 2.5f + 2.2f * tier, wide = 0.8f + 0.25f * tier, rattle = 1f + 0.45f * tier;
+            if (vacFan) vacFan.Rotate(0f, 0f, fanSpin * (1100f + 400f * tier) * Time.deltaTime, Space.Self);
             var em = vacuumFx.emission;
-            em.rateOverTime = use ? 40f : 0f;
-            vacuumTool.localPosition = VacPos + (use ? Random.insideUnitSphere * (target ? 0.007f : 0.003f) : Vector3.zero);
-            vacuumTool.localRotation = use ? Quaternion.Euler(-2f, 0f, Mathf.Sin(Time.time * 40f) * (target ? 2.5f : 0.7f)) : Quaternion.identity;
+            em.rateOverTime = use ? 25f + 20f * tier : 0f;
+            vacuumTool.localPosition = VacPos + (use ? Random.insideUnitSphere * (target ? 0.007f : 0.003f) * rattle : Vector3.zero);
+            vacuumTool.localRotation = use ? Quaternion.Euler(-2f - 0.6f * tier, 0f, Mathf.Sin(Time.time * (40f + 8f * tier)) * (target ? 2.5f : 0.7f) * rattle) : Quaternion.identity;
             {
                 // the whirl always goes straight ahead from the nozzle (it does not bend towards a cloud)
                 Vector3 nz = vacuumTool.TransformPoint(vacNozzle);
-                Vector3 from = nz + f * 3f;
-                float mouth = target ? 2.2f : 1.5f;
+                Vector3 from = nz + f * funnel;
+                float mouth = (target ? 2.2f : 1.5f) * wide;
                 Color gas = target && target.monoxide ? new Color(0.62f, 0.72f, 0.5f) : new Color(0.5f, 0.48f, 0.5f);
                 // no gas cloud in the beam: the vacuum digs a path through the dust storm (fog of war)
                 bool dust = !target && DustFog.I && (use ? DustFog.I.Suck(cam.transform.position, cam.transform.forward, 22f + 10f * lvl, Time.deltaTime)
@@ -525,14 +529,21 @@ namespace MarsBloom
                 if (dust)
                 {
                     gas = new Color(0.62f, 0.42f, 0.3f);
-                    mouth = 2.2f;
+                    mouth = 2.2f * wide;
                     PlacementHint = "Tempête de poussière — [clic gauche maintenu] aspire-la pour t'ouvrir un chemin (il se referme lentement)";
                 }
-                vortex.Tick(use, nz, from, mouth, gas, target || (dust && use));
+                vortex.Tick(use, nz, from, mouth, gas, target || (dust && use), tier);
                 if (suckLoop)
                 {
-                    suckLoop.volume = Mathf.MoveTowards(suckLoop.volume, use ? (target ? 0.5f : 0.3f) : 0f, Time.deltaTime * 4f);
-                    suckLoop.pitch = Mathf.MoveTowards(suckLoop.pitch, use ? (target ? 1.25f : 1f) : 0.7f, Time.deltaTime * 1.5f);
+                    suckLoop.volume = Mathf.MoveTowards(suckLoop.volume, use ? (target ? 0.5f : 0.3f) * (0.85f + 0.12f * tier) : 0f, Time.deltaTime * 4f);
+                    suckLoop.pitch = Mathf.MoveTowards(suckLoop.pitch, use ? (target ? 1.25f : 1f) * (0.88f + 0.1f * tier) : 0.7f, Time.deltaTime * 1.5f);
+                }
+                // the turbines draw up the ground's dust where the whirl touches it (aim at your feet)
+                if (use && !target && tier >= 1 && Random.value < Time.deltaTime * 9f * tier
+                    && Physics.Raycast(o, f, out var gh, funnel + 1.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    Vector3 at = gh.point + gh.normal * 0.08f + Random.insideUnitSphere * 0.25f * tier;
+                    Juice.Puff(at, (nz - at).normalized, new Color(0.72f, 0.5f, 0.36f, 0.6f), 1 + tier, 2f + 2.5f * tier);
                 }
             }
             if (use && target)
@@ -542,12 +553,12 @@ namespace MarsBloom
                 // aiming at the dense heart of the cloud draws more
                 float rate = (0.016f + 0.03f * lvl) * Mathf.Lerp(0.4f, 1.2f, centre) * Game.ModK("mod_vacuum_power", 0.15f);
                 target.Suck(rate, nozzle, hitAt);
-                if (Random.value < Time.deltaTime * 30f)
+                if (Random.value < Time.deltaTime * (20f + 14f * tier))
                 {
-                    Vector3 from = Vector3.Lerp(hitAt, nozzle, Random.Range(0.2f, 0.8f)) + Random.insideUnitSphere * 0.5f;
-                    Juice.Puff(from, (nozzle - from).normalized, new Color(0.7f, 0.72f, 0.65f, 0.45f), 1, 8f);
+                    Vector3 from = Vector3.Lerp(hitAt, nozzle, Random.Range(0.2f, 0.8f)) + Random.insideUnitSphere * 0.5f * wide;
+                    Juice.Puff(from, (nozzle - from).normalized, new Color(0.7f, 0.72f, 0.65f, 0.45f), 1 + tier / 2, 6f + 3f * tier);
                 }
-                Juice.Shake(0.008f, 0.08f);
+                Juice.Shake(0.006f + 0.004f * tier, 0.08f);
             }
             if (use)
             {

@@ -108,20 +108,21 @@ namespace MarsBloom
         }
 
         static Material textMat;
-        static void Label(Transform parent, string text, Vector3 local, Color c)
+        /// A name written on a console (lying on the water station's sloping console unless a rotation is given).
+        public static void Label(Transform parent, string text, Vector3 local, Color c, Quaternion? rot = null, float size = 0.011f)
         {
             if (!textMat) textMat = new Material(Art.A.worldTextMaterial) { mainTexture = UI.Font.material.mainTexture };
             var go = new GameObject("Label_" + text);
             go.transform.SetParent(parent, false);
             go.transform.localPosition = local;
-            go.transform.localRotation = Quaternion.Euler(-30f, 0f, 0f);       // lying on the sloping console
+            go.transform.localRotation = rot ?? Quaternion.Euler(-30f, 0f, 0f);       // lying on the sloping console
             var tm = go.AddComponent<TextMesh>();
             tm.text = text;
             tm.font = UI.Font;
             tm.GetComponent<MeshRenderer>().sharedMaterial = textMat;
             tm.fontSize = 64;
             tm.fontStyle = FontStyle.Bold;
-            tm.characterSize = 0.011f;
+            tm.characterSize = size;
             tm.anchor = TextAnchor.MiddleCenter;
             tm.color = c;
         }
@@ -197,14 +198,25 @@ namespace MarsBloom
         public float HoldDuration => 0f;
         public void Interact() { if (station && !pressing) StartCoroutine(Press()); }
 
-        /// The press: the cap goes down into its collar (squashed a little, lighting up), the station does its work
-        /// as it bottoms out, it stays down a moment, then springs back up with a little wobble.
         System.Collections.IEnumerator Press()
         {
             pressing = true;
-            var r = GetComponent<Renderer>();
-            Vector3 home = transform.localPosition, size = transform.localScale;
-            Vector3 dir = transform.localRotation * Vector3.down;
+            yield return PushButton.Press(transform, idle, lit, color, () => { if (station) station.Process(ergols); });
+            pressing = false;
+        }
+
+        void OnDisable() { pressing = false; }
+    }
+
+    /// The press of a big lit pushbutton: the cap goes down into its collar (squashed a little, lighting up), the
+    /// machine does its work as it bottoms out, it stays down a moment, then springs back up with a little wobble.
+    public static class PushButton
+    {
+        public static System.Collections.IEnumerator Press(Transform b, Material idle, Material lit, Color color, System.Action atBottom)
+        {
+            var r = b.GetComponent<Renderer>();
+            Vector3 home = b.localPosition, size = b.localScale;
+            Vector3 dir = b.localRotation * Vector3.down;
             const float travel = 0.028f, down = 0.07f, hold = 0.12f, back = 0.4f;
             Sfx.Play(Sfx.Click, 0.5f, 0.05f);
             if (r && lit) r.sharedMaterial = lit;
@@ -212,32 +224,29 @@ namespace MarsBloom
             {
                 float k = t / down;
                 k = k * k * (3f - 2f * k);
-                transform.localPosition = home + dir * travel * k;
-                transform.localScale = new Vector3(size.x * (1f + 0.07f * k), size.y * (1f - 0.25f * k), size.z * (1f + 0.07f * k));
+                b.localPosition = home + dir * travel * k;
+                b.localScale = new Vector3(size.x * (1f + 0.07f * k), size.y * (1f - 0.25f * k), size.z * (1f + 0.07f * k));
                 yield return null;
             }
-            transform.localPosition = home + dir * travel;
-            Juice.Flash(transform.position, color, 1.2f, 0.15f);
+            b.localPosition = home + dir * travel;
+            Juice.Flash(b.position, color, 1.2f, 0.15f);
             Sfx.Play(Sfx.Clink, 0.25f, 0.1f);
-            if (station) station.Process(ergols);
+            atBottom?.Invoke();
             yield return new WaitForSeconds(hold);
             Sfx.Play(Sfx.Click, 0.3f, 0.12f);
             for (float t = 0f; t < back; t += Time.deltaTime)
             {
                 // springs back past its rest, then settles
                 float off = travel * Mathf.Exp(-t * 9f) * Mathf.Cos(t * 24f);
-                transform.localPosition = home + dir * off;
+                b.localPosition = home + dir * off;
                 float sq = Mathf.Clamp(off / travel, -0.3f, 1f);
-                transform.localScale = new Vector3(size.x * (1f + 0.07f * sq), size.y * (1f - 0.25f * sq), size.z * (1f + 0.07f * sq));
+                b.localScale = new Vector3(size.x * (1f + 0.07f * sq), size.y * (1f - 0.25f * sq), size.z * (1f + 0.07f * sq));
                 if (t > 0.15f && r && idle) r.sharedMaterial = idle;
                 yield return null;
             }
-            transform.localPosition = home;
-            transform.localScale = size;
+            b.localPosition = home;
+            b.localScale = size;
             if (r && idle) r.sharedMaterial = idle;
-            pressing = false;
         }
-
-        void OnDisable() { pressing = false; }
     }
 }

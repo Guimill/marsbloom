@@ -197,9 +197,17 @@ namespace MarsBloom
         }
     }
 
-    /// The hatch's button outside, on a post beside the foot of the ramp: open it from outside (or shut it).
+    /// The hatch's button outside, on the hull just beside the ramp: one big orange pushbutton in a guarded well
+    /// (a press opens the hatch, or shuts it), a status lamp over it: red shut, green open, amber blinking while it moves.
     public class HatchButton : MonoBehaviour, IInteractable
     {
+        public Transform cap;
+        public Material idle, lit;
+        public Renderer lamp;
+        bool pressing;
+        static Material lampShut, lampOpen, lampMove, lampOff;
+        public static readonly Color Col = new Color(1f, 0.5f, 0.15f);
+
         public string Prompt
         {
             get
@@ -215,9 +223,37 @@ namespace MarsBloom
         public void Interact()
         {
             var h = ShipHatch.I;
-            if (!h || h.Moving) return;
-            Sfx.Play(Sfx.Click, 0.5f, 0.05f);
-            if (h.Closed) h.Open(); else h.Close();
+            if (!h || h.Moving || pressing || !cap) return;
+            StartCoroutine(Run());
+        }
+
+        System.Collections.IEnumerator Run()
+        {
+            pressing = true;
+            yield return PushButton.Press(cap, idle, lit, Col, () =>
+            {
+                var h = ShipHatch.I;
+                if (!h || h.Moving) return;
+                if (h.Closed) h.Open(); else h.Close();
+            });
+            pressing = false;
+        }
+
+        void OnDisable() { pressing = false; }
+
+        void Update()
+        {
+            if (!lamp) return;
+            if (!lampShut)
+            {
+                lampShut = Art.Emissive(new Color(1f, 0.25f, 0.2f), new Color(3f, 0.4f, 0.3f));
+                lampOpen = Art.Emissive(new Color(0.35f, 1f, 0.45f), new Color(0.5f, 3f, 0.8f));
+                lampMove = Art.Emissive(new Color(1f, 0.7f, 0.2f), new Color(3.2f, 1.9f, 0.4f));
+                lampOff = Art.Lit(new Color(0.2f, 0.18f, 0.17f), 0.8f);
+            }
+            var h = ShipHatch.I;
+            var m = !h ? lampOff : h.Moving ? (Mathf.Repeat(Time.time, 0.5f) < 0.25f ? lampMove : lampOff) : h.Closed ? lampShut : lampOpen;
+            if (lamp.sharedMaterial != m) lamp.sharedMaterial = m;
         }
     }
 
@@ -266,29 +302,61 @@ namespace MarsBloom
         public const float CeilingY = 9.4f;     // the ramp (6.25 m) folds up against the door without sticking out
         public const float DoorAngle = 180f;    // the door faces -Z (towards the spawn)
 
-        /// The hatch's button outside: a short post beside the foot of the ramp, a sloping head with one big orange
-        /// button in a hazard-striped frame (one press opens the hatch, or shuts it).
+        /// The hatch's button outside, on the hull just right of the ramp (seen from its foot), on the belly ring at
+        /// hand height from the ground: a white box on a shaded backplate, one big orange pushbutton sunk in a well
+        /// with a bronze guard ring (no bumping it by accident), a status lamp and the word SAS over it, a hazard band
+        /// on top; its cable climbs from the box into the hull. Story details: a bolt missing from the backplate, a
+        /// scratch across the box, the cable clamp knocked askew.
         static void BuildHatchButton(Transform root)
         {
-            var t = new GameObject("HatchButtonPost").transform;
+            const float ang = DoorAngle - 24f;
+            var q = Quaternion.Euler(0f, ang, 0f);
+            var t = new GameObject("HatchButtonPanel").transform;
             t.SetParent(root, false);
-            t.localPosition = new Vector3(1.9f, 0f, -(Radius + 5.4f));
-            t.localRotation = Quaternion.Euler(0f, 180f, 0f);                    // its face (-Z) towards whoever comes up the ramp
-            var s = new Sdf(0.012f);
-            s.Cyl(Toy.Dark, new Vector3(0f, 0.04f, 0f), 0.2f, 0.08f, 0.02f);
-            s.Rod(Toy.White, new Vector3(0f, 0.05f, 0f), new Vector3(0f, 1.0f, 0f), 0.055f, 0.045f, 0.02f);
-            s.Box(Toy.White, new Vector3(0f, 1.1f, -0.02f), new Vector3(0.26f, 0.2f, 0.14f), 0.03f, new Vector3(-25f, 0f, 0f), 0.02f);
-            s.CutBox(new Vector3(0f, 1.12f, -0.08f), new Vector3(0.17f, 0.12f, 0.06f), 0.015f, new Vector3(-25f, 0f, 0f), 0f, Toy.Dark);
-            s.PaintBox(Toy.Orange, new Vector3(0f, 0.6f, 0f), new Vector3(0.2f, 0.08f, 0.2f));
-            s.PaintBox(Toy.Orange, new Vector3(0f, 0.8f, 0f), new Vector3(0.2f, 0.08f, 0.2f));
-            s.BuildAsync("Sdf_HatchPost", t, "hatch_post");
-            var btn = Art.Prim(PrimitiveType.Cylinder, "HatchButton", t, Toy.Glow(new Color(1f, 0.5f, 0.15f), 1.6f),
-                new Vector3(0f, 1.125f, -0.07f), new Vector3(0.11f, 0.025f, 0.11f), false, Quaternion.Euler(-115f, 0f, 0f));
-            Art.NoShadows(btn);
+            t.localPosition = q * Vector3.forward * (Radius + 0.1f);          // on the belly ring's skin
+            t.localRotation = q * Quaternion.Euler(0f, 180f, 0f);               // its face (-Z) looks out, away from the hull
+            const float y = 2.02f, well = 1.95f;
+            var s = new Sdf(0.007f);
+            // adds: the backplate on the hull, the box, the cable gland, the cable up into the hull wall, its clamp
+            s.Box(Toy.Shade, new Vector3(0f, y, -0.01f), new Vector3(0.5f, 0.64f, 0.05f), 0.02f);
+            s.Box(Toy.White, new Vector3(0f, y, -0.07f), new Vector3(0.36f, 0.54f, 0.1f), 0.035f, default, 0.015f);
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sy = -1; sy <= 1; sy += 2)
+                    if (!(sx > 0 && sy < 0)) s.Ball(Toy.Steel, new Vector3(sx * 0.215f, y + sy * 0.29f, -0.036f), 0.014f, 0.003f);
+            s.Cyl(Toy.Steel, new Vector3(0.09f, 2.3f, -0.07f), 0.026f, 0.04f, 0.006f, default, 0.008f);
+            s.Rod(Toy.Dark, new Vector3(0.09f, 2.3f, -0.07f), new Vector3(0.09f, 2.82f, -0.125f), 0.017f, 0.017f, 0.006f);
+            s.Cyl(Toy.Steel, new Vector3(0.09f, 2.82f, -0.112f), 0.03f, 0.03f, 0.006f, new Vector3(90f, 0f, 0f), 0.006f);
+            s.Box(Toy.Dark, new Vector3(0.09f, 2.5f, -0.08f), new Vector3(0.065f, 0.022f, 0.07f), 0.006f, new Vector3(0f, 0f, 9f), 0.004f);
+            // cuts: the button's well, the vent slots under it, the missing bolt's hole, the scratch
+            s.CutBox(new Vector3(0f, well, -0.125f), new Vector3(0.22f, 0.22f, 0.07f), 0.025f, default, 0f, Toy.Shade);
+            for (int k = -1; k <= 1; k++)
+                s.CutBox(new Vector3(k * 0.08f, 1.79f, -0.122f), new Vector3(0.06f, 0.012f, 0.03f), 0.005f, default, 0f, Toy.Shade);
+            s.CutBall(new Vector3(0.215f, y - 0.29f, -0.036f), 0.011f, 0f, Toy.Dark);
+            s.CutRod(new Vector3(0.07f, 1.82f, -0.121f), new Vector3(0.17f, 1.9f, -0.121f), 0.007f, 0.006f, 0f, Toy.Shade);
+            // the guard ring round the button, at the bottom of the well
+            s.Torus(Toy.Bronze, new Vector3(0f, well, -0.095f), 0.072f, 0.012f, new Vector3(90f, 0f, 0f), 0.006f);
+            // paints: the hazard band along the top (orange, slanted dark stripes)
+            s.PaintBox(Toy.Orange, new Vector3(0f, 2.245f, -0.12f), new Vector3(0.4f, 0.06f, 0.06f));
+            for (int k = -3; k <= 3; k++)
+                s.PaintBox(Toy.Dark, new Vector3(k * 0.055f, 2.245f, -0.12f), new Vector3(0.02f, 0.064f, 0.06f), new Vector3(0f, 0f, 35f));
+            s.BuildAsync("Sdf_HatchButtonPanel", t, "hatch_panel");
+
+            // the button: its own object to press, sinking into a rubber collar
+            var idle = Art.Emissive(HatchButton.Col, HatchButton.Col * 1.8f);
+            var face = Quaternion.Euler(-90f, 0f, 0f);                         // its axis out of the face (-Z)
+            var cap = Art.Prim(PrimitiveType.Cylinder, "HatchButton", t, idle, new Vector3(0f, well, -0.106f), new Vector3(0.11f, 0.022f, 0.11f), false, face);
+            var collar = Art.Prim(PrimitiveType.Cylinder, "ButtonCollar", t, Toy.Rubber, new Vector3(0f, well, -0.093f), new Vector3(0.13f, 0.008f, 0.13f), false, face);
+            var lamp = Art.Prim(PrimitiveType.Sphere, "HatchLamp", t, Toy.Dark, new Vector3(-0.1f, 2.14f, -0.122f), new Vector3(0.032f, 0.032f, 0.02f), false);
+            foreach (var g in new[] { cap, collar, lamp }) Art.NoShadows(g);
+            WaterStation.Label(t, "SAS", new Vector3(0.05f, 2.14f, -0.123f), HatchButton.Col, Quaternion.identity, 0.009f);
             var col = t.gameObject.AddComponent<BoxCollider>();
-            col.center = new Vector3(0f, 0.6f, 0f);
-            col.size = new Vector3(0.35f, 1.25f, 0.3f);
-            t.gameObject.AddComponent<HatchButton>();
+            col.center = new Vector3(0f, y, -0.07f);
+            col.size = new Vector3(0.5f, 0.66f, 0.16f);
+            var hb = t.gameObject.AddComponent<HatchButton>();
+            hb.cap = cap.transform;
+            hb.idle = idle;
+            hb.lit = Art.Emissive(Color.Lerp(HatchButton.Col, Color.white, 0.35f), HatchButton.Col * 7f);
+            hb.lamp = lamp.GetComponent<Renderer>();
         }
 
         public static void Build(Vector3 pos, Transform parent)
