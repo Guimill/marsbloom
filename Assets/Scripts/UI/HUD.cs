@@ -28,6 +28,10 @@ namespace MarsBloom
         Text creditsText, subsText;
         Text contractsText, statusText;
         Transform hotbar;
+        CanvasGroup hotbarGroup;
+        Text stowedText;
+        float hotbarK = 1f, insideSince = -99f;
+        bool wasInside;
         string hotbarSig;
         // the texts that change slowly are rebuilt ten times a second (not every frame: no garbage, the same look)
         float nextText;
@@ -167,6 +171,15 @@ namespace MarsBloom
             r.Place(new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(1000, 112));
             UI.HList(r, 12, TextAnchor.LowerCenter);
             hotbar = r;
+            hotbarGroup = r.gameObject.AddComponent<CanvasGroup>();
+            hotbarGroup.blocksRaycasts = false;
+            hotbarGroup.interactable = false;
+            // inside the lander the tools stay stowed: the cards slide down and fade, and this says why
+            stowedText = UI.Label(root, L.T("OUTILS RANGÉS  ·  PAS D'OUTILS DANS LE VAISSEAU", "TOOLS STOWED  ·  NO TOOLS INSIDE THE LANDER"),
+                14, new Color(1f, 0.78f, 0.5f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            stowedText.font = Codex.Mono;
+            stowedText.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 86f), new Vector2(700f, 22f));
+            stowedText.color = new Color(1f, 0.78f, 0.5f, 0f);
         }
 
         void RebuildHotbar()
@@ -560,6 +573,17 @@ namespace MarsBloom
                 string sigNow = sig.ToString();
                 if (sigNow != hotbarSig) { hotbarSig = sigNow; RebuildHotbar(); }
             }
+            // in the lander's cabin: no tools, so no tool cards (they slide down and fade out; a line says why
+            // for a few seconds after coming in)
+            bool inside = ShipInterior.I && ShipInterior.I.Inside;
+            if (inside && !wasInside) insideSince = Time.time;
+            wasInside = inside;
+            hotbarK = Mathf.MoveTowards(hotbarK, inside ? 0f : 1f, Time.unscaledDeltaTime * 4f);
+            hotbarGroup.alpha = hotbarK;
+            ((RectTransform)hotbar).anchoredPosition = new Vector2(0f, 40f - 60f * (1f - hotbarK) * (1f - hotbarK));
+            float stowed = inside ? Mathf.Clamp01((Time.time - insideSince) / 0.4f) * Mathf.Clamp01(1f - (Time.time - insideSince - 4f) / 1.2f) : 0f;
+            var sc = stowedText.color;
+            if (!Mathf.Approximately(sc.a, stowed)) stowedText.color = new Color(sc.r, sc.g, sc.b, stowed);
             for (int i = 0; i < hotbarSlots.Count && i < belt.Slots.Count; i++)
             {
                 string id = belt.Slots[i];

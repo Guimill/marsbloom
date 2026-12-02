@@ -673,6 +673,7 @@ namespace MarsBloom
             UI.VList(list, 6f, new RectOffset(0, 0, 0, 12));
             list.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             sr.content = list; sr.viewport = view; sr.horizontal = false; sr.scrollSensitivity = 40f; sr.movementType = ScrollRect.MovementType.Clamped;
+            ScrollHints.Add(sr);
             return list;
         }
 

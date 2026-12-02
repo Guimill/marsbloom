@@ -270,6 +270,7 @@ namespace MarsBloom
             sr.horizontal = false;
             sr.movementType = ScrollRect.MovementType.Clamped;
             sr.scrollSensitivity = 40f;
+            ScrollHints.Add(sr);
             return content;
         }
 
