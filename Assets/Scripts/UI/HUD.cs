@@ -43,6 +43,14 @@ namespace MarsBloom
         Text suitHead, suitStatus, suitPct, suitUnit, suitLine;
         Image[] suitSegs;
         const int SuitSegs = 20;
+        // the mining tank (under the crosshair while aiming at ice, mining or emptying; it fades away after)
+        CanvasGroup tankGroup;
+        Outline tankEdge;
+        Text tankHead, tankStatus, tankLitres, tankGainText, tankChain;
+        Image[] tankSegs;
+        const int TankSegs = 20;
+        float tankLast = -1f, tankShown, tankFillAt = -99f, tankDrainAt = -99f, tankGain, tankGainAt = -99f;
+        static readonly Color IceBlue = new Color(0.55f, 0.88f, 1f);
         Transform feed;
         readonly List<(Text t, float time)> feedItems = new List<(Text, float)>();
         CanvasGroup bannerGroup;
@@ -207,6 +215,7 @@ namespace MarsBloom
             scanner.rectTransform.Place(new Vector2(0, 0), new Vector2(58, 196), new Vector2(250, 40));
 
             BuildSuitGauge();
+            BuildMiningTank();
 
             hint = UI.Label(root, "", 16, UI.Dim, TextAnchor.LowerCenter);      // (the keys are listed in the pause menu)
             hint.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 2), new Vector2(1400, 22));
@@ -262,6 +271,113 @@ namespace MarsBloom
             suitLine.rectTransform.Place(new Vector2(0f, 1f), new Vector2(128f, -80f), new Vector2(268f, 30f));
             suitPanel = suitBg.gameObject;
             suitPanel.SetActive(false);
+        }
+
+        /// Under the crosshair: the suit's mining tank, so that mining reads as what it is - the ice melts into the
+        /// tank, the tank goes to the lander's hopper, the station makes propellant of it. Its litres, a segmented
+        /// bar, the litres just gained, and that chain with the current link lit. Only there while it matters.
+        void BuildMiningTank()
+        {
+            var bg = UI.Panel(root, "MiningTank", new Color(0.03f, 0.06f, 0.08f, 0.74f));
+            bg.sprite = null;
+            bg.raycastTarget = false;
+            bg.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, -150f), new Vector2(440f, 108f));
+            tankEdge = bg.gameObject.AddComponent<Outline>();
+            tankEdge.effectColor = new Color(IceBlue.r, IceBlue.g, IceBlue.b, 0.4f);
+            tankEdge.effectDistance = new Vector2(1f, -1f);
+            Codex.Brackets(bg.transform, 14f);
+            tankGroup = bg.gameObject.AddComponent<CanvasGroup>();
+            tankGroup.alpha = 0f;
+            tankGroup.blocksRaycasts = false;
+            tankGroup.interactable = false;
+            var t = bg.transform;
+            tankHead = UI.Label(t, L.T("CUVE DE MINAGE", "MINING TANK"), 13, IceBlue, TextAnchor.UpperLeft, FontStyle.Bold);
+            tankHead.font = Codex.Mono;
+            tankHead.rectTransform.Place(new Vector2(0f, 1f), new Vector2(14f, -8f), new Vector2(220f, 18f));
+            tankStatus = UI.Label(t, "", 13, UI.Text, TextAnchor.UpperRight, FontStyle.Bold);
+            tankStatus.font = Codex.Mono;
+            tankStatus.rectTransform.Place(new Vector2(1f, 1f), new Vector2(-14f, -8f), new Vector2(200f, 18f));
+            tankLitres = UI.Label(t, "", 32, IceBlue, TextAnchor.UpperLeft, FontStyle.Bold);
+            tankLitres.rectTransform.Place(new Vector2(0f, 1f), new Vector2(12f, -26f), new Vector2(136f, 42f));
+            tankGainText = UI.Label(t, "", 14, Color.white, TextAnchor.UpperLeft, FontStyle.Bold);
+            tankGainText.font = Codex.Mono;
+            tankGainText.rectTransform.Place(new Vector2(0f, 1f), new Vector2(15f, -70f), new Vector2(130f, 18f));
+            var bar = UI.Rect("Segments", t);
+            bar.Place(new Vector2(0f, 1f), new Vector2(152f, -32f), new Vector2(274f, 26f));
+            tankSegs = new Image[TankSegs];
+            for (int i = 0; i < TankSegs; i++)
+            {
+                var s = UI.Panel(bar, "Seg", Color.white);
+                s.sprite = null;
+                s.raycastTarget = false;
+                s.rectTransform.Place(new Vector2(0f, 1f), new Vector2(i * 13.7f, 0f), new Vector2(10.5f, 26f));
+                tankSegs[i] = s;
+            }
+            tankChain = UI.Label(t, "", 13, UI.Text, TextAnchor.UpperLeft);
+            tankChain.rectTransform.Place(new Vector2(0f, 1f), new Vector2(152f, -62f), new Vector2(278f, 40f));
+        }
+
+        void UpdateMiningTank(Game g, SaveData d)
+        {
+            float now = Time.time, dt = Time.deltaTime, c = d.carried, cap = g.CarryCapacity;
+            if (tankLast < 0f) tankLast = c;
+            float delta = c - tankLast;
+            tankLast = c;
+            if (delta > 0.0001f)
+            {
+                if (now - tankGainAt > 1.5f) tankGain = 0f;
+                tankGain += delta;
+                tankGainAt = tankFillAt = now;
+            }
+            else if (delta < -0.0001f) tankDrainAt = now;
+            bool filling = now - tankFillAt < 0.6f, draining = now - tankDrainAt < 0.6f, full = c > 0f && g.CarryRoom <= 0.01f;
+            bool aiming = now - ToolBelt.AimIceAt < 0.3f;
+            bool show = PlayerMotor.SuitOnline && (aiming || now - tankFillAt < 4f || now - tankDrainAt < 3f);
+            tankShown = Mathf.MoveTowards(tankShown, show ? 1f : 0f, dt * (show ? 6f : 1.2f));
+            tankGroup.alpha = tankShown;
+            if (tankShown <= 0f) return;
+
+            bool blink = Mathf.Repeat(now, 0.6f) < 0.35f;
+            Color orange = new Color(1f, 0.62f, 0.22f), faint = new Color(1f, 1f, 1f, 0.07f);
+            float k = cap > 0f ? Mathf.Clamp01(c / cap) : 0f;
+            int lit = Mathf.CeilToInt(k * TankSegs - 0.001f);
+            int sweep = Mathf.FloorToInt(now * 14f);
+            for (int i = 0; i < TankSegs; i++)
+            {
+                Color col;
+                if (i < lit)
+                {
+                    col = full ? (blink ? orange : new Color(orange.r, orange.g, orange.b, 0.55f)) : IceBlue;
+                    if (filling && i == lit - 1) col = Color.white;                                  // the litre arriving
+                    if (draining && lit > 0 && i == lit - 1 - sweep % lit) col = new Color(1f, 0.8f, 0.5f);   // running out
+                }
+                else col = faint;
+                tankSegs[i].color = col;
+            }
+            tankEdge.effectColor = full ? new Color(1f, 0.55f, 0.2f, blink ? 0.9f : 0.35f) : new Color(IceBlue.r, IceBlue.g, IceBlue.b, filling ? 0.8f : 0.4f);
+
+            tankLitres.text = $"{c:0}<size=15><color=#ffffff88> / {cap:0} L</color></size>";
+            tankLitres.color = full ? orange : IceBlue;
+            tankGainText.text = now - tankGainAt < 1.5f ? $"+{tankGain:0.0} L" : "";
+            tankStatus.text = draining ? UI.Col(L.T("VIDANGE  ▲", "EMPTYING  ▲"), new Color(1f, 0.8f, 0.5f))
+                : full ? UI.Col(L.T("PLEINE !", "FULL!"), blink ? orange : UI.Text)
+                : filling ? UI.Col(L.T("REMPLISSAGE  ▼", "FILLING  ▼"), IceBlue)
+                : "";
+
+            // the chain, its current link lit, and in a few words what to do
+            int stage = draining ? 3 : full ? 2 : 1;
+            string[] links = { L.T("GLACE", "ICE"), L.T("CUVE", "TANK"), L.T("TRÉMIE", "HOPPER"), L.T("ERGOLS", "PROPELLANT") };
+            var sb = textSb.Clear();
+            for (int i = 0; i < links.Length; i++)
+            {
+                if (i > 0) sb.Append("<color=#ffffff55>  ›  </color>");
+                if (i == stage) sb.Append("<b>").Append(UI.Col(links[i], stage == 2 ? (blink ? orange : UI.Text) : stage == 3 ? new Color(1f, 0.8f, 0.5f) : IceBlue)).Append("</b>");
+                else sb.Append("<color=#ffffff77>").Append(links[i]).Append("</color>");
+            }
+            sb.Append('\n').Append(draining ? L.T("<color=#ffffffaa>la station en fera des ergols</color>", "<color=#ffffffaa>the station turns it into propellant</color>")
+                : full ? UI.Col(L.T("vide-la à la trémie du vaisseau", "empty it at the lander's hopper"), orange)
+                : L.T("<color=#ffffffaa>la glace fondue remplit ta cuve</color>", "<color=#ffffffaa>the melted ice fills your tank</color>"));
+            tankChain.text = sb.ToString();
         }
 
         /// In a narrow window (4:3, portrait) the tool cards reach the suit gauge: the gauge (and the scanner
@@ -482,6 +598,7 @@ namespace MarsBloom
 
             if (!motorCached) motorCached = belt.GetComponent<PlayerMotor>();
             UpdateSuitGauge(motorCached);
+            UpdateMiningTank(g, d);
 
             countdown.text = NukeSequence.Running && NukeSequence.Countdown > 0f ? $"IMPACT  {NukeSequence.Countdown:0.0}" : "";
 

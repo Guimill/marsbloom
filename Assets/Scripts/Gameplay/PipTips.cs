@@ -11,7 +11,7 @@ namespace MarsBloom
     {
         const float Gap = 40f;                  // seconds of silence between two of PIP's own remarks
         const float QuipEvery = 300f;           // a joke every ~5 minutes of quiet
-        float tick, quiet = Gap, quipTimer = 180f, carryTime, sealHint, lowSuitAgain;
+        float tick, quiet = Gap, quipTimer = 180f, carryTime, sealHint, lowSuitAgain, iceIdle, lastCarried;
         readonly System.Collections.Generic.Dictionary<Machine, float> unplugged = new System.Collections.Generic.Dictionary<Machine, float>();
 
         public static void Ensure()
@@ -52,6 +52,9 @@ namespace MarsBloom
             var motor = motorCached;
             if (!motor || motor.Dying) return;
             carryTime = FuelNetwork.Carrying >= 0 ? carryTime + dt : 0f;
+            // ice sitting in the mining tank, not emptied: how long it has stayed unchanged
+            iceIdle = D.carried > 0.5f && Mathf.Abs(D.carried - lastCarried) < 0.001f ? iceIdle + dt : 0f;
+            lastCarried = D.carried;
             bool inside = ShipInterior.I && ShipInterior.I.Inside;
             sealHint = inside && !motor.Sealed ? sealHint + dt : 0f;
 
@@ -81,6 +84,16 @@ namespace MarsBloom
                    : (L.En ? "A CO₂ cloud! Your suit is struggling. Suck it up: the UN buys the gas you collect. Yes, you earn a living by vacuuming air. Welcome to Mars, where even air is a career." : "Un nuage de CO₂ ! Ta combinaison peine. Aspire-le : l'ONU t'achète le gaz récolté. Oui, on gagne sa vie en aspirant de l'air. Bienvenue sur Mars, où même l'air est un métier."))) return;
             if (ed && ed.Daylight < 0.35f && D.suitOnline && Tip("night",
                 (L.En ? "The sun is setting. At night it's -100 °C: your suit is going to drink propellant like I drink battery juice. Go back to the lander and shut the hatch. I'm not saying this for me. A bit for me. The dark isn't my thing. Nothing to do with fear. Nothing at all." : "Le soleil se couche. La nuit, il fait -100 °C : ta combinaison va boire ses ergols comme moi du jus de batterie. Rentre au vaisseau et ferme le sas. Je ne dis pas ça pour moi. Un peu pour moi. Le noir, ce n'est pas mon truc. Rien à voir avec la peur. Rien du tout."))) return;
+            // ---- the ice: where it goes, said early and plainly (the whole game runs on it)
+            if (D.carried > 0f && Tip("ice_first",
+                L.T("Voilà ! Tu vois la jauge bleue sous ton viseur ? C'est ta cuve de minage qui se remplit. Chaque litre de glace, c'est un futur litre d'ergols. Ne la bois pas.",
+                    "There! See the blue gauge under your visor? That's your mining tank filling up. Every litre of ice is a future litre of propellant. Don't drink it."))) return;
+            if (D.carried > 0f && Game.I.CarryRoom <= 0.01f && Tip("ice_full",
+                L.T("Cuve pleine ! Ça clapote. Va à la trémie, sur le flanc droit du vaisseau : elle se vide toute seule quand tu t'approches. Puis le bouton orange ERGOLS. La glace dans ta cuve, ce n'est pas encore des ergols, c'est des bagages.",
+                    "Tank full! It's sloshing. Go to the hopper, on the lander's right flank: it empties itself as you come close. Then the orange PROPELLANT button. Ice in your tank isn't propellant yet, it's luggage."))) return;
+            if (iceIdle > 150f && Tip("ice_idle",
+                L.T("Tu promènes de la glace depuis un moment. Elle ne se changera pas en ergols toute seule : j'ai vérifié, je l'ai fixée longtemps. La trémie du vaisseau, puis le bouton ERGOLS.",
+                    "You've been carrying ice around for a while. It won't turn into propellant on its own: I checked, I stared at it for ages. The lander's hopper, then the PROPELLANT button."))) return;
             if (sealHint > 12f && Tip("seal",
                 (L.En ? "Tip: shut the hatch with the lever. Pressurised cabin = your suit uses nothing at all. I don't care, I'm a robot. A robot deeply attached to your survival. For purely contractual reasons." : "Astuce : ferme le sas avec le levier. Cabine pressurisée = ta combinaison ne consomme plus rien. Moi je m'en fiche, je suis un robot. Un robot très attaché à ta survie. Pour des raisons purement contractuelles."))) return;
             if (carryTime > 60f && Tip("carry",

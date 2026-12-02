@@ -258,7 +258,17 @@ namespace MarsBloom
             {
                 // the flag stands: now the real work starts
                 I.Say((L.En ? "Beep! Mars is officially a UN mission. The flag is standing: that's already better than the last three. Your equipment has arrived!" : "Bip ! Mars est officiellement une mission de l'ONU. Le drapeau tient debout : c'est déjà mieux que les trois précédents. Ton équipement est arrivé !"));
-                I.Say((L.En ? "First real mission: extract water! Mine the blue-grey ice blocks. I'll turn it into propellant. I do the hard part, you get the glory." : "Première vraie mission : extraire de l'eau ! Pioche les blocs de glace bleu-gris. Je la transformerai en ergols. Je fais la partie difficile, je te laisse la gloire."));
+                I.Say(L.T("Retiens bien une chose, commandant : ici, tout commence par la glace. La glace devient de l'eau, l'eau devient des ergols, et les ergols, c'est tout : ton air, les machines, et moi. Pas de glace, pas de rien.",
+                          "Remember one thing, commander: here, everything starts with ice. Ice becomes water, water becomes propellant, and propellant is everything: your air, the machines, and me. No ice, no nothing."));
+                return;
+            }
+            if (index == 1)
+            {
+                // the water mission: what to do with the ice, step by step, and why
+                I.Say(L.T("Mission eau ! Pioche les blocs de glace bleu-gris : la glace fondue file directement dans la cuve de minage de ta combinaison. La jauge bleue sous ton viseur, c'est elle qui se remplit.",
+                          "Water mission! Mine the blue-grey ice blocks: the melted ice goes straight into your suit's mining tank. The blue gauge under your visor, that's it filling up."));
+                I.Say(L.T("Ensuite, vide ta cuve dans la trémie, sur le flanc droit du vaisseau : la station en fait des ERGOLS. De la glace dans une cuve, ce n'est pas des ergols. C'est un souvenir.",
+                          "Then empty your tank into the hopper, on the lander's right flank: the station turns it into PROPELLANT. Ice in a tank isn't propellant. It's a souvenir."));
                 return;
             }
             if (index == 2 && !d.steamDelivered)
@@ -279,7 +289,8 @@ namespace MarsBloom
 
         IEnumerator SteamMission()
         {
-            Say((L.En ? "Excellent! I'm converting the water into propellant… hydrogen and oxygen. If it explodes, it wasn't me. It didn't explode! I knew it. I was almost sure. Tanks filled!" : "Excellent ! Je convertis l'eau en ergols… hydrogène et oxygène. Si ça explose, ce n'était pas moi. Ça n'a pas explosé ! Je le savais. J'en étais presque sûr. Réservoirs remplis !"));
+            Say(L.T("Excellent ! Pour cette fois, je vide ta cuve dans la trémie et je convertis l'eau en ergols… hydrogène et oxygène. Si ça explose, ce n'était pas moi. Ça n'a pas explosé ! Réservoirs remplis ! La prochaine fois, c'est toi : la trémie, puis le bouton orange ERGOLS.",
+                    "Excellent! Just this once, I empty your tank into the hopper and turn the water into propellant… hydrogen and oxygen. If it explodes, it wasn't me. It didn't explode! Tanks filled! Next time it's you: the hopper, then the orange PROPELLANT button."));
             yield return new WaitForSeconds(2.5f);
             Game.I.UnloadCarried();                        // PIP empties the commander's mining tank first
             Game.I.Electrolyse(Mathf.Min(Game.I.Data.water, 15f));

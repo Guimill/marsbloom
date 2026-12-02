@@ -8,6 +8,8 @@ namespace MarsBloom
     public class ToolBelt : MonoBehaviour
     {
         public static ToolBelt I;
+        /// Last time the mining tool was aimed at water ice (the HUD shows the mining tank then).
+        public static float AimIceAt = -99f;
         public const string BubbleToy = "bubble";
 
         public Camera cam;
@@ -249,6 +251,10 @@ namespace MarsBloom
             beam.GetComponent<Renderer>().SetPropertyBlock(beamMpb);
             beam.gameObject.SetActive(false);
             mineFx = Art.Particles("IceChips", null, Vector3.zero, new Color(0.85f, 0.95f, 1f, 0.9f), 0f, 0.06f, 3f, 0.8f, 0.4f);
+            // the mined ice flying into the suit's tank: small bright shards, shrinking as they reach it
+            tankFx = Art.Particles("IceToTank", null, Vector3.zero, new Color(0.72f, 0.94f, 1f, 1f), 0f, 0.05f, 0f, 0.6f, 0f);
+            var tsz = tankFx.sizeOverLifetime;
+            tsz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.25f));
             steamFx = Art.Particles("Steam", null, Vector3.zero, new Color(1f, 1f, 1f, 0.5f), 0f, 0.6f, 1f, 1.8f, -0.05f);
             vacuumFx = Art.Particles("Swirl", vacuumTool, vacNozzle, new Color(0.75f, 0.85f, 0.7f, 0.5f), 0f, 0.12f, -2f, 0.5f, 0f, false);
             vortex = VacuumVortex.Create();
@@ -312,6 +318,7 @@ namespace MarsBloom
             if (hitSomething) ice = hit.collider.GetComponentInParent<IceRock>();
             // the bare ice of the crater's slopes: the ground itself is the ice lens
             if (hitSomething && !ice && hit.collider is TerrainCollider && World.I && World.I.Builder.IceAt(hit.point) > 0.45f) ice = IceRock.CraterIce;
+            if (ice && !ice.nitrate) AimIceAt = Time.time;
             PlacementHint = ice ? (L.En ? $"{ice.Label}   ·   [hold left click] {(laser ? (ice.nitrate ? "break up with the laser" : "melt with the laser") + " " + LaserNames[Mathf.Clamp(lvl, 1, 5)] : "mine")}" : $"{ice.Label}   ·   [clic gauche maintenu] {(laser ? (ice.nitrate ? "désagréger au laser" : "faire fondre au laser") + " " + LaserNames[Mathf.Clamp(lvl, 1, 5)] : "piocher")}")
                                 : laser ? (L.En ? "Aim at an ice block (blue-grey) or a nitrate block (yellow-green) (reach " : "Vise un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) (portée ") + range.ToString("0") + " m)" : (L.En ? "Walk up to an ice block (blue-grey) or a nitrate block (yellow-green) and mine it" : "Approche-toi d'un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) et pioche");
 
@@ -388,7 +395,7 @@ namespace MarsBloom
                 Sfx.Play(Sfx.Crack, 0.45f, 0.15f);
                 Juice.Shake(0.06f, 0.18f);
                 Juice.HitStop(0.05f);
-                Collect(ice, 2.5f * SwingTime * 1.2f);
+                Collect(ice, 2.5f * SwingTime * 1.2f, p);
             }
             else
             {
@@ -448,7 +455,7 @@ namespace MarsBloom
                     if (r && r != ice && (r.transform.position - hit.point).sqrMagnitude < (splash + r.Size * 0.6f) * (splash + r.Size * 0.6f)) splashed.Add(r);
                 foreach (var r in splashed) if (r) { Collect(r, rate * 0.5f * Time.deltaTime); if (r && Random.value < Time.deltaTime * 3f) r.Impact(0.2f); }
             }
-            Collect(ice, rate * Time.deltaTime);
+            Collect(ice, rate * Time.deltaTime, end);
             if (!ice) return;
             if (Random.value < Time.deltaTime * 4f) { ice.Impact(0.3f); Sfx.Play(Sfx.Crack, 0.2f, 0.25f); }
             steamFx.transform.position = hit.point;
@@ -457,13 +464,48 @@ namespace MarsBloom
 
         static readonly System.Collections.Generic.List<IceRock> splashed = new System.Collections.Generic.List<IceRock>();
 
-        static void Collect(IceRock rock, float amount)
+        static void Collect(IceRock rock, float amount, Vector3? at = null)
         {
             bool nitrate = rock.nitrate;
             if (!nitrate) { amount = Mathf.Min(amount, Game.I.CarryRoom); if (amount <= 0f) return; }    // the mining tank is full
+            Vector3 from = at ?? rock.transform.position + Vector3.up * rock.Size * 0.3f;
             float got = rock.Mine(amount);
             if (nitrate) Game.I.ReleaseNitrates(got);
-            else Game.I.AddCarried(got);
+            else
+            {
+                Game.I.AddCarried(got);
+                if (got > 0f && I) I.StreamToTank(from, got);
+            }
+        }
+
+        ParticleSystem tankFx;
+        float tankFxAcc, bloopAcc;
+
+        /// The melted ice seen going where it goes: a stream of shards from the block into the suit (under the
+        /// visor, where the mining tank rides), about five a litre, and a soft "bloop" every few litres.
+        void StreamToTank(Vector3 from, float litres)
+        {
+            if (!tankFx || !cam) return;
+            var ct = cam.transform;
+            Vector3 dest = ct.position - ct.up * 0.45f + ct.forward * 0.15f;
+            tankFxAcc = Mathf.Min(tankFxAcc + litres * 5f, 14f);
+            int count = (int)tankFxAcc;
+            tankFxAcc -= count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 p = from + Random.insideUnitSphere * 0.2f;
+                float life = Mathf.Clamp(Vector3.Distance(p, dest) / 8f, 0.25f, 0.9f);
+                var ep = new ParticleSystem.EmitParams
+                {
+                    position = p,
+                    velocity = (dest - p) / life,
+                    startLifetime = life,
+                    startSize = Random.Range(0.035f, 0.07f),
+                };
+                tankFx.Emit(ep, 1);
+            }
+            bloopAcc += litres;
+            if (bloopAcc >= 3f) { bloopAcc = 0f; Sfx.Play(Sfx.Pop, 0.14f, 0.25f); }
         }
 
         void VacuumUse()
