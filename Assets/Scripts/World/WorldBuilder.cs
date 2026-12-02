@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -39,20 +40,36 @@ namespace MarsBloom
         /// the terrain) run before World.I exists.
         public static WorldBuilder Current { get; private set; }
 
-        public void Build()
+        public void Build() { var e = BuildRoutine(null); while (e.MoveNext()) { } }
+
+        /// The same, one step a frame, telling `step` how far it got (0..1) and what it does (the loading screen).
+        public IEnumerator BuildRoutine(System.Action<float, string> step)
         {
             Current = this;
             Root = new GameObject("World").transform;
             plantPrewarm = Toy.PrewarmBubblePlants();       // the fifteen bubble plants, sculpted meanwhile in the background
+            step?.Invoke(0f, L.T("Relevé du terrain", "Surveying the terrain"));
+            yield return null;
             BuildTerrain();
             ShipPos = Ground(Center.x, Center.z);
             SpawnPos = ShipPos + new Vector3(0f, 0.2f, -14f);
+            step?.Invoke(0.4f, L.T("Atterrissage du vaisseau", "Landing the lander"));
+            yield return null;
             Ship.Build(ShipPos, Root);
+            step?.Invoke(0.55f, L.T("Pose des rochers", "Placing the rocks"));
+            yield return null;
             BuildRocks();
+            step?.Invoke(0.7f, L.T("Végétation et décor", "Vegetation and scenery"));
+            yield return null;
             BuildVegetation();
             BuildDecor();
+            step?.Invoke(0.85f, L.T("Épaves et cristaux", "Wrecks and crystals"));
+            yield return null;
             BuildWrecksAndCrystals();
+            step?.Invoke(0.95f, L.T("Lieux remarquables", "Landmarks"));
+            yield return null;
             Places.Build(this, rng);
+            step?.Invoke(1f, null);
         }
 
         ModelLibrary Lib => ModelLibrary.Current;

@@ -80,21 +80,40 @@ namespace MarsBloom
         }
 
         /// Shoots every picture the menus will need (at launch, with the model cache already warm).
-        public static void Prewarm()
+        public static void Prewarm() { var e = PrewarmRoutine(null); while (e.MoveNext()) { } }
+
+        /// The same, in slices of about 50 ms (the loading screen moves between them), telling `progress` (0..1).
+        public static System.Collections.IEnumerator PrewarmRoutine(Action<float> progress)
         {
             float t0 = Time.realtimeSinceStartup;
-            Batch(() =>
+            var jobs = new List<Action>();
+            foreach (var k in new[] { "tool_bubblewand", "tool_bubblepistol", "tool_bubblegun1", "tool_bubblegun2", "tool_bubblegun3", "tool_bubblebazooka", "tool_icepick", "tool_laser1",
+                                      "tool_laser2", "tool_laser3", "tool_laser4", "tool_laser5", "tool_vacuum", "tool_vacuum1", "tool_vacuum2",
+                                      "tool_vacuum3", "tool_seedgun", "tool_scanner" })
             {
-                foreach (var k in new[] { "tool_bubblewand", "tool_bubblepistol", "tool_bubblegun1", "tool_bubblegun2", "tool_bubblegun3", "tool_bubblebazooka", "tool_icepick", "tool_laser1",
-                                          "tool_laser2", "tool_laser3", "tool_laser4", "tool_laser5", "tool_vacuum", "tool_vacuum1", "tool_vacuum2",
-                                          "tool_vacuum3", "tool_seedgun", "tool_scanner" })
-                    Tool(k);
-                foreach (var d in GameDB.Items)
-                    if (d.kind == ItemKind.Placeable && !d.hidden) Machine(d);
-                foreach (var t in GameDB.Treasures) Treasure(t);
-                for (int v = 0; v < Toy.Capsules.Length; v++) Capsule(v);
-                foreach (var s in Suits.All) Suit(s);
-            });
+                string kk = k;
+                jobs.Add(() => Tool(kk));
+            }
+            foreach (var d in GameDB.Items)
+                if (d.kind == ItemKind.Placeable && !d.hidden) { var dd = d; jobs.Add(() => Machine(dd)); }
+            foreach (var t in GameDB.Treasures) { var tt = t; jobs.Add(() => Treasure(tt)); }
+            for (int v = 0; v < Toy.Capsules.Length; v++) { int vv = v; jobs.Add(() => Capsule(vv)); }
+            foreach (var s in Suits.All) { var ss = s; jobs.Add(() => Suit(ss)); }
+            int i = 0;
+            while (i < jobs.Count)
+            {
+                float start = Time.realtimeSinceStartup;
+                Batch(() =>
+                {
+                    while (i < jobs.Count)
+                    {
+                        jobs[i++]();
+                        if (Time.realtimeSinceStartup - start > 0.05f) break;
+                    }
+                });
+                progress?.Invoke(i / (float)jobs.Count);
+                if (i < jobs.Count) yield return null;
+            }
             Debug.Log($"[MarsBloom] {cache.Count} vignettes 3D en {Time.realtimeSinceStartup - t0:0.00} s");
         }
 

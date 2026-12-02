@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System.Collections;
+using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Rendering.Universal;
 
@@ -50,12 +51,28 @@ namespace MarsBloom
             UI.Rounded = uiSprite;
             UI.MenuOpen = UI.Paused = UI.Cinematic = UI.CheatOpen = UI.Title = UI.DebugOpen = false;
             Time.timeScale = 1f;
+            LoadingScreen.Show();            // on screen at the first frame; the game is built under it (Start)
+        }
+
+        /// Builds the game over several frames, the loading screen telling how far it got: the world step by step,
+        /// then the base and its systems in one go, then the models and the pictures in slices. The game stays frozen
+        /// (time stopped, the Game component off) until everything is there, as when it was all built in one frame.
+        IEnumerator Start()
+        {
+            var loading = LoadingScreen.I;
+            float t0 = Time.realtimeSinceStartup;
+            UI.Title = true;                 // (nothing listens to the keys or shows the HUD while loading)
+            yield return null;
+            Time.timeScale = 0f;
 
             var game = gameObject.AddComponent<Game>();
+            game.enabled = false;
 
             // --- world
             var builder = new WorldBuilder();
-            builder.Build();
+            yield return builder.BuildRoutine((k, s) => loading.Set(0.02f + 0.33f * k, s));
+            loading.Set(0.36f, L.T("Mise en route de la base", "Starting up the base"));
+            yield return null;
             var world = gameObject.AddComponent<World>();
             world.Builder = builder;
             world.MachinesRoot = new GameObject("Machines").transform;
@@ -175,7 +192,15 @@ namespace MarsBloom
             gameObject.AddComponent<Minimap>().player = player.transform;
             gameObject.AddComponent<HelmetView>();          // the helmet's visor frames the view, the HUD is on its glass
             Rover.Spawn(player.transform);
-            Preload.All();             // every coded model built now, at launch (nothing left to build in game)
+            // every coded model built now, at launch (nothing left to build in game), then their 3D pictures
+            yield return Preload.Routine((k, s) => loading.Set(0.4f + 0.45f * k, s));
+            yield return Thumbs.PrewarmRoutine(k => loading.Set(0.85f + 0.14f * k, L.T("Vignettes du catalogue", "Catalogue pictures")));
+
+            game.enabled = true;
+            Time.timeScale = 1f;
+            UI.Title = false;
+            loading.Finish();
+            Debug.Log($"[MarsBloom] chargement : {Time.realtimeSinceStartup - t0:0.0} s");
 
             gameCam = cam;
             gameHead = head;

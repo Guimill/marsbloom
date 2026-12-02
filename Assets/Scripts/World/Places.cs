@@ -14,7 +14,7 @@ namespace MarsBloom
         public List<Vector3> extra = new List<Vector3>();   // more points (e.g. along the canyon) that also count for discovery
         public float radius = 35f;
 
-        public bool Discovered => kind == PlaceKind.Ship || Game.I.Data.places.Contains(id);
+        public bool Discovered => kind == PlaceKind.Ship || (Game.I && Game.I.Data.places.Contains(id));
         public Color Color => kind switch
         {
             PlaceKind.Ship => UI.Orange,

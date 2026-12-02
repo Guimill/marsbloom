@@ -67,10 +67,13 @@ namespace MarsBloom
 
         IEnumerator Start()
         {
-            // title screen
-            yield return Wait(4f);
+            // the loading screen, then the title screen once the game is built
+            yield return Wait(2.5f);
+            yield return Shot("chargement");
+            TitleScreen title = null;
+            while (!(title = FindAnyObjectByType<TitleScreen>())) yield return null;
+            yield return Wait(3f);
             yield return Shot("menu_titre");
-            var title = FindAnyObjectByType<TitleScreen>();
             title.DebugEnter();
 
             // landing cinematic
