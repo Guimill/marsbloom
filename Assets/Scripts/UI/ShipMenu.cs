@@ -107,7 +107,7 @@ namespace MarsBloom
             if (source == Source.Ship) TabButton((L.En ? "SUITS" : "COMBINAISONS"), Tab.Suits, new Color(0.45f, 0.95f, 0.85f));
             if (source != Source.Remote) TabButton((L.En ? "EQUIPMENT" : "ÉQUIPEMENT"), Tab.Museum, UI.Orange);
             if (source != Source.Remote) OrderTab();
-            if (source == Source.Ship && !Game.I.Data.endingSeen) OrbitTab();      // (no orbital scanner after the ending)
+            if (source == Source.Ship && !Game.I.Data.endingSeen && !Demo.On) OrbitTab();      // (no orbital scanner after the ending, nor in the demo)
             // (the catalogue now lives in the journal, [Tab]; the machines in COMMANDE TERRE)
 
             switch (tab)
@@ -525,7 +525,8 @@ namespace MarsBloom
                 if (!inHand && !owned && pic.texture) pic.color = new Color(1f, 1f, 1f, next ? 0.85f : 0.35f);
                 var name = UI.Label(card.transform, $"<b>{fam.model(k)}</b>", 16, k > lvl + 1 ? Codex.Faint : UI.Text, TextAnchor.UpperCenter);
                 name.rectTransform.Stretch(8f, 52f, 8f, 124f);
-                string state = inHand ? UI.Col((L.En ? "IN HAND" : "EN MAIN"), UI.Green) : owned ? UI.Col((L.En ? "outdated" : "dépassé"), Codex.Faint) : next ? "" : UI.Col((L.En ? "after the previous model" : "après le modèle précédent"), Codex.Faint);
+                string state = inHand ? UI.Col((L.En ? "IN HAND" : "EN MAIN"), UI.Green) : owned ? UI.Col((L.En ? "outdated" : "dépassé"), Codex.Faint)
+                    : Demo.Beyond(fam.id, k) ? UI.Col(Demo.FullGame, UI.Gold) : next ? "" : UI.Col((L.En ? "after the previous model" : "après le modèle précédent"), Codex.Faint);
                 var st = UI.Label(card.transform, state, 14, UI.Dim, TextAnchor.UpperCenter);
                 st.rectTransform.Stretch(8f, 52f, 8f, 168f);
                 if (next)

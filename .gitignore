@@ -37,3 +37,6 @@ crashlytics-buildid.txt
 # Local test screenshots and model previews (regenerated at will)
 /Captures/
 /ToyPreview/
+
+# Steam builds (Mars Bloom > Build)
+/Builds/

@@ -182,6 +182,11 @@ namespace MarsBloom
             var title = UI.Label(menu, "MARS BLOOM", 112, UI.Orange, TextAnchor.LowerLeft, FontStyle.Bold);
             title.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(104f, 296f), new Vector2(1000f, 140f));
             var tsh = title.gameObject.GetComponent<Shadow>(); tsh.effectDistance = new Vector2(4f, -4f); tsh.effectColor = new Color(0.25f, 0.05f, 0f, 0.8f);
+            if (Demo.On)
+            {
+                var badge = UI.Label(menu, L.T("DÉMO", "DEMO"), 40, UI.Gold, TextAnchor.LowerLeft, FontStyle.Bold);
+                badge.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(822f, 316f), new Vector2(240f, 60f));
+            }
             var sub = UI.Label(menu, (L.En ? "Terraform the red planet, one bubble at a time." : "Terraformer la planète rouge, une bulle à la fois."), 26, UI.Dim, TextAnchor.UpperLeft, FontStyle.Italic);
             sub.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(112f, 200f), new Vector2(900f, 40f));
 
@@ -200,7 +205,8 @@ namespace MarsBloom
             Item(column, (L.En ? "Credits" : "Crédits"), () => OpenPanel(BuildCredits));
             Item(column, (L.En ? "Quit" : "Quitter"), Quit);
 
-            var ver = UI.Label(menu, (L.En ? "Development build · Unity " : "Version de développement · Unity ") + Application.unityVersion, 16, new Color(1f, 1f, 1f, 0.35f));
+            var ver = UI.Label(menu, (Demo.On ? L.T("Démo Steam · la partie continue dans le jeu complet · Unity ", "Steam demo · your save carries over to the full game · Unity ")
+                                       : (L.En ? "Development build · Unity " : "Version de développement · Unity ")) + Application.unityVersion, 16, new Color(1f, 1f, 1f, 0.35f));
             ver.rectTransform.Place(new Vector2(0f, 0f), new Vector2(110f, 34f), new Vector2(800f, 30f));
 
             panelArea = UI.Rect("PanelArea", root).Place(new Vector2(0f, 0.5f), new Vector2(620f, 0f), new Vector2(760f, 900f));

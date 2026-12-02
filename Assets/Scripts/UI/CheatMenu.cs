@@ -13,6 +13,7 @@ namespace MarsBloom
 
         void Update()
         {
+            if (Demo.On) return;                 // (no cheats in the public demo)
             if (Input.GetKeyDown(KeyCode.F1) && !UI.Cinematic && !UI.Title)
             {
                 open = !open;

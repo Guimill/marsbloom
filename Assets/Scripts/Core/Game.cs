@@ -461,7 +461,8 @@ namespace MarsBloom
         {
             reason = null;
             if (Maxed(d)) { reason = (L.En ? "Max level" : "Niveau max"); return false; }
-            if (!d.requirement(this)) { reason = "Requis : " + d.requirementText; return false; }
+            if (Demo.IsLocked(d) || Demo.Capped(d, this)) { reason = Demo.FullGame; return false; }
+            if (!d.requirement(this)) { reason = L.T("Requis : ", "Required: ") + d.requirementText; return false; }
             if (Balance(d.currency) < Price(d)) { reason = (L.En ? "Insufficient funds" : "Fonds insuffisants"); return false; }
             return true;
         }

@@ -395,8 +395,10 @@ namespace MarsBloom
             var csb = textSb.Clear();
             var steps = Objectives.Steps;
             int cur = d.objective;
-            if (cur >= steps.Count) csb.Append((L.En ? "<i>All missions are accomplished.</i>\n" : "<i>Toutes les missions sont accomplies.</i>\n"));
-            for (int i = cur; i < steps.Count && i < cur + 3; i++)
+            int last = Demo.On ? Mathf.Min(steps.Count, Demo.Steps) : steps.Count;          // (the demo shows its own steps only)
+            if (Demo.Over) csb.Append(L.T("<i>Démo terminée : la suite dans le jeu complet.</i>\n", "<i>Demo complete: the rest is in the full game.</i>\n"));
+            else if (cur >= steps.Count) csb.Append((L.En ? "<i>All missions are accomplished.</i>\n" : "<i>Toutes les missions sont accomplies.</i>\n"));
+            for (int i = cur; i < last && i < cur + 3; i++)
             {
                 var st = steps[i];
                 if (i == cur)

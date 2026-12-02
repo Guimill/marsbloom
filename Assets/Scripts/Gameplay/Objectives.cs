@@ -197,6 +197,16 @@ namespace MarsBloom
                     if (removed[k] < g.Data.objectiveSols.Count) g.Data.objectiveSols.RemoveAt(removed[k]);
                 g.Data.objectivesVersion = 4;
             }
+            // the Steam demo stops after its last step: the end screen, then free exploring
+            if (Demo.Over)
+            {
+                DemoEnd.ShowOnce();
+                title.text = L.En ? "DEMO COMPLETE\n<size=19><color=#ffffff>The rest of the mission awaits in the full game</color></size>"
+                                  : "DÉMO TERMINÉE\n<size=19><color=#ffffff>La suite de la mission t'attend dans le jeu complet</color></size>";
+                body.text = L.T("Tu peux continuer à explorer, miner et fouiller : le jeu complet reprendra ta partie.",
+                                "You can keep exploring, mining and digging: the full game will pick up your save.");
+                return;
+            }
             var step = Current;
             if (step == null) return;
             if (step.done(g))

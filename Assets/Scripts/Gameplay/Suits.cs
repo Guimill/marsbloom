@@ -63,7 +63,7 @@ namespace MarsBloom
             reason = null;
             var g = Game.I;
             if (Owned(s.id)) { reason = (L.En ? "Already bought" : "Déjà achetée"); return false; }
-            if (!s.requirement(g)) { reason = "Requis : " + s.requirementText; return false; }
+            if (!s.requirement(g)) { reason = L.T("Requis : ", "Required: ") + s.requirementText; return false; }
             if (g.Balance(s.currency) < s.price) { reason = (L.En ? "Insufficient funds" : "Fonds insuffisants"); return false; }
             return true;
         }

@@ -43,6 +43,7 @@ namespace MarsBloom
 
         void Awake()
         {
+            Demo.Apply();                    // (the Steam demo build: the big means locked in the catalogue)
             Art.Reset();
             Art.A = this;
             UI.Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");

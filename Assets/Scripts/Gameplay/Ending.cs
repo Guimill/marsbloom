@@ -280,7 +280,7 @@ namespace MarsBloom
             string H(string x) => $"<size=26><color=#{UI.Hex(UI.Gold)}><b>{x}</b></color></size>";
             string text =
                 $"<size=110><color=#{UI.Hex(UI.Orange)}><b>MARS BLOOM</b></color></size>\n\n\n" +
-                $"{H("Conception & direction")}\nToi\n\n" +
+                (L.En ? $"{H("Design & direction")}\nYou\n\n" : $"{H("Conception & direction")}\nToi\n\n") +
                 (L.En ? $"{H("Programming & integration")}\nMade with the help of Claude (Anthropic)\n\n" : $"{H("Programmation & intégration")}\nCréé avec l'aide de Claude (Anthropic)\n\n") +
                 (L.En ? $"{H("3D models")}\nMachines, lander, rovers, wrecks, plants and bubble trees modelled in code\nRocks: Poly Haven scans (CC0)\nArtefacts: Stable Fast 3D via ComfyUI · Powered by Stability AI\n\n" : $"{H("Modèles 3D")}\nMachines, vaisseau, rovers, épaves, plantes et arbres à bulles modelés en code\nRoches : scans Poly Haven (CC0)\nArtefacts : Stable Fast 3D via ComfyUI · Powered by Stability AI\n\n") +
                 (L.En ? $"{H("Engine")}\nUnity {Application.unityVersion} · Universal Render Pipeline · glTFast\n\n" : $"{H("Moteur")}\nUnity {Application.unityVersion} · Universal Render Pipeline · glTFast\n\n") +

@@ -394,6 +394,7 @@ namespace MarsBloom
         public int cloudsCleared;
         public bool seedInfoShown;
         public bool endingSeen;
+        public bool demoEndSeen;         // the Steam demo's end screen was shown (the full game ignores it)
         public List<string> places = new List<string>();      // discovered places (+ "scan:<obelisk>")
         public List<string> clues = new List<string>();       // anomalies found
         public List<Vector3> beacons = new List<Vector3>();

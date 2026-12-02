@@ -266,6 +266,13 @@ namespace MarsBloom
                 I.StartCoroutine(I.SteamMission());
                 return;
             }
+            if (Demo.On && index + 1 >= Demo.Steps)
+            {
+                // the demo's last step: no "next step" to announce
+                I.Say(L.T("Le cratère de glace ! Bip ! Toute cette eau… Commandant, je crois qu'on tient quelque chose. Le reste de la mission arrive avec le jeu complet. Moi, je reste là. Je garde la glace.",
+                          "The ice crater! Beep! All that water… Commander, I think we're onto something. The rest of the mission comes with the full game. I'll stay here. I'll guard the ice."));
+                return;
+            }
             var next = Objectives.Current;
             if (next != null) I.Say(string.Format(Cheers[Random.Range(0, Cheers.Length)], next.title));
         }

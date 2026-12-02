@@ -27,6 +27,7 @@ namespace MarsBloom
 
         void Update()
         {
+            if (Demo.On) return;                 // (no debug menu in the public demo)
             if (Input.GetKeyDown(KeyCode.U) && !UI.Title && !UI.Cinematic && !UI.Paused && !UI.MenuOpen) Toggle(!UI.DebugOpen);
             else if (UI.DebugOpen && Input.GetKeyDown(KeyCode.Escape)) Toggle(false);
             if (UI.DebugOpen && status) status.text = Status();
