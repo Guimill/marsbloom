@@ -347,7 +347,7 @@ namespace MarsBloom
             for (int s = 0; s < 2; s++)
             {
                 var cur = s == 0 ? Currency.Credits : Currency.Subsidies;
-                var items = GameDB.Items.FindAll(d => d.currency == cur && !d.hidden && d.kind != ItemKind.Placeable && d.modOf == null && !IsFamily(d.id));
+                var items = GameDB.Items.FindAll(d => d.currency == cur && !d.hidden && d.kind != ItemKind.Placeable && d.modOf == null && d.upgradeOf == null && !IsFamily(d.id));
                 if (items.Count == 0) continue;
                 Color accent = s == 0 ? UI.Orange : UI.Blue;
                 var head = UI.Label(list, s == 0 ? (L.En ? $"MUSEUM · OTHER EQUIPMENT   <size=16><color=#ffffff70>{Game.I.Data.credits} available</color></size>" : $"MUSÉE · AUTRES ÉQUIPEMENTS   <size=16><color=#ffffff70>{Game.I.Data.credits} disponibles</color></size>")
@@ -362,6 +362,29 @@ namespace MarsBloom
                 grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
                 grid.constraintCount = cols;
                 foreach (var d in items) ShopCard(row, d, accent);
+            }
+
+            // the machines one has installed: their output upgrades (UN grants)
+            var upg = GameDB.Items.FindAll(d => d.upgradeOf != null && !d.hidden && Game.I.Data.machines.Exists(m => m.id == d.upgradeOf));
+            var uhead = UI.Label(list, L.T($"MACHINES · AMÉLIORATIONS ONU   <size=16><color=#ffffff70>+25 % de production par cran · {Game.I.Data.subsidies} subventions disponibles</color></size>",
+                                           $"MACHINES · UN UPGRADES   <size=16><color=#ffffff70>+25 % output per rank · {Game.I.Data.subsidies} grants available</color></size>"), 20, UI.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UI.Size(uhead, -1, 36);
+            if (upg.Count == 0)
+            {
+                var none = UI.Label(list, L.T("Installe une machine pour pouvoir améliorer sa production.", "Install a machine to be able to upgrade its output."), 16, Codex.Faint, TextAnchor.MiddleLeft);
+                UI.Size(none, -1, 30);
+            }
+            else
+            {
+                int urows = Mathf.CeilToInt(upg.Count / (float)cols);
+                var urow = UI.Rect("Upgrades", list);
+                UI.Size(urow, -1, urows * cardH + (urows - 1) * gap);
+                var ugrid = urow.gameObject.AddComponent<GridLayoutGroup>();
+                ugrid.cellSize = new Vector2(cw, cardH);
+                ugrid.spacing = new Vector2(gap, gap);
+                ugrid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+                ugrid.constraintCount = cols;
+                foreach (var d in upg) ShopCard(urow, d, UI.Blue);
             }
         }
 
@@ -455,6 +478,7 @@ namespace MarsBloom
         static Texture2D EquipmentPic(ItemDef d)
         {
             int lvl = Game.I.Level(d.id);
+            if (d.upgradeOf != null) return Thumbs.Machine(GameDB.Item(d.upgradeOf));
             switch (d.id)
             {
                 case "bubble_up": return Thumbs.Tool(ToolBelt.LauncherKey(Mathf.Min(lvl + 1, d.maxLevel)));

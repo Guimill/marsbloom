@@ -32,6 +32,8 @@ namespace MarsBloom
         public bool hidden;              // not sold in shops (e.g. sprouts from the seed cannon)
         /// A tuning of a tool (its id): bought rank by rank for the tool's current model, back to zero at the next one.
         public string modOf;
+        /// An output upgrade of a machine type (its id): every machine of that type produces more, rank by rank.
+        public string upgradeOf;
         public Func<Game, int> priceFn;  // a price of its own (the tunings: a share of the tool's next model)
         public float fuel;               // hydrogen kg/s burnt at full power (runs at 40 % without fuel)
         public Color color = Color.white;
@@ -84,7 +86,32 @@ namespace MarsBloom
             T("core", TreasureCategory.Meteorite, Rarity.Legendary, (L.En ? "Asteroid heart" : "Cœur d'astéroïde"), (L.En ? "A fragment of the core of a destroyed planet. It is magnetic." : "Un fragment du noyau d'une planète détruite. Il est magnétique.")),
         };
 
-        public static readonly List<ItemDef> Items = MakeItems();
+        public static readonly List<ItemDef> Items = WithUpgrades(MakeItems());
+
+        /// Output upgrades for every machine that can be ordered (not the cable parts, the rover or the plants):
+        /// +25 % per rank for all the machines of that type, three ranks, paid in UN grants.
+        static List<ItemDef> WithUpgrades(List<ItemDef> items)
+        {
+            var machines = items.FindAll(d => d.kind == ItemKind.Placeable && !d.network && d.id != "lunar_rover" && d.id != "tree" && d.id != "sprout");
+            foreach (var m in machines)
+            {
+                string id = m.id;
+                items.Add(new ItemDef
+                {
+                    id = "upg_" + id, upgradeOf = id, kind = ItemKind.ShipUpgrade, currency = Currency.Subsidies, maxLevel = 3, color = m.color,
+                    basePrice = Mathf.Max(20, Mathf.RoundToInt(m.basePrice * 0.6f)), priceGrowth = 1.8f,
+                    name = L.T($"{m.name} · rendement", $"{m.name} · output"),
+                    desc = L.T($"+25 % de production par cran pour toutes tes machines « {m.name} » (celles déjà posées comme les prochaines).",
+                               $"+25 % output per rank for all your \"{m.name}\" machines (the ones already placed and the next ones)."),
+                    requirementText = L.T("Installe d'abord la machine", "Install the machine first"),
+                    requirement = g => g.Data.machines.Exists(x => x.id == id),
+                });
+            }
+            return items;
+        }
+
+        /// The output factor the upgrades give a machine type (1 with none).
+        public static float UpgradeK(string machineId) => Game.I ? 1f + 0.25f * Game.I.Level("upg_" + machineId) : 1f;
         static List<ItemDef> MakeItems() => new List<ItemDef>
         {
             // ---------------- MUSÉE (crédits) : outils
@@ -284,7 +311,7 @@ namespace MarsBloom
         /// The language changed: the same items and treasures (the game holds them), their words in the new one.
         public static void Relocalize()
         {
-            var items = MakeItems();
+            var items = WithUpgrades(MakeItems());
             foreach (var d in Items)
             {
                 var f = items.Find(x => x.id == d.id);

@@ -299,7 +299,87 @@ namespace MarsBloom
             ((RectTransform)buyButton.transform).Place(new Vector2(0f, 1f), new Vector2(18f, -96f), new Vector2(344f, 46f));
             buyLabel = buyButton.GetComponentInChildren<Text>();
             log.rectTransform.Place(new Vector2(0f, 1f), new Vector2(18f, -156f), new Vector2(350f, 250f));
+            BuildHelp(root);
             canvas.SetActive(false);
+        }
+
+        Text helpCursor;
+
+        /// Left: the terminal's help screen - every control as keys, the way an old console lists its commands.
+        void BuildHelp(Transform root)
+        {
+            var panel = Codex.Frame(root, "Commands");
+            panel.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(30f, 40f), new Vector2(420f, 520f));
+            var t = panel.transform;
+            var head = Codex.TsoLine(t, L.T("AIDE ─── COMMANDES DU TERMINAL", "HELP ─── TERMINAL COMMANDS"), 15);
+            head.rectTransform.Place(new Vector2(0f, 1f), new Vector2(16f, -10f), new Vector2(390f, 22f));
+
+            // the direction keys, laid out as on the keyboard
+            string up = L.En ? "W" : "Z", left = L.En ? "A" : "Q";
+            Cap(t, up, 70f, -46f);
+            Cap(t, left, 34f, -82f);
+            Cap(t, "S", 70f, -82f);
+            Cap(t, "D", 106f, -82f);
+            Cap(t, "↑", 196f, -46f);
+            Cap(t, "←", 160f, -82f);
+            Cap(t, "↓", 196f, -82f);
+            Cap(t, "→", 232f, -82f);
+            HelpText(t, L.T("faire tourner Mars", "turn Mars"), 274f, -66f, 140f);
+
+            float y = -134f;
+            Row(t, ref y, new[] { L.T("CLIC D", "R-CLICK"), "+", L.T("GLISSER", "DRAG") }, L.T("tourner Mars à la main", "turn Mars by hand"));
+            Row(t, ref y, new[] { L.T("CLIC G", "L-CLICK"), L.T("maintenu", "held") }, L.T("scanner le sol sous le réticule", "scan the ground under the reticle"));
+            Row(t, ref y, new[] { L.T("CLIC G", "L-CLICK"), "+", "E" }, L.T("TIRER : frappe sous le réticule", "FIRE: strike under the reticle"), UI.Orange);
+            Row(t, ref y, new[] { L.T("CLIC D", "R-CLICK"), L.T("bref", "tap") }, L.T("poser / retirer une sonde", "drop / pull a probe"));
+            Row(t, ref y, new[] { L.T("CLIC G", "L-CLICK"), L.T("sur sonde", "on probe") }, L.T("frappe sur la sonde", "strike on the probe"), UI.Orange);
+            Row(t, ref y, new[] { L.T("ÉCHAP", "ESC") }, L.T("couper la liaison", "close the link"));
+
+            helpCursor = UI.Label(t, "", 15, new Color(0.45f, 1f, 0.7f), TextAnchor.MiddleLeft, FontStyle.Bold, false);
+            helpCursor.font = Codex.Mono;
+            helpCursor.rectTransform.Place(new Vector2(0f, 0f), new Vector2(16f, 14f), new Vector2(390f, 22f));
+        }
+
+        static void Cap(Transform t, string key, float x, float y)
+        {
+            var c = UI.KeyCap(t, key, 32f);
+            c.anchorMin = c.anchorMax = c.pivot = new Vector2(0f, 1f);
+            c.anchoredPosition = new Vector2(x - 16f, y + 16f);
+        }
+
+        static void HelpText(Transform t, string s, float x, float y, float w, Color? c = null)
+        {
+            var l = UI.Label(t, s, 15, c ?? UI.Text, TextAnchor.MiddleLeft, FontStyle.Normal, false);
+            l.font = Codex.Mono;
+            l.rectTransform.Place(new Vector2(0f, 1f), new Vector2(x, y + 15f), new Vector2(w, 30f));
+        }
+
+        /// One command line: its keys (words in small caps between them), then what it does.
+        static void Row(Transform t, ref float y, string[] keys, string what, Color? c = null)
+        {
+            float x = 16f;
+            foreach (var k in keys)
+            {
+                bool word = k == "+" || k == k.ToLowerInvariant();
+                if (word)
+                {
+                    var l = UI.Label(t, k, 13, Codex.Faint, TextAnchor.MiddleLeft, FontStyle.Normal, false);
+                    l.font = Codex.Mono;
+                    float w = k.Length * 8f + 8f;
+                    l.rectTransform.Place(new Vector2(0f, 1f), new Vector2(x, y), new Vector2(w, 30f));
+                    x += w;
+                }
+                else
+                {
+                    var cap = UI.KeyCap(t, k, 28f);
+                    cap.anchorMin = cap.anchorMax = cap.pivot = new Vector2(0f, 1f);
+                    cap.anchoredPosition = new Vector2(x, y);
+                    x += cap.sizeDelta.x + 6f;
+                }
+            }
+            var d = UI.Label(t, "> " + what, 14, c ?? new Color(0.75f, 0.95f, 0.9f), TextAnchor.MiddleLeft, FontStyle.Normal, false);
+            d.font = Codex.Mono;
+            d.rectTransform.Place(new Vector2(0f, 1f), new Vector2(16f, y - 30f), new Vector2(390f, 20f));
+            y -= 56f;
         }
 
         // ------------------------------------------------------------------ open / close
@@ -364,6 +444,7 @@ namespace MarsBloom
         {
             if (!active) return;
             float dt = Time.unscaledDeltaTime;
+            if (helpCursor) helpCursor.text = L.T("> EN ATTENTE DE COMMANDE", "> AWAITING COMMAND") + (Mathf.Repeat(Time.unscaledTime, 1f) < 0.5f ? "_" : "");
             if (UI.Paused) return;
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace)) { End(); return; }
             Frame();

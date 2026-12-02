@@ -191,6 +191,23 @@ namespace MarsBloom
             return h;
         }
 
+        /// A little keyboard key: a dark rim under a light top, its letter in the middle (width from the label).
+        public static RectTransform KeyCap(Transform parent, string key, float h = 30f)
+        {
+            float w = Mathf.Max(h, key.Length * h * 0.36f + 14f);
+            var cap = Panel(parent, "Key_" + key, new Color(0.32f, 0.3f, 0.28f, 0.95f));
+            cap.raycastTarget = false;
+            Size(cap, w, h);
+            cap.rectTransform.sizeDelta = new Vector2(w, h);
+            var top = Panel(cap.transform, "Top", new Color(0.95f, 0.93f, 0.88f));
+            top.raycastTarget = false;
+            top.rectTransform.Stretch(2f, 4f, 2f, 1f);
+            var t = Label(top.transform, key, Mathf.RoundToInt(h * 0.5f), new Color(0.16f, 0.14f, 0.13f), TextAnchor.MiddleCenter, FontStyle.Bold, false);
+            t.font = Codex.Mono;
+            t.rectTransform.Stretch();
+            return cap.rectTransform;
+        }
+
         public static string Hex(Color c) => ColorUtility.ToHtmlStringRGB(c);
         public static string Col(string s, Color c) => $"<color=#{Hex(c)}>{s}</color>";
 

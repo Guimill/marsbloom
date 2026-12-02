@@ -158,6 +158,16 @@ namespace MarsBloom
             if (I) I.timer = 0f;
         }
 
+        /// A machine destroyed: every cable to or from it is gone.
+        public static void Forget(Machine m)
+        {
+            if (!m) return;
+            int uid = m.record.uid;
+            if (Carrying == uid) DropCable();
+            int n = Links.RemoveAll(l => l.to == uid || l.from == uid);
+            if (n > 0 && I) I.timer = 0f;
+        }
+
         /// [R] on a plugged machine: pulls its cable out.
         public static void Unplug(Machine m)
         {

@@ -23,7 +23,8 @@ namespace MarsBloom
             {
                 // living things ramp up as they grow; machines lose output when dusty
                 if (Living) return Mathf.Lerp(def.id == "sprout" ? 0.1f : 0.25f, 1f, Grown);
-                return Efficiency * (1f + 0.2f * Game.I.Level("catalyst"));     // UN catalysts: +20 % per level
+                return Efficiency * (1f + 0.2f * Game.I.Level("catalyst"))     // UN catalysts: +20 % per level
+                       * GameDB.UpgradeK(def.id);                                 // its own output upgrades: +25 % per rank
             }
         }
 
@@ -101,7 +102,9 @@ namespace MarsBloom
             return (L.En ? $"{def.name} — +O₂ {o2:0.####} · +N₂ {n2:0.####} Pa/s in giant bubbles{wind}{state}" : $"{def.name} — +O₂ {o2:0.####} · +N₂ {n2:0.####} Pa/s en bulles géantes{wind}{state}");
         }
 
-        public string Prompt
+        public string Prompt => (damage > 0.01f ? UI.Col(L.T($"INTÉGRITÉ {Integrity * 100f:0} %  ·  ", $"INTEGRITY {Integrity * 100f:0} %  ·  "), UI.Red) : "") + BasePrompt;
+
+        string BasePrompt
         {
             get
             {
@@ -176,6 +179,46 @@ namespace MarsBloom
             else if (CanUnplug) FuelNetwork.Unplug(this);
         }
 
+        // ---- blows: hit long enough with the pick or the laser, a machine breaks apart
+        float damage, damagedAt = -99f;
+        static float warnedAt = -99f;
+
+        /// A blow (pick) or a moment of beam (laser): `amount` of its integrity (1 = destroyed). It mends by itself
+        /// after a few quiet seconds.
+        public void Hit(float amount, Vector3 at, Vector3 normal)
+        {
+            if (Living || damage >= 1f) return;
+            damage += amount;
+            damagedAt = Time.time;
+            if (Random.value < 0.6f) Juice.Sparks(at, normal, 6, 4f);
+            if (Time.time - warnedAt > 8f)
+            {
+                warnedAt = Time.time;
+                Game.I.Notify(L.T($"Tu abîmes « {def.name} » : continue et elle sera détruite.", $"You're damaging \"{def.name}\": keep going and it will be destroyed."), UI.Orange);
+            }
+            if (damage >= 1f) BreakApart();
+        }
+
+        /// Integrity left, 0..1 (shown in the prompt once damaged).
+        public float Integrity => 1f - Mathf.Clamp01(damage);
+
+        void BreakApart()
+        {
+            Vector3 p = transform.position + Vector3.up * 1f;
+            Juice.Flash(p, new Color(1f, 0.6f, 0.3f), 8f, 0.25f);
+            Juice.Sparks(p, Vector3.up, 30, 8f);
+            Juice.Debris(p, Vector3.up, new Color(0.55f, 0.55f, 0.58f), 22, 6f);
+            Juice.Dust(p, Vector3.up, new Color(0.72f, 0.45f, 0.32f, 0.6f), 10, 1.5f);
+            Juice.Shake(0.12f, 0.4f);
+            Sfx.Play(Sfx.Boom, 0.6f, 0.1f);
+            FuelNetwork.Forget(this);
+            Game.I.Data.machines.Remove(record);
+            Game.I.Notify(L.T($"« {def.name} » est détruite.", $"\"{def.name}\" is destroyed."), UI.Red);
+            Game.I.RaiseChanged();
+            Game.I.Save();
+            Destroy(gameObject);
+        }
+
         bool fueled = true;
         public bool Fueled => fueled;
         ParticleSystem[] fx;
@@ -190,6 +233,7 @@ namespace MarsBloom
         void Update()
         {
             float dt = Time.deltaTime;
+            if (damage > 0f && Time.time - damagedAt > 6f) damage = Mathf.Max(0f, damage - dt * 0.1f);
             float warm = Living ? Mathf.Lerp(0.5f, 2f, Mathf.InverseLerp(-60f, 15f, Game.I.TemperatureC)) : 1f;
             if (Living) warm *= 1f + 0.5f * Game.I.Level("fertiliser");           // nitrogen fertiliser: grows faster
             record.age += dt * warm;

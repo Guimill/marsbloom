@@ -535,14 +535,12 @@ namespace MarsBloom
             focus += Vector3.ClampMagnitude(move, 1f) * dist * 0.9f * dt;
             if (Input.GetMouseButton(1)) viewYaw += Input.GetAxis("Mouse X") * 3f;
             float wheel = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(wheel) > 0.01f && !OverUi) dist = Mathf.Clamp(dist * (wheel > 0 ? 0.88f : 1.14f), 25f, 190f);
+            if (Mathf.Abs(wheel) > 0.01f && !OverUi) dist = Mathf.Clamp(dist * (wheel > 0 ? 0.88f : 1.14f), 25f, 320f);
 
-            // stay over the clear ground round the base
+            // the whole map can be reached (plugging a far machine in is the commander's business)
             var c = World.I.Builder.ShipPos;
             Vector3 off = focus - c;
             off.y = 0f;
-            float max = DustFog.Radius + 25f;
-            if (off.magnitude > max) off = off.normalized * max;
             // and never past the edge of the map: neither the point looked at nor the camera, set back from it
             const float edge = 25f;
             float lo = edge, hi = WorldBuilder.Size - edge;
@@ -597,7 +595,7 @@ namespace MarsBloom
                 float room = Toy.Capsules[CapsuleDrop.SizeFor(def)].R * 1.5f;      // the capsule's legs and open petals
                 bool flat = hit.normal.y > 0.85f;
                 bool farFromShip = Vector3.Distance(ghostPos, World.I.Builder.ShipPos) > 13f + room;
-                bool clear = DustFog.BaseDensity(ghostPos) < 0.25f;
+                bool clear = true;                                           // (anywhere: even in the dust wall)
                 bool noCapsule = CapsuleDrop.SpotFree(ghostPos, room);
                 bool free = true;
                 foreach (var c in Physics.OverlapSphere(ghostPos + Vector3.up, Mathf.Max(1.6f, room), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))

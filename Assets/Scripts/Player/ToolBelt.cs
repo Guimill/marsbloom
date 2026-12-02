@@ -404,6 +404,15 @@ namespace MarsBloom
                 Juice.HitStop(0.05f);
                 Collect(ice, 2.5f * SwingTime * 1.2f, p);
             }
+            else if (hit.collider && hit.collider.GetComponentInParent<Machine>() is Machine mach && !mach.Living)
+            {
+                // a machine: the pick dents it (about ten blows break it)
+                mach.Hit(0.1f, p, n);
+                Sfx.Play(Sfx.Clink, 0.6f, 0.15f);
+                Sfx.Play(Sfx.Thud, 0.35f, 0.15f);
+                Juice.Shake(0.04f, 0.12f);
+                Juice.HitStop(0.03f);
+            }
             else if (hit.collider && hit.collider.GetComponentInParent<DigSite>() is DigSite site && !site.IsDone)
             {
                 // a buried find: each blow digs it out a little more (a spray of red soil, chips of the find's colour)
@@ -461,6 +470,8 @@ namespace MarsBloom
                 if (Random.value < Time.deltaTime * 25f) Juice.Embers(end, hit.normal, 2);
                 if (Random.value < Time.deltaTime * 6f) Juice.Sparks(end, hit.normal, 5, 3.5f);
             }
+            if (hitSomething && !ice && hit.collider.GetComponentInParent<Machine>() is Machine mach && !mach.Living)
+                mach.Hit(Time.deltaTime * 0.3f * (1f + 0.3f * Mathf.Max(0, lvl - 1)), hit.point, hit.normal);     // ~3 s of beam
             if (hitSomething && !ice && hit.collider.GetComponentInParent<DigSite>() is DigSite site && !site.IsDone)
             {
                 // a buried find: the beam melts the soil off it (faster with the bigger lasers)
