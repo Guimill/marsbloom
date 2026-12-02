@@ -8,7 +8,7 @@ namespace MarsBloom
     /// PIP, the little mission rover. Rolls down the ramp when the game starts and parks at the base, explains the
     /// first mission (extract water -> ergols -> the UN steam engine). Once the player gives it ergols it follows the
     /// astronaut, and its antenna can order equipment from anywhere ([R]). [E] talks to it.
-    public class Rover : MonoBehaviour, IInteractable, ISecondaryInteractable
+    public class Rover : MonoBehaviour, IInteractable, ISecondaryInteractable, ICableKeys
     {
         public static Rover I;
         public Transform player;
@@ -33,6 +33,13 @@ namespace MarsBloom
         float shown, holdUntil;
 
         public const float FuelCost = 1.5f;     // kg of H2 to get PIP rolling
+        public const float ReserveMax = 5f;     // kg of propellant he carries for the commander's emergencies
+        /// The propellant PIP carries for emergencies (kg).
+        public float Reserve => Mathf.Max(0f, Game.I.Data.pipErgols);
+        public bool IsDocked => mode == Mode.Docked;
+        public bool Homing => homing;
+        bool homing;
+        int lastJoke = -1;
         const float KeepAway = 3f;              // never closer than this to the astronaut (no more shoving)
         static readonly Vector3 RampBottom = new Vector3(0f, 0f, -(Ship.Radius + 0.15f + 6.2f));
         static readonly Vector3 ParkSpot = new Vector3(-2.6f, 0f, -(Ship.Radius + 0.15f + 7.4f));
@@ -44,18 +51,33 @@ namespace MarsBloom
             get
             {
                 var d = Game.I.Data;
-                if (mode == Mode.Docked) return (L.En ? "PIP — recharging in its module" : "PIP — en recharge dans son module");
                 if (filling) return L.T("PIP — le plein se fait…", "PIP — filling up…");
-                if (d.roverFueled) return (L.En ? "[E] Talk to PIP     [R] Order equipment (antenna)" : "[E] Parler à PIP     [R] Commander du matériel (antenne)");
+                if (d.roverFueled)
+                {
+                    string state = mode == Mode.Docked ? L.T("en recharge dans son module", "recharging in his module")
+                                 : homing ? L.T("rentre au vaisseau", "heading back to the lander")
+                                 : d.pipStay ? L.T("t'attend ici", "waiting here") : L.T("te suit", "following you");
+                    return L.T($"[E] Parler à PIP  ·  {state}  ·  réserve d'ergols {Reserve:0.0} / {ReserveMax:0} kg",
+                               $"[E] Talk to PIP  ·  {state}  ·  propellant reserve {Reserve:0.0} / {ReserveMax:0} kg");
+                }
+                if (mode == Mode.Docked) return (L.En ? "PIP — recharging in its module" : "PIP — en recharge dans son module");
                 if (MissionOneDone && FuelNetwork.Carrying >= 0)
-                    return L.T($"[E] Brancher le câble sur PIP : le plein, {FuelCost:0.0} kg d'ergols  <size=16>({d.hydrogen:0.0} kg en réserve)</size>",
-                               $"[E] Plug the cable into PIP: a {FuelCost:0.0} kg fill-up  <size=16>({d.hydrogen:0.0} kg in reserve)</size>");
+                    return L.T($"Brancher le câble sur PIP : le plein, {FuelCost:0.0} kg d'ergols  <size=16>({d.hydrogen:0.0} kg en réserve)</size>",
+                               $"Plug the cable into PIP: a {FuelCost:0.0} kg fill-up  <size=16>({d.hydrogen:0.0} kg in reserve)</size>");
                 if (MissionOneDone)
                     return L.T($"[E] Parler à PIP  ·  le plein : branche-lui un câble de la prise d'ergols  <size=16>({d.hydrogen:0.0} kg)</size>",
                                $"[E] Talk to PIP  ·  fill-up: plug a cable from the propellant inlet into him  <size=16>({d.hydrogen:0.0} kg)</size>");
                 return (L.En ? "[E] Talk to PIP" : "[E] Parler à PIP");
             }
         }
+
+        /// The cable in hand, before his first fill-up: [E] plugs it into him.
+        public void CableKeys(List<(string key, string label)> k)
+        {
+            if (!Game.I.Data.roverFueled && MissionOneDone && FuelNetwork.Carrying >= 0 && !filling)
+                k.Add(("E", L.T("brancher sur PIP", "plug into PIP")));
+        }
+
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
 
@@ -70,13 +92,119 @@ namespace MarsBloom
             else if (!d.roverFueled)
                 Say(L.T($"Bip-bip ! Branche-moi un câble de la prise d'ergols, sur le flanc droit du vaisseau, avec {FuelCost:0.0} kg en réserve, et je te suis partout. PARTOUT. Même là où c'est dangereux. Surtout derrière toi. Et mon antenne commandera du matériel à l'ONU et au musée.",
                         $"Beep-beep! Plug a cable from the propellant inlet, on the lander's right flank, into me with {FuelCost:0.0} kg in reserve, and I'll follow you everywhere. EVERYWHERE. Even where it's dangerous. Especially behind you. And my antenna will order equipment from the UN and the museum."));
-            else
+            else PipTalk.Open(this);
+        }
+
+        // ------------------------------------------------------------ the dialogue's answers (PipTalk)
+
+        /// "What's next?": the current step and its hint.
+        public void NextStep()
+        {
+            var step = Objectives.Current;
                 Say(step != null ? (L.En ? $"Beep! Next step: {step.title}. {step.hint}" : $"Bip ! Prochaine étape : {step.title}. {step.hint}") : (L.En ? "Beep-beep! Mars is breathable. I cried. I have no tear ducts, but I cried. Don't tell anyone. Or tell everyone, actually." : "Bip-bip ! Mars est respirable. J'ai pleuré. Je n'ai pas de glandes lacrymales, mais j'ai pleuré. Ne le dis à personne. Ou dis-le à tout le monde, en fait."));
         }
+
+        /// "Order equipment": the antenna opens the UN catalogue.
+        public void OrderGear() => Secondary();
+
+        /// "Stay here": he parks on the spot and waits (after a sol far from the lander, he goes home by himself).
+        public void StayHere()
+        {
+            var d = Game.I.Data;
+            d.pipStay = true;
+            d.pipStayX = transform.position.x;
+            d.pipStayZ = transform.position.z;
+            d.pipStaySol = d.sol;
+            homing = false;
+            mode = Mode.Parked;
+            Sfx.Play(Sfx.Beep, 0.4f, 0.1f);
+            Say(L.T("Compris, je reste ici. Je ne bouge plus. Je deviens un monument. Si dans un sol tu n'es pas revenu, je rentre au vaisseau tout seul. Sans rancune. Avec un peu de rancune.",
+                    "Understood, I'm staying here. Not moving. I'm a monument now. If you're not back within a sol, I'll go home to the lander by myself. No hard feelings. Some hard feelings."));
+        }
+
+        /// "Follow me": back on the trail.
+        public void FollowMe()
+        {
+            var d = Game.I.Data;
+            d.pipStay = false;
+            homing = false;
+            mode = Mode.Following;
+            Sfx.Play(Sfx.Chatter, 0.3f, 0.2f);
+            Say(L.T("Enfin ! Je commençais à prendre racine. Je te suis, commandant !", "Finally! I was starting to grow roots. Right behind you, commander!"));
+        }
+
+        /// "Help me out with propellant": pours his reserve into the suit (what it lacks, as much as he has).
+        public void LendFuel()
+        {
+            var d = Game.I.Data;
+            var m = ToolBelt.I ? ToolBelt.I.GetComponent<PlayerMotor>() : null;
+            if (!m) return;
+            float need = m.MaxFuel - m.Fuel;
+            if (Reserve < 0.05f)
+            {
+                Say(L.T("Je suis à sec, commandant. Mes réserves se remplissent au vaisseau, quand je suis branché à mon module. Ou quand on passe à côté. J'aspire discrètement.",
+                        "I'm dry, commander. My reserve refills at the lander, when I'm plugged into my module. Or when we walk past it. I sip discreetly."));
+                return;
+            }
+            if (need < 0.05f) { Say(L.T("Ta combinaison est pleine. Je garde mes ergols pour un vrai drame. J'adore les vrais drames.", "Your suit is full. I'm keeping my propellant for a real drama. I love a real drama.")); return; }
+            float give = Mathf.Min(need, Reserve);
+            m.GiveFuel(give);
+            d.pipErgols = Reserve - give;
+            Game.I.RaiseChanged();
+            Sfx.Play(Sfx.CablePlug, 0.6f, 0.1f);
+            Sfx.Play(Sfx.Hiss, 0.4f, 0.1f);
+            antennaPulse = 1.5f;
+            Say(L.T($"Tiens, {give:0.0} kg d'ergols, direct dans ta combinaison. Il m'en reste {Reserve:0.0}. Ne dis pas à l'ONU que je fais le plein des gens.",
+                    $"Here, {give:0.0} kg of propellant, straight into your suit. I've {Reserve:0.0} left. Don't tell the UN I refuel people."));
+        }
+
+        /// "Tell me a joke".
+        public void TellJoke()
+        {
+            var j = Jokes;
+            int i = Random.Range(0, j.Length);
+            if (i == lastJoke) i = (i + 1) % j.Length;
+            lastJoke = i;
+            Sfx.Play(Sfx.Chatter, 0.3f, 0.2f);
+            Say(j[i]);
+        }
+
+        static string[] Jokes => new[]
+        {
+            L.T("Pourquoi les robots n'ont jamais peur ? Ils ont des nerfs d'acier. Moi, j'ai des nerfs d'aluminium. C'est plus léger, mais je panique plus.",
+                "Why are robots never scared? Nerves of steel. Mine are aluminium. Lighter, but I panic more."),
+            L.T("Un Martien entre dans un bar. Il n'y a pas de bar. Il n'y a pas de Martien. C'est pour ça que l'ONU nous a envoyés.",
+                "A Martian walks into a bar. There is no bar. There is no Martian. That's why the UN sent us."),
+            L.T("J'ai calculé nos chances de survie. Puis j'ai arrêté de calculer. Je me sens beaucoup mieux.",
+                "I calculated our odds of survival. Then I stopped calculating. I feel much better."),
+            L.T("Tu sais ce qui est rouge et qui fait bip ? Moi, après une tempête de poussière.",
+                "What's red and goes beep? Me, after a dust storm."),
+            L.T("Mon psy dit que je dois arrêter de tout ramener à l'oxygène. Je lui ai répondu que c'était vital.",
+                "My therapist says I should stop bringing everything back to oxygen. I told him it's vital."),
+            L.T("Combien de commandants faut-il pour changer une ampoule sur Mars ? Un seul. Mais il faut d'abord terraformer la douille.",
+                "How many commanders does it take to change a light bulb on Mars? One. But first you have to terraform the socket."),
+            L.T("Pourquoi l'atmosphère de Mars est-elle si mince ? Elle fait un régime. Depuis quatre milliards d'années. Résultats mitigés.",
+                "Why is Mars's atmosphere so thin? It's on a diet. For four billion years. Mixed results."),
+            L.T("J'ai voulu te raconter une blague sur le CO₂. Mais elle manquait d'air.",
+                "I wanted to tell you a joke about CO₂. But it fell flat. No air."),
+            L.T("La différence entre toi et moi ? Moi, on peut me redémarrer. Toi, il te faut du café.",
+                "The difference between you and me? I can be rebooted. You need coffee."),
+            L.T("Le règlement de l'ONU m'interdit les blagues sur les astronautes. Alors en voici une sur un commandant… Ah non, c'est toi. J'annule.",
+                "UN regulations forbid me to joke about astronauts. So here's one about a commander… Oh wait, that's you. Cancelled."),
+            L.T("Parfois je rêve de moutons électriques. Sur Mars, ils sont rouges et ils n'ont pas d'oxygène. Je me réveille en sueur. Enfin, en condensation.",
+                "Sometimes I dream of electric sheep. On Mars they're red and have no oxygen. I wake up in a sweat. Well, in condensation."),
+            L.T("Pourquoi je te suis partout ? Le contrat, l'affection, et je ne connais pas le chemin du retour. Dans cet ordre.",
+                "Why do I follow you everywhere? The contract, affection, and I don't know the way home. In that order."),
+            L.T("Deux bulles se croisent. Elles éclatent de rire. … Je l'ai écrite moi-même. Ça se voit ?",
+                "Two bubbles meet. They burst out laughing. … I wrote that one myself. Can you tell?"),
+            L.T("J'ai demandé une blague de secours à la Terre. La réponse arrive dans vingt minutes. Ce sera sûrement celle-ci.",
+                "I asked Earth for a backup joke. The answer arrives in twenty minutes. It'll probably be this one."),
+        };
 
         public void Secondary()
         {
             var d = Game.I.Data;
+            if (FuelNetwork.Carrying >= 0) { FuelNetwork.DropCable(); return; }      // [R] with the cable in hand: let it go
             if (d.roverFueled)
             {
                 antennaPulse = 1.2f;
@@ -146,6 +274,9 @@ namespace MarsBloom
             Juice.Shake(0.05f, 0.2f);
             Say((L.En ? "Glug-glug-beep! Tanks full! I feel INVINCIBLE. Don't check. I'm following you, commander! Not too fast. And not towards the scary places." : "Glou-glou-bip ! Réservoirs pleins ! Je me sens INVINCIBLE. Ne vérifie pas. Je te suis, commandant ! Pas trop vite. Et pas vers les endroits qui font peur."));
             Say((L.En ? "And my antenna is online: facing me, you can order equipment wherever you are. The UN always delivers. Sometimes even to the right place." : "Et mon antenne est en ligne : face à moi, tu peux commander du matériel où que tu sois. L'ONU livre toujours. Parfois même au bon endroit."));
+            d.pipErgols = ReserveMax;
+            Say(L.T($"Autre chose : l'ONU m'a livré avec {ReserveMax:0} kg d'ergols de secours. Si ta combinaison tousse, parle-moi : je te dépanne. Je peux aussi t'attendre quelque part, ou te raconter une blague. Surtout la blague.",
+                    $"One more thing: the UN shipped me with {ReserveMax:0} kg of emergency propellant. If your suit starts coughing, talk to me: I'll help you out. I can also wait for you somewhere, or tell you a joke. Mostly the joke."));
             mode = Mode.Following;
         }
 
@@ -259,6 +390,12 @@ namespace MarsBloom
                 transform.position = w.Ground(spot.x, spot.z);
                 transform.rotation = Ship.Root.rotation * Quaternion.Euler(0f, 160f, 0f);
                 mode = d.roverFueled ? Mode.Following : Mode.Parked;
+                if (d.roverFueled && d.pipErgols < 0f) d.pipErgols = ReserveMax;   // (saves from before his reserve)
+                if (d.roverFueled && d.pipStay)
+                {
+                    transform.position = w.Ground(d.pipStayX, d.pipStayZ);
+                    mode = Mode.Parked;
+                }
             }
             // saves made before the steam engine existed: deliver it now
             if (!newGame && d.objective > 2 && !d.steamDelivered) StartCoroutine(SteamMission());
@@ -396,8 +533,15 @@ namespace MarsBloom
             AnimateAntenna(dt);
             if (!player || UI.Title) return;
             if (Ride()) return;
+            RefillReserve(dt);
             if (Dock()) return;
-            if (mode == Mode.Parked) { Idle(dt); return; }
+            if (mode == Mode.Parked)
+            {
+                if (homing) { DriveHome(dt); return; }
+                CheckGoHome();
+                Idle(dt);
+                return;
+            }
             if (mode != Mode.Following) return;
             var w = World.I.Builder;
             bool inside = ShipInterior.I && ShipInterior.I.Inside;
@@ -502,6 +646,67 @@ namespace MarsBloom
                 if (!moved) break;
             }
             return pos;
+        }
+
+        /// His emergency reserve fills up from the base's propellant when he is in his module or near the lander
+        /// (slowly, and never the base's last kilo).
+        void RefillReserve(float dt)
+        {
+            var d = Game.I.Data;
+            if (!d.roverFueled || d.pipErgols >= ReserveMax || d.hydrogen <= 1f || !Ship.Root) return;
+            bool atBase = mode == Mode.Docked || Flat(transform.position - Ship.Root.position).magnitude < 20f;
+            if (!atBase) return;
+            float k = Mathf.Min(0.6f / 60f * dt, ReserveMax - Mathf.Max(0f, d.pipErgols), d.hydrogen - 1f);
+            if (k <= 0f) return;
+            d.pipErgols = Mathf.Max(0f, d.pipErgols) + k;
+            d.hydrogen -= k;
+        }
+
+        /// Told to stay far from the lander, and a whole sol has gone by: he goes home by himself (out of sight he
+        /// is simply there; in sight he drives back).
+        void CheckGoHome()
+        {
+            var d = Game.I.Data;
+            if (!d.roverFueled || !d.pipStay || !Ship.Root || d.sol < d.pipStaySol + 1) return;
+            Vector3 home = HomeSpot();
+            if (Flat(transform.position - home).magnitude < 40f) return;
+            Game.I.Notify(L.T("PIP a attendu un sol entier : il rentre tout seul au vaisseau. Il t'attendra au pied de la rampe.",
+                              "PIP waited a whole sol: he's going home to the lander by himself. He'll wait for you at the foot of the ramp."), new Color(0.55f, 0.85f, 1f));
+            if (Flat(player.position - transform.position).magnitude > 70f) ArriveHome(home);
+            else homing = true;
+        }
+
+        Vector3 HomeSpot()
+        {
+            var p = Ship.Root.TransformPoint(ParkSpot);
+            return World.I.Builder.Ground(p.x, p.z);
+        }
+
+        void DriveHome(float dt)
+        {
+            Vector3 home = HomeSpot(), pos = transform.position;
+            Vector3 to = Flat(home - pos);
+            if (to.magnitude < 1.5f || Flat(player.position - pos).magnitude > 70f) { ArriveHome(home); return; }
+            Vector3 step = Steer(pos, to.normalized * Mathf.Min(to.magnitude, 3.5f * dt));
+            pos += step;
+            if (step.sqrMagnitude > 0f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to.normalized), dt * 5f);
+            Vector3 fromShip = Flat(pos - Ship.Root.position);
+            if (fromShip.magnitude < Ship.Radius + 1.6f) pos = Ship.Root.position + fromShip.normalized * (Ship.Radius + 1.6f);
+            pos.y = World.I.Builder.Ground(pos.x, pos.z).y;
+            transform.position = PushOut(pos);
+            Wobble(dt, step.sqrMagnitude > 0f);
+        }
+
+        void ArriveHome(Vector3 home)
+        {
+            var d = Game.I.Data;
+            transform.position = PushOut(home);
+            transform.rotation = Ship.Root.rotation * Quaternion.Euler(0f, 160f, 0f);
+            d.pipStayX = home.x;
+            d.pipStayZ = home.z;
+            d.pipStaySol = d.sol;
+            homing = false;
+            mode = Mode.Parked;
         }
 
         /// Parked at the base: only turns on the spot to watch the astronaut when they are around.
@@ -706,19 +911,19 @@ namespace MarsBloom
             Vector3 p = transform.position;
             float d = Vector3.Dot(p - lastPos, transform.forward);
             // his motor: a servo whine that rises with his speed
-            if (!motor) motor = Sfx.Loop3D(Sfx.ServoLoop, transform, 0f, 60f);
-            if (!dirt) dirt = Sfx.Loop3D(Sfx.DirtLoop, transform, 0f, 50f);
+            if (!motor) motor = Quiet(Sfx.Loop3D(Sfx.PipMotorLoop, transform, 0f, 30f));
+            if (!dirt) dirt = Quiet(Sfx.Loop3D(Sfx.PipTracksLoop, transform, 0f, 30f));
             if (motor)
             {
                 float sp = Mathf.Abs(d) < 2f ? Mathf.Abs(d) / Mathf.Max(Time.deltaTime, 1e-4f) : 0f;
                 float want = Mathf.Clamp01(sp / 4f);
-                motor.volume = Mathf.MoveTowards(motor.volume, want * 0.16f, Time.deltaTime * 2f);
-                motor.pitch = Mathf.MoveTowards(motor.pitch, 0.8f + 0.5f * want, Time.deltaTime * 2f);
+                motor.volume = Mathf.MoveTowards(motor.volume, want * 0.07f, Time.deltaTime * 2f);
+                motor.pitch = Mathf.MoveTowards(motor.pitch, 0.85f + 0.35f * want, Time.deltaTime * 2f);
                 bool onGround = mode == Mode.Following || mode == Mode.Parked;
                 if (dirt)
                 {
-                    dirt.volume = Mathf.MoveTowards(dirt.volume, onGround ? want * 0.45f : 0f, Time.deltaTime * 2.5f);
-                    dirt.pitch = Mathf.MoveTowards(dirt.pitch, 0.8f + 0.4f * want, Time.deltaTime * 2f);
+                    dirt.volume = Mathf.MoveTowards(dirt.volume, onGround ? want * 0.2f : 0f, Time.deltaTime * 2.5f);
+                    dirt.pitch = Mathf.MoveTowards(dirt.pitch, 0.6f + 0.6f * want, Time.deltaTime * 2f);   // the links clack faster as he speeds up
                 }
             }
             float yaw = transform.eulerAngles.y, dYaw = Mathf.DeltaAngle(lastYaw, yaw) * Mathf.Deg2Rad;
@@ -739,6 +944,17 @@ namespace MarsBloom
         }
 
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+
+        /// His sounds are heard close by only: full within 2 m, gone by 30 m (no longer the loudest thing on Mars).
+        static AudioSource Quiet(AudioSource a)
+        {
+            if (!a) return a;
+            a.spatialBlend = 1f;
+            a.rolloffMode = AudioRolloffMode.Linear;
+            a.minDistance = 2f;
+            a.maxDistance = 30f;
+            return a;
+        }
 
         // ------------------------------------------------------------ speech
 

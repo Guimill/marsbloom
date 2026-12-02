@@ -3,7 +3,7 @@
 namespace MarsBloom
 {
     /// A placed terraforming machine: produces/converts gas every frame.
-    public class Machine : MonoBehaviour, IInteractable, ISecondaryInteractable, ITapInteractable
+    public class Machine : MonoBehaviour, IInteractable, ISecondaryInteractable, ITapInteractable, ICableKeys
     {
         [System.NonSerialized] public ItemDef def;
         public PlacedMachine record;
@@ -64,7 +64,7 @@ namespace MarsBloom
             if (Living || Wind) return "";
             if (FuelNetwork.Carrying >= 0) return "  ·  " + FuelNetwork.PlugPrompt(this);
             if (OnNetwork)
-                return "  ·  " + UI.Col((L.En ? "plugged in" : "branchée"), UI.Green) + (GivesCables ? (L.En ? "  ·  [E] take a cable" : "  ·  [E] prendre un câble") : "") + (CanUnplug ? (L.En ? "  ·  [hold E] unplug" : "  ·  [E maintenu] débrancher") : "");
+                return "  ·  " + UI.Col((L.En ? "plugged in" : "branchée"), UI.Green);
             if (FuelNetwork.HasFeed(this)) return "  ·  " + UI.Col((L.En ? "STOPPED: the machine feeding it is no longer plugged in" : "À L'ARRÊT : la machine qui l'alimente n'est plus branchée"), UI.Red);
             return "  ·  " + UI.Col((L.En ? "NOT PLUGGED IN: take a cable from the propellant inlet, on the lander's right flank" : "NON BRANCHÉE : prends un câble à la prise d'ergols, sur le flanc droit du vaisseau"), UI.Red);
         }
@@ -73,7 +73,7 @@ namespace MarsBloom
 
         /// Compost: a plant's fallen leaves rot in the soil and its bacteria give off nitrogen (Pa/s), more as it grows.
         float CompostRate => Living ? (def.id == "tree" ? 0.004f : 0.0003f) * Grown : 0f;
-        bool CanUnplug => !Dusty && FuelNetwork.HasFeed(this);
+        bool CanUnplug => FuelNetwork.HasFeed(this);
 
         string NetworkPrompt()
         {
@@ -128,7 +128,7 @@ namespace MarsBloom
             }
         }
 
-        public bool HoldToUse => !Living && FuelNetwork.Carrying < 0 && (Dusty || CanUnplug);
+        public bool HoldToUse => !Living && FuelNetwork.Carrying < 0 && Dusty;          // (held: cleaning; unplugging is [R])
         public float HoldDuration => 1.2f;
 
         public void Interact()
@@ -146,7 +146,20 @@ namespace MarsBloom
                 Sfx.Play(Sfx.Whoosh, 0.5f);
                 return;
             }
-            if (FuelNetwork.HasFeed(this)) FuelNetwork.Unplug(this);
+        }
+
+        /// Its cable actions, with their keys (shown as key caps): plug the cable in hand, take one, unplug.
+        public void CableKeys(System.Collections.Generic.List<(string key, string label)> k)
+        {
+            if (Living || Wind) return;
+            if (FuelNetwork.Carrying >= 0)
+            {
+                if (FuelNetwork.Carrying == record.uid) k.Add(("E", L.T("ranger le câble", "stow the cable")));
+                else if (FuelNetwork.CanPlug(this)) k.Add(("E", L.T("brancher ici", "plug in here")));
+                return;
+            }
+            if (GivesCables && FuelNetwork.CanTakeFrom(this)) k.Add(("E", L.T("prendre un câble", "take a cable")));
+            if (CanUnplug) k.Add(("R", L.T("débrancher", "unplug")));
         }
 
         /// A quick [E] on a plugged machine (a cable relay too): takes a cable from it, to plug another machine.
@@ -155,11 +168,12 @@ namespace MarsBloom
         public bool CanTap => !Living && !Wind && GivesCables && FuelNetwork.Carrying < 0 && FuelNetwork.CanTakeFrom(this);
         public void Tap() => FuelNetwork.TakeCable(record.uid);
 
-        /// [R]: lets go of the cable in hand (cables are taken and plugged with [E]).
+        /// [R]: lets go of the cable in hand, or else unplugs this machine (cables are taken and plugged with [E]).
         public void Secondary()
         {
             if (Living) return;
             if (FuelNetwork.Carrying >= 0) FuelNetwork.DropCable();
+            else if (CanUnplug) FuelNetwork.Unplug(this);
         }
 
         bool fueled = true;

@@ -719,6 +719,7 @@ namespace MarsBloom
             if ((Journal.I && Journal.I.IsOpen) || Journal.ClosedFrame == Time.frameCount) return;
             if (OrbitalScan.Active || OrbitalScan.ClosedFrame == Time.frameCount) return;      // its [Échap] goes back to the terminal
             if (UI.CheatOpen) return;
+            if (PipTalk.IsOpen) { PipTalk.Close(); return; }
             if (ShipMenu.I && ShipMenu.I.IsOpen) { ShipMenu.I.Close(); return; }
             if (UI.Paused && options.activeSelf) { ShowOptions(false); return; }
             SetPaused(!UI.Paused);

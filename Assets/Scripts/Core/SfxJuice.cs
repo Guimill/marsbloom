@@ -8,7 +8,7 @@ namespace MarsBloom
     /// chirping voice. The background music is in Music.cs.
     public static partial class Sfx
     {
-        public static AudioClip Blop, CableTake, CablePlug, CableUnplug, Alarm, ChargeLoop, ChargeDone, ServoLoop;
+        public static AudioClip Blop, CableTake, CablePlug, CableUnplug, Alarm, ChargeLoop, ChargeDone, ServoLoop, PipMotorLoop, PipTracksLoop;
         public static AudioClip[] Keys, Chirps, Grit, Steps;
         public static AudioClip RocketLoop, DirtLoop, BarrelLoop, HatchLoop, HatchClunk, StepLand, SandLoop;
         /// The effects' share of the mix (the music and the ambience keep theirs): one knob for the balance.
@@ -53,6 +53,8 @@ namespace MarsBloom
             ChargeLoop = ChargeLoopClip();
             ChargeDone = Arp(new[] { 783.99f, 1046.5f, 1567.98f }, 0.07f, 0.2f);
             ServoLoop = ServoClip();
+            PipMotorLoop = PipMotorClip();
+            PipTracksLoop = PipTracksClip();
             GasLoop = GasLoopClip();
             Grit = new AudioClip[6];
             var grng = new System.Random(91);
@@ -667,6 +669,76 @@ namespace MarsBloom
         }
 
         /// PIP's motor (loops): a small electric servo whine over a low gear growl.
+        /// PIP's electric motor (loops, pitched with his speed): a soft round hum and its octave, a faint gear
+        /// whine breathing slowly over it. No saw, nothing shrill.
+        static AudioClip PipMotorClip()
+        {
+            const float dur = 1f;                               // 110, 220, 660, 3 and 6 Hz: whole cycles, a seamless loop
+            int n = (int)(dur * SR);
+            var d = new float[n];
+            const float Tau = 2f * Mathf.PI;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR;
+                float hum = Mathf.Sin(Tau * 110f * t) * 0.5f + Mathf.Sin(Tau * 220f * t) * 0.16f;
+                float gear = Mathf.Sin(Tau * 660f * t + 0.6f * Mathf.Sin(Tau * 3f * t)) * 0.05f;
+                d[i] = (hum + gear) * (0.9f + 0.1f * Mathf.Sin(Tau * 6f * t)) * 0.32f;
+            }
+            return Make(d);
+        }
+
+        /// PIP's tracks on the ground (loops, pitched with his speed): the links clacking softly round the wheels
+        /// (twelve a second, each a little rounded knock, never twice the same) over a low crunch of gravel with
+        /// grains cracking in it. The noise runs on past the end and melts into the start: no seam.
+        static AudioClip PipTracksClip()
+        {
+            const float dur = 1f;
+            int n = (int)(dur * SR), run = SR / 4;
+            var raw = new float[n + run];
+            var rng = new System.Random(57);
+            float lp = 0f, lp2 = 0f;
+            for (int i = 0; i < raw.Length; i++)
+            {
+                float w = (float)rng.NextDouble() * 2f - 1f;
+                lp += (w - lp) * 0.04f;
+                lp2 += (w - lp2) * 0.18f;
+                raw[i] = lp * 2.2f + (lp2 - lp) * 0.25f;
+            }
+            var d = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                d[i] = raw[i];
+                if (i < run) { float a = i / (float)run * Mathf.PI * 0.5f; d[i] = raw[i] * Mathf.Sin(a) + raw[n + i] * Mathf.Cos(a); }
+            }
+            const float Tau = 2f * Mathf.PI;
+            // the links: a soft knock (a damped low tone and a short wooden click)
+            for (int k = 0; k < 12; k++)
+            {
+                int s0 = (int)(k / 12f * n) + rng.Next(0, SR / 400);
+                float amp = 0.22f + (float)rng.NextDouble() * 0.12f, f = 900f + (float)rng.NextDouble() * 500f;
+                int len = SR / 25;
+                for (int i = 0; i < len; i++)
+                {
+                    float t = i / (float)SR;
+                    float knock = Mathf.Sin(Tau * 190f * t) * Mathf.Exp(-t * 70f) * 0.7f + Mathf.Sin(Tau * f * t) * Mathf.Exp(-t * 220f) * 0.5f;
+                    d[(s0 + i) % n] += knock * amp * Mathf.Min(1f, t / 0.0015f);
+                }
+            }
+            // grains cracking under the tracks: tiny bursts, not clicks
+            for (int g = 0; g < 26; g++)
+            {
+                int s0 = rng.Next(0, n), len = SR / 200;
+                float amp = 0.08f + (float)rng.NextDouble() * 0.1f;
+                for (int i = 0; i < len; i++)
+                {
+                    float x = i / (float)len;
+                    d[(s0 + i) % n] += ((float)rng.NextDouble() * 2f - 1f) * amp * x * (1f - x) * 4f;
+                }
+            }
+            for (int i = 0; i < n; i++) d[i] = Mathf.Clamp(d[i] * 0.5f, -1f, 1f);
+            return Make(d);
+        }
+
         static AudioClip ServoClip()
         {
             const float dur = 1.5f;      // 96 Hz and 760 Hz both fit a whole number of cycles: a seamless loop

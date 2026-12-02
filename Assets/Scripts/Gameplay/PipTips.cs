@@ -71,6 +71,9 @@ namespace MarsBloom
                     ? (L.En ? $"Suit at {motor.Fuel / motor.MaxFuel * 100f:0} %! I'm not saying we're going to die. I'm saying we're going home. Now. I'll go first, to clear the way. And to get there first." : $"Combinaison à {motor.Fuel / motor.MaxFuel * 100f:0} % ! Je ne dis pas qu'on va mourir. Je dis qu'on rentre. Maintenant. Je passe devant, pour ouvrir la voie. Et pour arriver le premier.")
                     : (L.En ? $"Beep! Your suit is at {motor.Fuel / motor.MaxFuel * 100f:0} %. Friendly reminder: vacuum has no sense of humour. I have plenty, but it won't help you breathe. Recharge it at the post on the lander's right flank, at the cabin wall, or at a propellant station." : $"Bip ! Ta combinaison est à {motor.Fuel / motor.MaxFuel * 100f:0} %. Rappel amical : le vide n'a aucun sens de l'humour. Moi, j'en ai beaucoup, mais ça ne t'aidera pas à respirer. Recharge-la à la borne sur le flanc droit du vaisseau, au mur de la cabine, ou à une station d'ergols."));
                 if (!Said("suit_low")) D.tipsSaid.Add("suit_low");
+                if (D.roverFueled && Rover.I.Reserve > 0.2f && !Rover.I.IsDocked && (Rover.I.transform.position - motor.transform.position).sqrMagnitude < 40f * 40f)
+                    Rover.I.Say(L.T($"Et j'ai {Rover.I.Reserve:0.0} kg d'ergols sur moi : viens me parler, je te dépanne.",
+                                    $"And I've got {Rover.I.Reserve:0.0} kg of propellant on me: come and talk to me, I'll help you out."));
                 return;
             }
             if (quiet > 0f || !Settings.PipTips) return;      // options: tips off (the suit warning stays)

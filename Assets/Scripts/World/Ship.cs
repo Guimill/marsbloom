@@ -2,6 +2,13 @@
 
 namespace MarsBloom
 {
+    /// The cable actions a target offers right now, each with its key: the HUD shows them as key caps above the
+    /// prompt. Cables are the one place where the keys are shown: [E] takes and plugs, [R] unplugs and lets go.
+    public interface ICableKeys
+    {
+        void CableKeys(System.Collections.Generic.List<(string key, string label)> keys);
+    }
+
     /// Anything the player can aim at and press E on.
     public interface IInteractable
     {

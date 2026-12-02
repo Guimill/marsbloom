@@ -136,6 +136,11 @@ namespace MarsBloom
             return len > Range + 2f ? UI.Col((L.En ? $"Cable too short: {len:0} m (32 m max)" : $"Câble trop court : {len:0} m (32 m max)"), UI.Red) : (L.En ? $"[E] Plug the cable in here  <color=#ffcc80>({len:0} m)</color>" : $"[E] Brancher le câble ici  <color=#ffcc80>({len:0} m)</color>");
         }
 
+        /// Would [E] plug the cable in hand into machine m?
+        public static bool CanPlug(Machine m) =>
+            Carrying >= 0 && m && NeedsCable(m.def) && Carrying != m.record.uid && !HasFeed(m) && !WouldLoop(Carrying, m.record.uid)
+            && Flat(m.transform.position - CarryOrigin) <= Range + 2f;
+
         /// [E] on machine m with a cable in hand.
         public static void PlugInto(Machine m)
         {
@@ -153,7 +158,7 @@ namespace MarsBloom
             if (I) I.timer = 0f;
         }
 
-        /// [E] held on a plugged machine: pulls its cable out.
+        /// [R] on a plugged machine: pulls its cable out.
         public static void Unplug(Machine m)
         {
             if (!m) return;
@@ -200,7 +205,7 @@ namespace MarsBloom
             {
                 if (Carrying != Ship && !Find(Carrying)) DropCable();
                 else if (CarryLength > Range + 6f) DropCable((L.En ? $"The cable came loose: too far ({Range:0} m max)." : $"Le câble s'est décroché : trop loin ({Range:0} m max)."));
-                else if (Input.GetKeyDown(KeyCode.R) && !UI.Blocking && ToolBelt.I && !(ToolBelt.I.Target is Machine)) DropCable();
+                else if (Input.GetKeyDown(KeyCode.R) && !UI.Blocking && ToolBelt.I && !(ToolBelt.I.Target is ISecondaryInteractable)) DropCable();
             }
 
             timer -= Time.deltaTime;
@@ -433,8 +438,11 @@ namespace MarsBloom
     }
 
     /// The cable inlet under the lander: [E] takes a cable (or puts back the one in hand).
-    public class CableInlet : MonoBehaviour, IInteractable
+    public class CableInlet : MonoBehaviour, IInteractable, ICableKeys
     {
+        public void CableKeys(System.Collections.Generic.List<(string key, string label)> k) =>
+            k.Add(("E", FuelNetwork.Carrying >= 0 ? L.T("ranger le câble", "stow the cable") : L.T("prendre un câble", "take a cable")));
+
         public string Prompt => FuelNetwork.Carrying >= 0 ? (L.En ? "[E] Stow the cable" : "[E] Ranger le câble")
             : (L.En ? $"Lander propellant inlet — [E] Take a cable ({FuelNetwork.Range:0} m)" : $"Prise d'ergols du vaisseau — [E] Prendre un câble ({FuelNetwork.Range:0} m)");
         public bool HoldToUse => false;

@@ -8,7 +8,7 @@ namespace MarsBloom
     /// runs on its own ergols tank (3 kg): to refill it, bring a cable from the lander's inlet or a plugged
     /// machine and plug it into its rear socket ([E] with the cable in hand). It rides the terrain on its four
     /// wheels (pitch and roll follow the ground) and stops against rocks, machines and the lander.
-    public class LunarRover : MonoBehaviour, IInteractable
+    public class LunarRover : MonoBehaviour, IInteractable, ISecondaryInteractable, ICableKeys
     {
         public const string Id = "lunar_rover";
         public static float MaxFuel => 3f + 1.5f * Lvl;
@@ -99,7 +99,7 @@ namespace MarsBloom
             {
                 string fuel = (L.En ? $"propellant {S.fuel:0.0} / {MaxFuel:0} kg" : $"ergols {S.fuel:0.0} / {MaxFuel:0} kg");
                 if (FuelNetwork.Carrying >= 0) return (L.En ? $"Exploration rover — [E] Plug in the cable (recharge)  ·  {fuel}" : $"Rover d'exploration — [E] Brancher le câble (recharge)  ·  {fuel}");
-                if (pluggedFrom >= 0) return (L.En ? $"Exploration rover — recharging {fuel}  ·  [E] Unplug" : $"Rover d'exploration — recharge {fuel}  ·  [E] Débrancher");
+                if (pluggedFrom >= 0) return (L.En ? $"Exploration rover — recharging {fuel}" : $"Rover d'exploration — recharge {fuel}");
                 return (L.En ? $"Exploration rover — [E] Get in  ·  {fuel}" : $"Rover d'exploration — [E] Monter  ·  {fuel}") + (S.fuel <= 0.01f ? "  " + UI.Col((L.En ? "· tank empty: plug a cable into it" : "· réservoir vide : branche-lui un câble"), UI.Red) : "");
             }
         }
@@ -115,7 +115,7 @@ namespace MarsBloom
                 Game.I.Notify((L.En ? "Cable plugged into the rover: recharging." : "Câble branché au rover : recharge en cours."), UI.Green);
                 return;
             }
-            if (pluggedFrom >= 0) { Unplug((L.En ? "Cable unplugged from the rover." : "Câble débranché du rover.")); return; }
+            if (pluggedFrom >= 0) Unplug(null);                  // getting in: the cable comes off
             var m = ToolBelt.I ? ToolBelt.I.GetComponent<PlayerMotor>() : null;
             if (!m || m.Vehicle) return;
             I = this;                                    // the one driven now (PIP boards it, the HUD reads it)
@@ -124,6 +124,19 @@ namespace MarsBloom
             enteredAt = Time.time;
             Sfx.Play(Sfx.Clink, 0.5f, 0.1f);
             if (motorSound == null) motorSound = Sfx.Loop3D(Sfx.JetLoop, transform, 0f, 120f);
+        }
+
+        /// [R]: lets go of the cable in hand, or unplugs the rover's.
+        public void Secondary()
+        {
+            if (FuelNetwork.Carrying >= 0) FuelNetwork.DropCable();
+            else if (pluggedFrom >= 0) Unplug(L.T("Câble débranché du rover.", "Cable unplugged from the rover."));
+        }
+
+        public void CableKeys(System.Collections.Generic.List<(string key, string label)> k)
+        {
+            if (FuelNetwork.Carrying >= 0) { k.Add(("E", L.T("brancher (recharge)", "plug in (recharge)"))); return; }
+            if (pluggedFrom >= 0) k.Add(("R", L.T("débrancher", "unplug")));
         }
 
         void Unplug(string why)

@@ -204,6 +204,12 @@ namespace MarsBloom
             }
         }
 
+        /// Propellant poured into the suit from outside (PIP's emergency reserve).
+        public void GiveFuel(float kg)
+        {
+            if (kg > 0f) Fuel = Mathf.Min(MaxFuel, Fuel + kg);
+        }
+
         /// The new commander, at the lander: full suit, no emergency.
         public void Revive()
         {

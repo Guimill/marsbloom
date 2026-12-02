@@ -40,6 +40,10 @@ namespace MarsBloom
         readonly List<(Image bg, Text key, Text count, RawImage pic, GameObject frame)> hotbarSlots = new List<(Image, Text, Text, RawImage, GameObject)>();
         Text prompt, scanner, hint, countdown;
         Image holdBack; RectTransform holdFill;
+        // the cable actions' key caps, over the prompt (the one place keys are shown)
+        RectTransform keysRow;
+        readonly List<(string key, string label)> keyList = new List<(string, string)>();
+        string keysSig = "";
         // the suit's ergols gauge (bottom left, like a power armour's core gauge)
         GameObject suitPanel;
         Image suitBg;
@@ -221,6 +225,11 @@ namespace MarsBloom
             prompt.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 176), new Vector2(1100, 26));
             prompt.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.7f);
 
+            keysRow = UI.Rect("CableKeys", root);
+            keysRow.Place(new Vector2(0.5f, 0f), new Vector2(0f, 214f), new Vector2(900f, 34f));
+            UI.HList(keysRow, 22f, TextAnchor.MiddleCenter);
+            keysSig = "";
+
             holdBack = UI.Bar(root, "Hold", new Color(0, 0, 0, 0.5f), UI.Gold, out holdFill);
             holdBack.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 206), new Vector2(260, 8));
 
@@ -284,6 +293,41 @@ namespace MarsBloom
             suitLine.rectTransform.Place(new Vector2(0f, 1f), new Vector2(128f, -80f), new Vector2(268f, 30f));
             suitPanel = suitBg.gameObject;
             suitPanel.SetActive(false);
+        }
+
+        /// The cable actions of what is aimed at (and the cable in hand), as key caps: a little light key with its
+        /// letter, and what it does. Rebuilt only when the list changes.
+        void UpdateCableKeys(ToolBelt belt)
+        {
+            keyList.Clear();
+            if (!LunarRover.Driving)
+            {
+                if (belt.Target is ICableKeys ck) ck.CableKeys(keyList);
+                if (FuelNetwork.Carrying >= 0 && !keyList.Exists(k => k.key == "R")) keyList.Add(("R", L.T("lâcher le câble", "drop the cable")));
+            }
+            var sb = sigSb.Clear();
+            foreach (var (k, l) in keyList) sb.Append(k).Append(':').Append(l).Append('|');
+            string sig = sb.ToString();
+            if (sig == keysSig) return;
+            keysSig = sig;
+            for (int i = keysRow.childCount - 1; i >= 0; i--) Destroy(keysRow.GetChild(i).gameObject);
+            foreach (var (k, l) in keyList)
+            {
+                var item = UI.Rect("Key", keysRow);
+                UI.HList(item, 8f, TextAnchor.MiddleCenter);
+                // the key cap: a dark rim under a light top, the letter in the middle
+                var cap = UI.Panel(item, "Cap", new Color(0.32f, 0.3f, 0.28f, 0.95f));
+                cap.raycastTarget = false;
+                UI.Size(cap, 32f, 32f);
+                var top = UI.Panel(cap.transform, "Top", new Color(0.95f, 0.93f, 0.88f));
+                top.raycastTarget = false;
+                top.rectTransform.Stretch(2f, 4f, 2f, 1f);
+                var letter = UI.Label(top.transform, k, 18, new Color(0.16f, 0.14f, 0.13f), TextAnchor.MiddleCenter, FontStyle.Bold, false);
+                letter.font = Codex.Mono;
+                letter.rectTransform.Stretch();
+                var lab = UI.Label(item, l, 17, new Color(1f, 0.86f, 0.62f), TextAnchor.MiddleLeft, FontStyle.Bold);
+                UI.Size(lab, Mathf.Max(60f, l.Length * 9f + 10f), 32f);
+            }
         }
 
         /// Under the crosshair: the suit's mining tank, so that mining reads as what it is - the ice melts into the
@@ -614,6 +658,7 @@ namespace MarsBloom
             // One exception, once per game: the UN flag of the first mission says where it can go.
             if (p == "" && belt.SelectedId == ToolBelt.FlagTool) p = belt.PlacementHint;
             prompt.text = UI.NoKeys(p);
+            UpdateCableKeys(belt);
             float holdK = Mathf.Max(belt.HoldProgress, DigSite.ShownProgress);       // (a find being dug with the tool too)
             holdBack.gameObject.SetActive(holdK > 0f);
             UI.SetFill(holdFill, holdK);

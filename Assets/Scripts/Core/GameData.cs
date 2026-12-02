@@ -421,6 +421,11 @@ namespace MarsBloom
         public int objective;
         public float waterMined;
         public bool roverGreeted, steamDelivered, roverFueled;
+        // PIP told to stay somewhere (where, since which sol), and the propellant he carries for emergencies
+        public bool pipStay;
+        public float pipStayX, pipStayZ;
+        public int pipStaySol;
+        public float pipErgols = -1f;
         public List<int> objectiveSols = new List<int>();   // sol on which each objective step was completed
         public float nitrateMined;
         public bool plantsAnnounced;
