@@ -235,7 +235,10 @@ namespace MarsBloom
         public const float ShipErgols = 25f, TankErgols = 40f;
         /// The lander's own ergols plant (solar panels + Sabatier reactor), running day and night once restarted
         /// by the first ergols ever made: kg per sol.
-        public const float ShipErgolsPerSol = 2.4f;
+        public const float ShipErgolsPerSol = 2f;
+        /// What the lander makes while one sleeps `slept` of a sol: at least half of the first suit's tank (a night
+        /// in the bunk always gets one back out on the ice).
+        public static float NightErgols(float slept) => Mathf.Max(ShipErgolsPerSol * slept, 0.5f * Suits.Get(Suits.Standard).tank);
         /// The ship stores ergols without limit (the ergols tanks are where the mining tank can be emptied).
         public float ErgolCapacity => float.PositiveInfinity;
 

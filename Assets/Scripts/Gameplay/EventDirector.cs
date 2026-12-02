@@ -25,9 +25,9 @@ namespace MarsBloom
 
         enum StormState { Calm, Warning, Active }
         StormState storm = StormState.Calm;
-        float stormTimer = 380f, stormLength, stormPeak;
+        float stormTimer = 760f, stormLength, stormPeak;
         Vector3 stormDir;
-        float meteorTimer = 520f, meteorEnd = -1f, nextMeteor;
+        float meteorTimer = 1150f, meteorEnd = -1f, nextMeteor;
         float signalTimer = 200f;
         ParticleSystem stormFx;
         AudioSource windLoop;
@@ -107,7 +107,7 @@ namespace MarsBloom
                         lastMajor = Time.time;
                         float a = Random.Range(0f, 360f);
                         stormDir = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
-                        stormPeak = Mathf.Lerp(1f, 0.35f, Game.I.TerraformIndex) * Random.Range(0.75f, 1f);
+                        stormPeak = Mathf.Lerp(0.8f, 0.3f, Game.I.TerraformIndex) * Random.Range(0.7f, 1f);
                         Sfx.Play(Sfx.Alarm, 0.55f, 0f);
                         Game.I.ShowBanner((L.En ? "DUST STORM INCOMING" : "TEMPÊTE DE POUSSIÈRE EN APPROCHE"), (L.En ? "It will drain your suit very fast! Get into the lander and shut the hatch (panel by the door). Afterwards, it unearths treasures." : "Elle videra ta combinaison très vite ! Rentre dans le vaisseau et ferme le sas (panneau près de la porte). Après, elle déterre des trésors."), UI.Red);
                     }
@@ -116,7 +116,7 @@ namespace MarsBloom
                     if (stormTimer <= 0f)
                     {
                         storm = StormState.Active;
-                        stormLength = stormTimer = Random.Range(60f, 95f);
+                        stormLength = stormTimer = Random.Range(35f, 55f);        // short: not stuck in the lander for long
                     }
                     break;
                 case StormState.Active:
@@ -125,7 +125,7 @@ namespace MarsBloom
                     if (stormTimer <= 0f)
                     {
                         storm = StormState.Calm;
-                        stormTimer = Random.Range(300f, 540f);
+                        stormTimer = Random.Range(900f, 1500f);                   // one or two a sol, no more
                         int n = Random.Range(3, 6);
                         DigSiteSpawner.I.SpawnBonus(n, player.position, 150f);
                         Game.I.ShowBanner((L.En ? "THE STORM IS DYING DOWN" : "LA TEMPÊTE SE CALME"), (L.En ? $"The wind has stirred the regolith: new treasures are showing, sweep the scanner. Remember to dust off your machines!" : $"Le vent a remué le régolithe : de nouveaux trésors affleurent, passe le scanner. Pense à dépoussiérer tes machines !"), UI.Gold);
@@ -153,7 +153,7 @@ namespace MarsBloom
             if (meteorEnd < 0f && meteorTimer <= 0f)
             {
                 lastMajor = Time.time;
-                meteorEnd = Time.time + Random.Range(30f, 45f);
+                meteorEnd = Time.time + Random.Range(18f, 28f);
                 nextMeteor = Time.time + 2f;
                 Game.I.ShowBanner((L.En ? "METEOR SHOWER" : "PLUIE DE MÉTÉORITES"), (L.En ? "Fragments are crashing around you: the impact points hold rare meteorites!" : "Des fragments s'écrasent autour de toi : les points d'impact contiennent des météorites rares !"), new Color(1f, 0.55f, 0.3f));
             }
@@ -162,11 +162,11 @@ namespace MarsBloom
                 if (Time.time > meteorEnd)
                 {
                     meteorEnd = -1f;
-                    meteorTimer = Random.Range(420f, 780f);
+                    meteorTimer = Random.Range(1300f, 2200f);
                 }
                 else if (Time.time > nextMeteor)
                 {
-                    nextMeteor = Time.time + Random.Range(0.6f, 2.4f);
+                    nextMeteor = Time.time + Random.Range(1.2f, 3.5f);
                     Vector2 off = Random.insideUnitCircle.normalized * Random.Range(40f, 320f);
                     var b = World.I.Builder;
                     float x = Mathf.Clamp(player.position.x + off.x, 40f, WorldBuilder.Size - 40f);

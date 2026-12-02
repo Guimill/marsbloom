@@ -183,6 +183,7 @@ namespace MarsBloom
         {
             Game.I.Apply(MachineEffect.AddO2, o2);
             Game.I.Apply(MachineEffect.AddN2, n2);
+            HUD.Bubbled();
             // a shower of small bubbles flung out of the burst (empty: the gas is released all at once)
             int n = 12 + Mathf.RoundToInt(r * 10f);
             for (int k = 0; k < n; k++)
@@ -248,6 +249,7 @@ namespace MarsBloom
         {
             Game.I.Apply(MachineEffect.AddO2, b.o2);
             Game.I.Apply(MachineEffect.AddN2, b.n2);
+            HUD.Bubbled();
             popFx.transform.position = b.t.position;
             var c = b.tint; c.a = 0.9f;
             popFx.Emit(new ParticleSystem.EmitParams { startColor = c, applyShapeToPosition = true }, Mathf.RoundToInt(6 + b.size * 10));

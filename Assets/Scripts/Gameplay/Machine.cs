@@ -121,7 +121,7 @@ namespace MarsBloom
                 string unit = def.effect == MachineEffect.AddHeat ? "°C/s" : def.effect == MachineEffect.AddWater ? "L/s" : "Pa/s";
                 if (!Powered) return (L.En ? $"{def.name} — stopped{CableLine()}" : $"{def.name} — à l'arrêt{CableLine()}");
                 if (def.fuel > 0f && !fueled) extra0 = " · " + UI.Col((L.En ? "NO PROPELLANT (40 %)" : "SANS ERGOLS (40 %)"), UI.Red);
-                else if (def.fuel > 0f) extra0 = L.T(" · ergols ", " · propellant ") + (def.fuel * 60f).ToString("0.##") + " kg/min";
+                else if (def.fuel > 0f) extra0 = L.T(" · ergols ", " · propellant ") + (def.fuel * EventDirector.SolLength).ToString("0.0") + " kg/sol";
                 string extra = Living ? (L.En ? $" · growth {Grown * 100f:0} % · compost +N₂ {CompostRate:0.####} Pa/s" : $" · croissance {Grown * 100f:0} % · compost +N₂ {CompostRate:0.####} Pa/s")
                     : Dusty ? (L.En ? $" · {UI.Col($"dusty {record.dust * 100f:0} % — [hold E] clean", UI.Red)}" : $" · {UI.Col($"encrassé {record.dust * 100f:0} % — [E maintenu] nettoyer", UI.Red)}") : " · propre";
                 return $"{def.name} — {verb} {def.rate * Multiplier:0.####} {unit}{extra0}{extra}{CableLine()}";

@@ -279,7 +279,7 @@ namespace MarsBloom
             {
                 move = Vector3.ClampMagnitude(transform.right * (Input.GetAxisRaw("Horizontal") + DevMove.x)
                                               + transform.forward * (Input.GetAxisRaw("Vertical") + DevMove.y), 1f);
-                sprint = Input.GetKey(KeyCode.LeftShift);
+                sprint = Input.GetKey(KeyCode.LeftShift) && Fuel > MaxFuel * 0.2f;     // under 20 % the suit can't keep up a run
             }
             Sprinting = sprint && move.sqrMagnitude > 0.1f;
             float speed = (sprint ? sprintSpeed : walkSpeed) * (1f + 0.2f * Game.I.Level("suit")) * (Suffocating ? 0.6f : 1f);

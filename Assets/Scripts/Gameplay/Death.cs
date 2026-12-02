@@ -56,6 +56,12 @@ namespace MarsBloom
 
             // ---- the body falls where the astronaut stood: a stagger forward, onto the knees, then down
             d.fallen.Add(rec);
+            // the UN keeps a fifth of the money; the tools stay on the body (unless an earlier body still has them)
+            int lostCredits = Mathf.RoundToInt(d.credits * 0.2f), lostGrants = Mathf.RoundToInt(d.subsidies * 0.2f);
+            d.credits -= lostCredits;
+            d.subsidies -= lostGrants;
+            bool toolsLeft = false;
+            if (d.toolsBody < 0 && d.flagPlanted) { d.toolsBody = d.fallen.Count - 1; toolsLeft = true; }
             var body = SpawnBody(rec, false);
             var chest = body.Rig.bodies.Count > 1 ? body.Rig.bodies[1] : null;
             foreach (var rb in body.Rig.bodies) rb.linearVelocity = fwd * 0.6f;
@@ -90,6 +96,12 @@ namespace MarsBloom
             string next = Current;
             yield return Say(text, (L.En ? $"{SolsLost} sols later…" : $"{SolsLost} sols plus tard…"), UI.Text, 2.2f);
             yield return Say(text, (L.En ? $"The UN sends a replacement.\n<size=26><color=#ffcc80>{next}</color> takes command of the base.</size>" : $"L'ONU envoie un remplaçant.\n<size=26><color=#ffcc80>{next}</color> prend le commandement de la base.</size>"), UI.Text, 3.2f);
+
+            if (lostCredits > 0 || lostGrants > 0 || toolsLeft)
+                yield return Say(text, L.T($"L'ONU retient 20 % pour le rapatriement :\n<size=26><color=#ffcc80>-{lostCredits} crédits du musée   ·   -{lostGrants} subventions</color></size>"
+                                           + (toolsLeft ? $"\n<size=24>Les outils de {who} sont restés sur son corps. Va les chercher.</size>" : ""),
+                                           $"The UN keeps 20 % for the repatriation:\n<size=26><color=#ffcc80>-{lostCredits} museum credits   ·   -{lostGrants} grants</color></size>"
+                                           + (toolsLeft ? $"\n<size=24>{who}'s tools are still on the body. Go and get them.</size>" : "")), UI.Text, 3.6f);
 
             // ---- the replacement: lands in a capsule beside the lander
             if (cam)
@@ -227,12 +239,28 @@ namespace MarsBloom
 
         public Vector3 Centre => Rig != null && Rig.bodies.Count > 1 && Rig.bodies[1] ? Rig.bodies[1].worldCenterOfMass : transform.position;
 
-        public string Prompt => Record == null ? "" : (L.En ? $"{Record.name} — died on sol {Record.sol}, {Record.cause}  ·  [E] pay your respects" : $"{Record.name} — mort au sol {Record.sol}, {Record.cause}  ·  [E] se recueillir");
+        public string Prompt => Record == null ? "" : HasTools
+            ? L.T($"{Record.name} — ses outils sont là  ·  [E] récupérer les outils", $"{Record.name} — the tools are here  ·  [E] take the tools back")
+            : (L.En ? $"{Record.name} — died on sol {Record.sol}, {Record.cause}  ·  [E] pay your respects" : $"{Record.name} — mort au sol {Record.sol}, {Record.cause}  ·  [E] se recueillir");
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
 
+        /// Is this the body the tools were left on?
+        public bool HasTools => Record != null && Game.I && Game.I.Data.toolsBody >= 0
+                                && Game.I.Data.toolsBody < Game.I.Data.fallen.Count && Game.I.Data.fallen[Game.I.Data.toolsBody] == Record;
+
         public void Interact()
         {
+            if (HasTools)
+            {
+                Game.I.Data.toolsBody = -1;
+                Sfx.Play(Sfx.Clink, 0.5f, 0.1f);
+                Sfx.Play(Sfx.Found, 0.5f, 0f);
+                Game.I.Notify(L.T($"Tu récupères les outils de {Record.name}. Merci, commandant.", $"You take back {Record.name}'s tools. Thank you, commander."), UI.Gold);
+                Game.I.RaiseChanged();
+                Game.I.Save();
+                return;
+            }
             Sfx.Play(Sfx.Exhale, 0.4f, 0f);
             Game.I.Notify((L.En ? $"A moment of silence for {Record.name}." : $"Un instant de silence pour {Record.name}."), new Color(1f, 0.8f, 0.6f));
         }

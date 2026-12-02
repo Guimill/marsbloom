@@ -275,7 +275,7 @@ namespace MarsBloom
         bool sleeping;
         static bool Night => Game.I.Data.dayTime < 0.25f || Game.I.Data.dayTime > 0.75f;
         public string Prompt => sleeping ? "" : (Night ? (L.En ? "[E] Sleep until morning" : "[E] Dormir jusqu'au matin") : (L.En ? "[E] Take a nap (until morning)" : "[E] Faire une sieste (jusqu'au matin)"))
-            + (Game.I.Data.suitOnline ? (L.En ? $"  <color=#ffcc80>· the lander will produce about {Game.ShipErgolsPerSol * Mathf.Repeat(0.27f - Game.I.Data.dayTime, 1f):0.0} kg of propellant</color>" : $"  <color=#ffcc80>· le vaisseau produira environ {Game.ShipErgolsPerSol * Mathf.Repeat(0.27f - Game.I.Data.dayTime, 1f):0.0} kg d'ergols</color>") : "");
+            + (Game.I.Data.suitOnline ? (L.En ? $"  <color=#ffcc80>· the lander will produce about {Game.NightErgols(Mathf.Repeat(0.27f - Game.I.Data.dayTime, 1f)):0.0} kg of propellant</color>" : $"  <color=#ffcc80>· le vaisseau produira environ {Game.NightErgols(Mathf.Repeat(0.27f - Game.I.Data.dayTime, 1f)):0.0} kg d'ergols</color>") : "");
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
 
@@ -302,7 +302,7 @@ namespace MarsBloom
             if (d.dayTime > 0.27f) d.sol++;
             d.dayTime = 0.27f;
             // the lander's ergols plant kept running all night
-            float made = d.suitOnline ? Game.I.AddErgols(Game.ShipErgolsPerSol * slept) : 0f;
+            float made = d.suitOnline ? Game.I.AddErgols(Game.NightErgols(slept)) : 0f;
             for (float t = 0f; t < 2f; t += Time.unscaledDeltaTime) { zz.text = new string('z', 1 + (int)(t * 2f) % 3); yield return null; }
             zz.text = "";
             Game.I.Save();

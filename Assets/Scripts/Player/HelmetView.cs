@@ -381,6 +381,8 @@ namespace MarsBloom
             if (!uiCam) return;
             if (rt.height != Screen.height * (rt.width / Mathf.Max(1, Screen.width))) Resize();
             glass.enabled = helmetOn;
+            // the HUD is projected on the inside of the glass: always over the dust, frost and chips outside
+            if (glass.transform.GetSiblingIndex() != overlay.transform.childCount - 1) glass.transform.SetAsLastSibling();
 
             // the main camera no longer draws the UI layer; the visor canvases are handed to the UI camera
             var main = Settings.GameCamera ? Settings.GameCamera : Camera.main;
@@ -439,14 +441,15 @@ namespace MarsBloom
             float settle = Mathf.Min(dustPending, dt * 0.02f);
             dustPending -= settle;
             dust = Mathf.Min(1f, dust + settle);
-            float stormFloor = DustFog.Murk * 0.6f;
+            // the storm wall's dust only once one is really in it (not while walking up to it)
+            float stormFloor = Mathf.InverseLerp(0.55f, 1f, DustFog.Murk) * 0.6f;
             if (stormFloor > dust) { dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.015f); dustFed = Time.time; }
             if (Time.time - dustFed > Hold) { dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.15f); dustPending = 0f; }
             // at the wheel of the rover the wind of the drive sweeps the visor clean
             if (LunarRover.Driving && dust > stormFloor) dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.25f);
             dustImg.enabled = on && dust > 0.01f && dustImg.texture;
             dustImg.color = new Color(1f, 1f, 1f, DustMax * Mathf.Pow(dust, 1.5f) * Settings.VisorFx);
-            dustImg.uvRect = new Rect(0f, -Time.time * 0.003f * (0.3f + DustFog.Murk), 1f, 0.5625f);   // square tile on a 16:9 screen
+            dustImg.uvRect = new Rect(0f, 0f, 1f, 0.5625f);   // square tile on a 16:9 screen; the grains stay where they landed
 
             // soap film from burst bubbles: spreads slowly, thicker with each one, holds, then drips away
             float sp = Mathf.Min(soapPending, dt * 0.12f);

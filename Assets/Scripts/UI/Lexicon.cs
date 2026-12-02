@@ -197,7 +197,7 @@ namespace MarsBloom
             var g = Game.I;
             var l = new List<(string, string)> { ((L.En ? "EFFECT" : "EFFET"), DeployView.EffectText(d)) };
             if (d.id == LunarRover.Id) l.Add(((L.En ? "TANK" : "RÉSERVOIR"), (L.En ? $"{LunarRover.MaxFuel:0} kg of propellant · recharges by cable" : $"{LunarRover.MaxFuel:0} kg d'ergols · se recharge par câble")));
-            else if (d.fuel > 0f) l.Add(((L.En ? "PROPELLANT" : "ERGOLS"), (L.En ? $"{d.fuel * 60f:0.##} kg/min (40 % if the reserves are empty)" : $"{d.fuel * 60f:0.##} kg/min (40 % si les réserves sont vides)")));
+            else if (d.fuel > 0f) l.Add(((L.En ? "PROPELLANT" : "ERGOLS"), (L.En ? $"{d.fuel * EventDirector.SolLength:0.0} kg/sol (40 % if the reserves are empty)" : $"{d.fuel * EventDirector.SolLength:0.0} kg/sol (40 % si les réserves sont vides)")));
             else if (d.id == "ammonia") l.Add(((L.En ? "PROPELLANT" : "ERGOLS"), (L.En ? "+0.2 kg/min of H₂ sent back through the cable" : "+0,2 kg/min de H₂ renvoyé par le câble")));
             else if (d.network) l.Add(((L.En ? "NETWORK" : "RÉSEAU"), (L.En ? $"relays cables over {FuelNetwork.Range:0} m · {FuelNetwork.ConnectedCount(d.id)} connected" : $"relaie les câbles sur {FuelNetwork.Range:0} m · {FuelNetwork.ConnectedCount(d.id)} raccordé(s)")));
             else l.Add(((L.En ? "PROPELLANT" : "ERGOLS"), L.T("aucun", "none")));

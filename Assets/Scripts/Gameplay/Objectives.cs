@@ -142,7 +142,16 @@ namespace MarsBloom
         }
 
         public static Step Current => Game.I.Data.objective < Steps.Count ? Steps[Game.I.Data.objective] : null;
-        public static Vector3? CurrentTarget => Current?.target?.Invoke();
+        /// The compass marker: the body holding the tools first (after a death), otherwise the current step's.
+        public static Vector3? CurrentTarget
+        {
+            get
+            {
+                var d = Game.I.Data;
+                if (d.toolsBody >= 0 && d.toolsBody < d.fallen.Count) return d.fallen[d.toolsBody].pos;
+                return Current?.target?.Invoke();
+            }
+        }
 
         GameObject panel;
         Text title, body;

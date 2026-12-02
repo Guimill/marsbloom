@@ -98,10 +98,10 @@ namespace MarsBloom
             new ItemDef { id = "bazooka", name = (L.En ? "Bubble bazooka" : "Bazooka à bulles"), kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
                 basePrice = 150, maxLevel = 1, color = new Color(1f, 0.62f, 0.3f),
                 desc = (L.En ? "The launcher's big brother, shoulder-mounted. Hold the trigger: the bubble swells in the horn like one blown by mouth; let go to launch a giant bubble loaded with O₂ and N₂. Blow it too long and it bursts in your face!" : "Le grand frère du lanceur, à l'épaule. Maintiens la détente : la bulle gonfle dans le pavillon comme une bulle soufflée avec la bouche ; relâche pour lancer une bulle géante chargée d'O₂ et de N₂. Gonflée trop longtemps, elle t'éclate au nez !") },
-            new ItemDef { id = "algae", name = (L.En ? "Algae pond" : "Bassin d'algues"), kind = ItemKind.Placeable, currency = Currency.Credits,
+            new ItemDef { id = "algae", name = (L.En ? "Algae pond" : "Bassin d'algues"), kind = ItemKind.Placeable, fuel = 0.0008f, currency = Currency.Credits,
                 basePrice = 120, effect = MachineEffect.ConvertCO2toO2, rate = 0.008f, color = new Color(0.3f, 0.9f, 0.4f),
                 desc = (L.En ? "Cyanobacteria in a pond. Turns CO₂ into O₂." : "Des cyanobactéries en bassin. Convertit le CO₂ en O₂.") },
-            new ItemDef { id = "bacteria", name = (L.En ? "Denitrifying bacteria tanks" : "Cuves de bactéries dénitrifiantes"), kind = ItemKind.Placeable, currency = Currency.Credits,
+            new ItemDef { id = "bacteria", name = (L.En ? "Denitrifying bacteria tanks" : "Cuves de bactéries dénitrifiantes"), kind = ItemKind.Placeable, fuel = 0.0008f, currency = Currency.Credits,
                 basePrice = 150, effect = MachineEffect.AddN2, rate = 0.012f, color = new Color(0.75f, 0.45f, 1f),
                 desc = (L.En ? "Free the nitrogen locked in the Martian soil's nitrates." : "Libèrent l'azote des nitrates du sol martien.") },
             new ItemDef { id = "nitrate_furnace", name = (L.En ? "Nitrate furnace" : "Four à nitrates"), kind = ItemKind.Placeable, currency = Currency.Credits,
@@ -123,15 +123,15 @@ namespace MarsBloom
                 (L.En ? "+15 % suction per step." : "+15 % d'aspiration par cran."), null),
             Mod("vacuum_up", "mod_vacuum_reach", (L.En ? "Vacuum · reach" : "Aspirateur · portée"), new Color(0.7f, 0.8f, 0.7f),
                 (L.En ? "+12 % reach per step." : "+12 % de portée par cran."), null),
-            new ItemDef { id = "permafrost", name = (L.En ? "Permafrost extractor" : "Extracteur de pergélisol"), kind = ItemKind.Placeable, currency = Currency.Credits,
+            new ItemDef { id = "permafrost", name = (L.En ? "Permafrost extractor" : "Extracteur de pergélisol"), kind = ItemKind.Placeable, fuel = 0.0015f, currency = Currency.Credits,
                 basePrice = 300, effect = MachineEffect.AddWater, rate = 0.4f, color = new Color(0.6f, 0.85f, 1f),
                 desc = (L.En ? "Drills the ice underground and fills your water reserve automatically (L/s)." : "Fore la glace du sous-sol et remplit ton réservoir d'eau automatiquement (L/s)."),
                 requirementText = "O₂ ≥ 0,3 %", requirement = g => g.Pct(g.Data.o2) >= 0.3f },
-            new ItemDef { id = "electrolyser", name = (L.En ? "Ice electrolyser" : "Électrolyseur de glace"), kind = ItemKind.Placeable, currency = Currency.Credits,
+            new ItemDef { id = "electrolyser", name = (L.En ? "Ice electrolyser" : "Électrolyseur de glace"), kind = ItemKind.Placeable, fuel = 0.0012f, currency = Currency.Credits,
                 basePrice = 500, effect = MachineEffect.AddO2, rate = 0.02f, color = new Color(0.4f, 0.7f, 1f),
                 desc = (L.En ? "Melts the ice underground and extracts its oxygen." : "Fond la glace du sous-sol et en extrait l'oxygène."),
                 requirementText = (L.En ? "5 treasures discovered" : "5 trésors découverts"), requirement = g => g.DiscoveredCount >= 5 },
-            new ItemDef { id = "nitrate_drill", name = (L.En ? "Nitrate drill" : "Foreuse à nitrates"), kind = ItemKind.Placeable, currency = Currency.Credits,
+            new ItemDef { id = "nitrate_drill", name = (L.En ? "Nitrate drill" : "Foreuse à nitrates"), kind = ItemKind.Placeable, fuel = 0.0015f, currency = Currency.Credits,
                 basePrice = 600, effect = MachineEffect.AddN2, rate = 0.04f, color = new Color(1f, 0.6f, 0.25f),
                 desc = (L.En ? "Drills the nitrate layers and outgasses their nitrogen." : "Fore les couches de nitrates et dégaze l'azote."),
                 requirementText = (L.En ? "8 treasures discovered" : "8 trésors découverts"), requirement = g => g.DiscoveredCount >= 8 },
@@ -190,11 +190,11 @@ namespace MarsBloom
                 basePrice = 400, priceGrowth = 1.3f, effect = MachineEffect.AddHeat, rate = 0.015f, fuel = 0.004f, color = new Color(1f, 0.45f, 0.75f),
                 desc = (L.En ? "Synthesises super-warming fluorinated gases. Slowly warms the planet." : "Synthétise des gaz fluorés super-réchauffants. Réchauffe lentement la planète."),
                 requirementText = "N₂ ≥ 4 %", requirement = g => g.Pct(g.Data.n2) >= 4f },
-            new ItemDef { id = "mirror", name = (L.En ? "Orbital mirror relay" : "Relais du miroir orbital"), kind = ItemKind.Placeable, currency = Currency.Subsidies,
+            new ItemDef { id = "mirror", name = (L.En ? "Orbital mirror relay" : "Relais du miroir orbital"), kind = ItemKind.Placeable, fuel = 0.002f, currency = Currency.Subsidies,
                 basePrice = 1500, priceGrowth = 1.5f, maxLevel = 3, effect = MachineEffect.AddHeat, rate = 0.03f, color = new Color(1f, 0.85f, 0.4f),
                 desc = (L.En ? "A 50 km mirror in orbit focuses sunlight on this station." : "Un miroir de 50 km en orbite concentre la lumière du Soleil sur cette station."),
                 requirementText = (L.En ? "1 gas factory installed" : "1 usine à gaz installée"), requirement = g => g.Level("ghg_factory") > 0 },
-            new ItemDef { id = "humidifier", name = (L.En ? "Atmospheric humidifier" : "Humidificateur atmosphérique"), kind = ItemKind.Placeable, currency = Currency.Subsidies,
+            new ItemDef { id = "humidifier", name = (L.En ? "Atmospheric humidifier" : "Humidificateur atmosphérique"), kind = ItemKind.Placeable, fuel = 0.0015f, currency = Currency.Subsidies,
                 basePrice = 400, priceGrowth = 1.3f, effect = MachineEffect.AddH2O, rate = 0.08f, color = new Color(0.5f, 0.8f, 1f),
                 desc = (L.En ? "Vaporises the water in your reserve into the atmosphere (5 L per Pa). Raises humidity and the greenhouse effect." : "Vaporise l'eau de ton réservoir dans l'atmosphère (5 L par Pa). Augmente l'humidité et l'effet de serre."),
                 requirementText = "O₂ ≥ 1 %", requirement = g => g.Pct(g.Data.o2) >= 1f },
@@ -219,7 +219,7 @@ namespace MarsBloom
                 basePrice = 700, priceGrowth = 1.35f, effect = MachineEffect.AddN2, rate = 0.3f, fuel = 0.006f, color = new Color(0.9f, 1f, 0.3f),
                 desc = (L.En ? "A fusion reactor that synthesises nitrogen in bulk." : "Réacteur de fusion qui synthétise de l'azote en masse."),
                 requirementText = "N₂ ≥ 10 %", requirement = g => g.Pct(g.Data.n2) >= 10f },
-            new ItemDef { id = "ammonia", name = (L.En ? "Ammonia cracker" : "Craqueur d'ammoniac"), kind = ItemKind.Placeable, currency = Currency.Subsidies,
+            new ItemDef { id = "ammonia", name = (L.En ? "Ammonia cracker" : "Craqueur d'ammoniac"), kind = ItemKind.Placeable, fuel = 0.001f, currency = Currency.Subsidies,
                 basePrice = 650, priceGrowth = 1.3f, effect = MachineEffect.AddN2, rate = 0.08f, color = new Color(0.75f, 0.9f, 1f),
                 desc = (L.En ? "Cracks the ammonia delivered by the UN into nitrogen… and hydrogen! Tops up your H₂ reserve a little (0.2 kg/min)." : "Craque l'ammoniac livré par l'ONU en azote… et en hydrogène ! Remplit un peu ton réservoir de H₂ (0,2 kg/min)."),
                 requirementText = "N₂ ≥ 3,5 %", requirement = g => g.Pct(g.Data.n2) >= 3.5f },
@@ -450,6 +450,7 @@ namespace MarsBloom
         public List<string> suitsOwned = new List<string>();
         public int commander = 1;        // how many commanders have held the base (a new one after each death)
         public List<FallenAstronaut> fallen = new List<FallenAstronaut>();
+        public int toolsBody = -1;          // index in `fallen` of the body the tools were left on (-1: in hand)
         public float carried;            // litres of mined ice in the suit's mining tank, not yet emptied into the ship
         public RoverState rover = new RoverState();                     // the first rover delivered
         public List<RoverState> moreRovers = new List<RoverState>();    // the ones ordered after it

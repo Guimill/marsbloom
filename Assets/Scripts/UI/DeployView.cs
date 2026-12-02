@@ -308,7 +308,7 @@ namespace MarsBloom
                 MachineEffect.AddH2O => $"+H₂O : {d.rate} Pa/s",
                 _ => $"+O₂ : {d.rate} Pa/s"
             };
-            if (d.fuel > 0f) s += (L.En ? $"  ·  propellant {d.fuel * 60f:0.##} kg/min" : $"  ·  ergols {d.fuel * 60f:0.##} kg/min");
+            if (d.fuel > 0f) s += (L.En ? $"  ·  propellant {d.fuel * EventDirector.SolLength:0.0} kg/sol" : $"  ·  ergols {d.fuel * EventDirector.SolLength:0.0} kg/sol");
             return s;
         }
 

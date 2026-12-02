@@ -24,6 +24,8 @@ namespace MarsBloom
         ParticleSystem.Particle[] parts;
         Light lamp;
         float warnCooldown, murk;
+        ParticleSystem gusts;                        // inside the wall: dust blowing past, all round the camera
+        Vector3 gustWind = new Vector3(1f, 0f, 0.3f);
 
         /// How deep the camera is in the dust (0 = clear air, 1 = thick storm): drives the scene fog.
         public static float Murk => I ? I.murk : 0f;
@@ -53,7 +55,8 @@ namespace MarsBloom
             float d = new Vector2(p.x - c.x, p.z - c.z).magnitude;
             float edge = (Mathf.PerlinNoise(p.x * 0.011f + 3.1f, p.z * 0.011f + 7.7f) - 0.5f) * 70f;
             float r = Radius;
-            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(r - 10f, r + 45f, d + edge)) * Strength;
+            // a clear limit: a dozen metres from clear air to the thick of it
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(r - 3f, r + 12f, d + edge)) * Strength;
         }
 
         /// Density including the paths dug with the vacuum.
@@ -160,7 +163,7 @@ namespace MarsBloom
                 float dens = BaseDensity(centre[i]) * (1f - cleared[i]);
                 if (dens < 0.02f) continue;
                 float camD = Vector3.Distance(eye, centre[i]);
-                float a = dens * 0.62f * Mathf.InverseLerp(9f, 36f, camD) * (IntroSequence.Playing ? Mathf.InverseLerp(40f, 90f, camD) : 1f);
+                float a = dens * 0.88f * Mathf.InverseLerp(9f, 36f, camD) * (IntroSequence.Playing ? Mathf.InverseLerp(40f, 90f, camD) : 1f);
                 if (a < 0.01f) continue;
                 var p = new ParticleSystem.Particle
                 {
@@ -179,6 +182,7 @@ namespace MarsBloom
             float here = IntroSequence.Playing ? 0f : Density(eye);      // the landing cinematic flies through the edge
             murk = Mathf.MoveTowards(murk, here, dt * 1.5f);
             UpdateLamp(cam, day);
+            UpdateGusts(cam, tint, dt);
 
             // without headlamps the storm can't be crossed: it pushes the astronaut back towards the base
             if (player && !HasLamps && !IntroSequence.Playing)
@@ -197,6 +201,28 @@ namespace MarsBloom
                     }
                 }
             }
+        }
+
+        /// In the wall: streaks of dust racing past on the wind, thick enough to feel the storm (none outside it).
+        void UpdateGusts(Camera cam, Color tint, float dt)
+        {
+            if (!cam) return;
+            if (!gusts)
+            {
+                gusts = Art.Particles("StormGusts", null, Vector3.zero, new Color(tint.r, tint.g, tint.b, 0.5f), 0f, 0.9f, 0f, 1.6f, 0f);
+                var sh = gusts.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(26f, 8f, 26f);
+                var main = gusts.main; main.maxParticles = 1500; main.startSpeed = 0f;
+                main.startSize = new ParticleSystem.MinMaxCurve(0.5f, 1.8f);
+                var vel = gusts.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
+            }
+            // the wind turns slowly
+            gustWind = Quaternion.Euler(0f, dt * 4f, 0f) * gustWind;
+            gusts.transform.position = cam.transform.position + Vector3.up * 1.5f;
+            float k = Mathf.InverseLerp(0.4f, 1f, murk) * (IntroSequence.Playing || (ShipInterior.I && ShipInterior.I.Inside) ? 0f : 1f);
+            var em = gusts.emission; em.rateOverTime = k * 520f;
+            var m2 = gusts.main; m2.startColor = new Color(tint.r, tint.g, tint.b, 0.45f);
+            var v = gusts.velocityOverLifetime;
+            v.x = gustWind.x * 14f; v.y = 0.4f; v.z = gustWind.z * 14f;
         }
 
         void UpdateLamp(Camera cam, float day)

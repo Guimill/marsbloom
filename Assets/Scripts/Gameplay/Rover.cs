@@ -911,14 +911,14 @@ namespace MarsBloom
             Vector3 p = transform.position;
             float d = Vector3.Dot(p - lastPos, transform.forward);
             // his motor: a servo whine that rises with his speed
-            if (!motor) motor = Quiet(Sfx.Loop3D(Sfx.PipMotorLoop, transform, 0f, 30f));
-            if (!dirt) dirt = Quiet(Sfx.Loop3D(Sfx.PipTracksLoop, transform, 0f, 30f));
+            // rolling, he hums like when he charges (no gravel noise: it grated)
+            if (!motor) motor = Quiet(Sfx.Loop3D(Sfx.ChargeLoop, transform, 0f, 30f));
             if (motor)
             {
                 float sp = Mathf.Abs(d) < 2f ? Mathf.Abs(d) / Mathf.Max(Time.deltaTime, 1e-4f) : 0f;
                 float want = Mathf.Clamp01(sp / 4f);
-                motor.volume = Mathf.MoveTowards(motor.volume, want * 0.07f, Time.deltaTime * 2f);
-                motor.pitch = Mathf.MoveTowards(motor.pitch, 0.85f + 0.35f * want, Time.deltaTime * 2f);
+                motor.volume = Mathf.MoveTowards(motor.volume, want * 0.13f, Time.deltaTime * 2f);
+                motor.pitch = Mathf.MoveTowards(motor.pitch, 0.85f + 0.5f * want, Time.deltaTime * 2f);
                 bool onGround = mode == Mode.Following || mode == Mode.Parked;
                 if (dirt)
                 {

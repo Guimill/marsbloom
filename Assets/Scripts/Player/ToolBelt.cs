@@ -15,7 +15,7 @@ namespace MarsBloom
         public Camera cam;
         public readonly List<string> Slots = new List<string>();
         public int Selected { get; private set; }
-        public string SelectedId => Slots.Count > 0 ? Slots[Mathf.Clamp(Selected, 0, Slots.Count - 1)] : BubbleToy;
+        public string SelectedId => Slots.Count > 0 ? Slots[Mathf.Clamp(Selected, 0, Slots.Count - 1)] : "";      // (none: empty hands)
 
         public IInteractable Target { get; private set; }
         public float HoldProgress { get; private set; }
@@ -398,7 +398,7 @@ namespace MarsBloom
                 Juice.IceChips(p, n, 16, 4.5f);
                 Juice.Debris(p, n, new Color(0.45f, 0.24f, 0.15f), 6, 3f);
                 Juice.Dust(p, n, new Color(0.85f, 0.92f, 1f, 0.5f), 3, 0.6f);
-                Sfx.Play(Sfx.Clink, 0.7f, 0.12f);
+                Sfx.IceHit(0.75f);
                 Sfx.Play(Sfx.Crack, 0.45f, 0.15f);
                 Juice.Shake(0.06f, 0.18f);
                 Juice.HitStop(0.05f);
@@ -671,6 +671,8 @@ namespace MarsBloom
                 Selected = 0;
                 return;
             }
+            // the tools were left on a fallen commander's body: empty hands until they are fetched
+            if (Game.I.Data.toolsBody >= 0) { Selected = 0; return; }
             Slots.Add(BubbleToy);
             Slots.Add(Mining);
             Slots.Add(Vacuum);
@@ -723,7 +725,7 @@ namespace MarsBloom
             for (int i = 0; i < Mathf.Min(9, Slots.Count); i++)
                 if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { Selected = i; Sfx.Play(Sfx.Click, 0.5f); }
             float wheel = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(wheel) > 0.01f)
+            if (Mathf.Abs(wheel) > 0.01f && Slots.Count > 0)          // (no slots: the tools are on a fallen body)
             {
                 Selected = (Selected + (wheel < 0 ? 1 : -1) + Slots.Count) % Slots.Count;
                 Sfx.Play(Sfx.Click, 0.5f);
@@ -1035,6 +1037,7 @@ namespace MarsBloom
                 Vector3 at = bazooka.TransformPoint(bazookaCharge.localPosition);
                 Game.I.Apply(MachineEffect.AddO2, o2);
                 Game.I.Apply(MachineEffect.AddN2, n2);
+                HUD.Bubbled();
                 HelmetView.Splash(0.45f);
                 Juice.Puff(at, -fwd, new Color(0.9f, 0.96f, 1f, 0.7f), 14, 2.5f);
                 Juice.Shake(0.04f, 0.2f);

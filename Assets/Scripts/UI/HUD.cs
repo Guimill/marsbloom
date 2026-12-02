@@ -24,6 +24,14 @@ namespace MarsBloom
 
         Transform root;
         Text o2Text, n2Text, tempText, indexText, resourcesText;
+        // the gas the bubbles just added: "+0.004 %" by the value and a light sweeping along the bar (like the
+        // suit's recharge), so that blowing bubbles reads as filling the sky
+        Text o2Gain, n2Gain;
+        RectTransform o2Glint, n2Glint;
+        float o2GainV, n2GainV, o2GainAt = -99f, n2GainAt = -99f, lastO2 = -1f, lastN2 = -1f;
+        static float bubbledAt = -99f;
+        /// A bubble let its gas go into the sky (the HUD shows what it added).
+        public static void Bubbled() => bubbledAt = Time.time;
         RectTransform o2Fill, n2Fill, indexFill;
         Text creditsText, subsText;
         Text contractsText, statusText;
@@ -109,6 +117,57 @@ namespace MarsBloom
 
         // --------------------------------------------------------- builders
 
+        /// Beside a gas value: the "+x %" just added, and a glint that sweeps its bar while it is being added.
+        Text GainLabel(Text val, Color c, out RectTransform glint)
+        {
+            var row = val.transform.parent;
+            var t = UI.Label(row, "", 16, c, TextAnchor.UpperLeft, FontStyle.Bold);
+            t.rectTransform.Place(new Vector2(0f, 1f), new Vector2(140f, -2f), new Vector2(120f, 24f));
+            var bar = row.Find("Bar");
+            glint = null;
+            if (bar)
+            {
+                var g = UI.Panel(bar, "Glint", new Color(c.r, c.g, c.b, 0f));
+                g.sprite = null;
+                g.raycastTarget = false;
+                glint = g.rectTransform;
+                glint.anchorMin = new Vector2(0f, 0f); glint.anchorMax = new Vector2(0f, 1f);
+                glint.pivot = new Vector2(0.5f, 0.5f);
+                glint.sizeDelta = new Vector2(46f, 2f);
+            }
+            return t;
+        }
+
+        void UpdateGain(float now, ref float last, ref float gain, ref float gainAt, Text label, RectTransform glint)
+        {
+            if (last < 0f) last = now;
+            float delta = now - last;
+            last = now;
+            float t = Time.time;
+            if (delta > 0f && t - bubbledAt < 0.3f)
+            {
+                if (t - gainAt > 2f) gain = 0f;
+                gain += delta;
+                gainAt = t;
+            }
+            float age = t - gainAt;
+            float a = age < 2f ? 1f : Mathf.Clamp01(1f - (age - 2f) / 0.8f);
+            if (label)
+            {
+                label.text = a > 0f ? $"▲ +{(gain < 0.001f ? gain.ToString("0.0000") : gain.ToString("0.000"))} %" : "";
+                var c = label.color; label.color = new Color(c.r, c.g, c.b, a);
+                label.rectTransform.anchoredPosition = new Vector2(140f, -2f + Mathf.Min(age, 2f) * 2f);
+            }
+            if (glint)
+            {
+                // the sweep: a bright band running along the bar, as long as gas keeps coming
+                float w = ((RectTransform)glint.parent).rect.width;
+                glint.anchoredPosition = new Vector2(Mathf.Repeat(t * 260f, w + 46f) - 23f, 0f);
+                var gi = glint.GetComponent<Image>();
+                var gc = gi.color; gi.color = new Color(gc.r, gc.g, gc.b, age < 0.5f ? 0.9f : Mathf.Clamp01(1f - (age - 0.5f) / 0.5f) * 0.9f);
+            }
+        }
+
         Text Row(Transform parent, string label, Color c, out RectTransform fill, bool bar = true)
         {
             var row = UI.Rect("Row", parent);
@@ -135,6 +194,9 @@ namespace MarsBloom
             indexText = Row(panel.transform, (L.En ? "Terraforming" : "Terraformation"), UI.Gold, out indexFill);
             o2Text = Row(panel.transform, (L.En ? "Oxygen O₂" : "Oxygène O₂"), new Color(0.5f, 0.85f, 1f), out o2Fill);
             n2Text = Row(panel.transform, (L.En ? "Nitrogen N₂" : "Azote N₂"), new Color(0.85f, 0.75f, 1f), out n2Fill);
+            o2Gain = GainLabel(o2Text, new Color(0.6f, 0.92f, 1f), out o2Glint);
+            n2Gain = GainLabel(n2Text, new Color(0.9f, 0.8f, 1f), out n2Glint);
+            lastO2 = lastN2 = -1f;
             tempText = UI.Label(panel.transform, "", 18, UI.Text, TextAnchor.MiddleLeft);
             UI.Size(tempText, -1, 26);
         }
@@ -562,6 +624,8 @@ namespace MarsBloom
             float o2 = g.Pct(d.o2), n2 = g.Pct(d.n2);
             UI.SetFill(o2Fill, o2 / GameDB.WinO2);
             UI.SetFill(n2Fill, n2 / GameDB.WinN2);
+            UpdateGain(o2, ref lastO2, ref o2GainV, ref o2GainAt, o2Gain, o2Glint);
+            UpdateGain(n2, ref lastN2, ref n2GainV, ref n2GainAt, n2Gain, n2Glint);
             UI.SetFill(indexFill, g.TerraformIndex);
             bool slow = Time.unscaledTime >= nextText;
             if (slow)
@@ -626,6 +690,19 @@ namespace MarsBloom
             hotbarGroup.alpha = hotbarK;
             ((RectTransform)hotbar).anchoredPosition = new Vector2(0f, 40f - 60f * (1f - hotbarK) * (1f - hotbarK));
             float stowed = inside ? Mathf.Clamp01((Time.time - insideSince) / 0.4f) * Mathf.Clamp01(1f - (Time.time - insideSince - 4f) / 1.2f) : 0f;
+            // after a death the tools are on the body: said where the cards were, until they are fetched
+            if (d.toolsBody >= 0 && d.toolsBody < d.fallen.Count && !inside)
+            {
+                stowed = 1f;
+                string body = L.T($"OUTILS RESTÉS SUR LE CORPS DE {d.fallen[d.toolsBody].name.ToUpperInvariant()}  ·  SUIS LA BOUSSOLE",
+                                  $"TOOLS LEFT ON {d.fallen[d.toolsBody].name.ToUpperInvariant()}'S BODY  ·  FOLLOW THE COMPASS");
+                if (stowedText.text != body) stowedText.text = body;
+            }
+            else
+            {
+                string s = L.T("OUTILS RANGÉS  ·  PAS D'OUTILS DANS LE VAISSEAU", "TOOLS STOWED  ·  NO TOOLS INSIDE THE LANDER");
+                if (stowedText.text != s) stowedText.text = s;
+            }
             var sc = stowedText.color;
             if (!Mathf.Approximately(sc.a, stowed)) stowedText.color = new Color(sc.r, sc.g, sc.b, stowed);
             for (int i = 0; i < hotbarSlots.Count && i < belt.Slots.Count; i++)
