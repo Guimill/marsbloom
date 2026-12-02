@@ -33,6 +33,7 @@ namespace MarsBloom
         float lastGreen = -1f;
         float vegTimer;
         float flash;
+        float sunAdapt;              // the eye stopping down while the Sun is in view (0..1)
         Vector3 flashDir = Vector3.forward;
 
         static readonly Color MarsFog = new Color(0.78f, 0.52f, 0.36f);
@@ -78,8 +79,11 @@ namespace MarsBloom
             tm.mode.Override(TonemappingMode.ACES);
             bloom = profile.Add<Bloom>();
             bloom.intensity.Override(0.8f);
-            bloom.threshold.Override(1.05f);
-            bloom.scatter.Override(0.7f);
+            bloom.threshold.Override(1.1f);
+            bloom.scatter.Override(0.62f);
+            // the Sun's disk is 30x white in the sky: unclamped, its glow spread over the whole screen and washed the
+            // view out whenever the Sun was in sight. Clamped, it keeps a halo without drowning everything.
+            bloom.clamp.Override(14f);
             color = profile.Add<ColorAdjustments>();
             color.postExposure.Override(0.15f);
             color.contrast.Override(14f);
@@ -172,12 +176,17 @@ namespace MarsBloom
             // glare: the higher the Sun, the harsher the light outside (thin air); the visor's UV filter
             // (yellow-grey, [V]) takes it down. Inside the lander there is no glare.
             float noon = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.25f, 0.9f, -sun.transform.forward.y)) * day * (1f - storm);
-            if (ShipInterior.I && ShipInterior.I.Inside) noon = 0f;
+            bool inside = ShipInterior.I && ShipInterior.I.Inside;
+            if (inside) noon = 0f;
             bool uv = HelmetView.UVFilter;
+            // looking towards the Sun, the eye stops down (more so behind the visor): less exposure, less glow
+            var view = Settings.GameCamera ? Settings.GameCamera.transform : null;
+            float sunView = view && !inside ? Mathf.Pow(Mathf.Clamp01(Vector3.Dot(view.forward, -sun.transform.forward)), 6f) * day * (1f - storm) : 0f;
+            sunAdapt = Mathf.MoveTowards(sunAdapt, sunView, Time.unscaledDeltaTime * (sunView > sunAdapt ? 1.6f : 0.8f));
             Color graded = Color.Lerp(new Color(1f, 0.95f, 0.9f), Color.white, t);
             color.colorFilter.value = uv ? graded * new Color(0.95f, 0.88f, 0.62f) : graded;
-            color.postExposure.value = 0.15f + f2 * 3.5f + noon * 1.15f - (uv ? 0.55f + noon * 1.2f : 0f);
-            bloom.intensity.value = 0.8f + f2 * 6f + noon * (uv ? 0.2f : 1.6f);
+            color.postExposure.value = 0.15f + f2 * 3.5f + noon * 0.7f - (uv ? 0.45f + noon * 0.8f : 0f) - sunAdapt * (uv ? 0.7f : 0.45f);
+            bloom.intensity.value = (0.8f + f2 * 6f + noon * (uv ? 0.1f : 0.9f)) * (1f - sunAdapt * (uv ? 0.6f : 0.35f));
             ca.intensity.value = 0.06f + f2 * 0.9f;
             lens.intensity.value = -0.35f * f2;
             vignette.intensity.value = 0.3f + f2 * 0.2f;
