@@ -317,7 +317,7 @@ namespace MarsBloom
 
             if (ice && !ice.nitrate && Game.I.CarryRoom <= 0f)
                 PlacementHint = UI.Col($"Cuve de minage pleine ({Game.I.CarryCapacity:0} L) : vide-la à la trémie du vaisseau ou à un réservoir d'ergols", UI.Orange);
-            bool use = Input.GetMouseButton(0);
+            bool use = Input.GetMouseButton(0) || DevHoldFire;
             if (!laser) { PickSwing(use, ice, hitSomething, hit); return; }
             // a bubble in the beam's way (even one still being blown in a wind turbine's ring): the laser bursts it
             float bubble = SoapInBeam(ray, hitSomething ? hit.distance : range, out int which, out var turbine, out bool looseOne);
@@ -506,7 +506,7 @@ namespace MarsBloom
             PlacementHint = target ? $"{target.Name} — {target.amount * 100f:0} %   ·   [clic gauche maintenu] aspirer (vise le cœur du nuage)"
                 : nearest ? $"{nearest.Name} à {Mathf.Max(0f, nd):0} m — approche-toi et vise-le (portée {range:0} m)" : "Aspirateur atmosphérique — aucun nuage de gaz pour l'instant";
 
-            bool use = Input.GetMouseButton(0);
+            bool use = Input.GetMouseButton(0) || DevHoldFire;
             fanSpin = Mathf.MoveTowards(fanSpin, use ? 1f : 0.05f, Time.deltaTime * (use ? 2.5f : 0.7f));
             // each turbine sucks visibly harder: a longer, wider, faster whirl, a fan spinning faster, the tool
             // shaking more in the hand, the ground's dust drawn up, a louder, higher whine
