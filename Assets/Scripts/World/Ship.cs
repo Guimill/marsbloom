@@ -348,7 +348,7 @@ namespace MarsBloom
             var collar = Art.Prim(PrimitiveType.Cylinder, "ButtonCollar", t, Toy.Rubber, new Vector3(0f, well, -0.093f), new Vector3(0.13f, 0.008f, 0.13f), false, face);
             var lamp = Art.Prim(PrimitiveType.Sphere, "HatchLamp", t, Toy.Dark, new Vector3(-0.1f, 2.14f, -0.122f), new Vector3(0.032f, 0.032f, 0.02f), false);
             foreach (var g in new[] { cap, collar, lamp }) Art.NoShadows(g);
-            WaterStation.Label(t, (L.En ? "HATCH" : "SAS"), new Vector3(0.05f, 2.14f, -0.123f), HatchButton.Col, Quaternion.identity, 0.009f);
+            WaterStation.Label(t, "SAS", "HATCH", new Vector3(0.05f, 2.14f, -0.123f), HatchButton.Col, Quaternion.identity, 0.009f, 0.009f);
             var col = t.gameObject.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, y, -0.07f);
             col.size = new Vector3(0.5f, 0.66f, 0.16f);

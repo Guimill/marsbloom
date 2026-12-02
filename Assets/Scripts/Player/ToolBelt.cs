@@ -294,7 +294,7 @@ namespace MarsBloom
         // the mining laser's five models (shop levels 1-5), from the hand cutter to the heavy plasma lance: each one
         // its own machine, with a fatter, hotter beam (red, orange, yellow, white, blue-white), more power and reach;
         // the two lances also melt the ice round the spot they hit (the blocks next to it in the quarry)
-        public static readonly string[] LaserNames = { "", (L.En ? "Mk I · cutter" : "Mk I · découpeur"), (L.En ? "Mk II · drill" : "Mk II · foreuse"), (L.En ? "Mk III · melter" : "Mk III · fondeuse"), (L.En ? "Mk IV · thermal lance" : "Mk IV · lance thermique"), (L.En ? "Mk V · plasma lance" : "Mk V · lance à plasma") };
+        public static string[] LaserNames => new[] { "", (L.En ? "Mk I · cutter" : "Mk I · découpeur"), (L.En ? "Mk II · drill" : "Mk II · foreuse"), (L.En ? "Mk III · melter" : "Mk III · fondeuse"), (L.En ? "Mk IV · thermal lance" : "Mk IV · lance thermique"), (L.En ? "Mk V · plasma lance" : "Mk V · lance à plasma") };
         static float LaserSize(int l) => 0.6f * (l >= 5 ? 0.86f : l >= 4 ? 0.92f : 1f);      // (the long lances a bit smaller in the view)
         static float LaserPower(int l) => 6f * Mathf.Pow(1.65f, Mathf.Max(0, l - 1)) * Game.ModK("mod_laser_power", 0.12f);   // litres a second: 6 to 44
         static float LaserReach(int l) => (12f + 4f * l) * Game.ModK("mod_laser_reach", 0.1f);

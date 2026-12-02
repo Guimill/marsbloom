@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MarsBloom
@@ -145,13 +146,34 @@ namespace MarsBloom
             btn.lit = Art.Emissive(Color.Lerp(c, Color.white, 0.35f), c * 7f);
             btn.color = c;
             // its name over it, on the console (read from the front)
-            Label(t, ergols ? (L.En ? "PROPELLANT" : "ERGOLS") : "H₂O", at + new Vector3(0f, 0.13f, 0.05f), c, null,
-                ergols && L.En ? 0.0085f : 0.011f);                                  // (the longer English word, smaller)
+            Label(t, ergols ? "ERGOLS" : "H₂O", ergols ? "PROPELLANT" : "H₂O", at + new Vector3(0f, 0.13f, 0.05f), c, null,
+                0.011f, ergols ? 0.0085f : 0.011f);                                  // (the longer English word, smaller)
         }
 
         static Material textMat;
+        static readonly List<(TextMesh tm, string fr, string en, float sizeFr, float sizeEn)> words =
+            new List<(TextMesh, string, string, float, float)>();
+
+        /// A name written in the world in both languages: shown in the current one, changed when it changes.
+        public static void Label(Transform parent, string fr, string en, Vector3 local, Color c, Quaternion? rot, float sizeFr, float sizeEn)
+        {
+            var tm = Label(parent, L.En ? en : fr, local, c, rot, L.En ? sizeEn : sizeFr);
+            words.Add((tm, fr, en, sizeFr, sizeEn));
+        }
+
+        /// The language changed: every name written in the world in the new one.
+        public static void Relabel()
+        {
+            words.RemoveAll(w => !w.tm);
+            foreach (var w in words)
+            {
+                w.tm.text = L.En ? w.en : w.fr;
+                w.tm.characterSize = L.En ? w.sizeEn : w.sizeFr;
+            }
+        }
+
         /// A name written on a console (lying on the water station's sloping console unless a rotation is given).
-        public static void Label(Transform parent, string text, Vector3 local, Color c, Quaternion? rot = null, float size = 0.011f)
+        public static TextMesh Label(Transform parent, string text, Vector3 local, Color c, Quaternion? rot = null, float size = 0.011f)
         {
             if (!textMat) textMat = new Material(Art.A.worldTextMaterial) { mainTexture = UI.Font.material.mainTexture };
             var go = new GameObject("Label_" + text);
@@ -167,6 +189,7 @@ namespace MarsBloom
             tm.characterSize = size;
             tm.anchor = TextAnchor.MiddleCenter;
             tm.color = c;
+            return tm;
         }
 
         void Update()

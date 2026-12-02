@@ -18,11 +18,14 @@ namespace MarsBloom
             public Func<bool> owned;       // owned / installed (shown brighter, with a badge)
         }
 
-        public static readonly string[] Groups = { (L.En ? "HAND TOOLS" : "OUTILS DE MAIN"), (L.En ? "SUITS" : "COMBINAISONS"), (L.En ? "MACHINES · MUSEUM" : "MACHINES · MUSÉE"), (L.En ? "MACHINES · UN" : "MACHINES · ONU"), (L.En ? "PROPELLANT NETWORK" : "RÉSEAU D'ERGOLS"), (L.En ? "DELIVERY CAPSULES" : "CAPSULES DE LIVRAISON") };
+        public static string[] Groups => new[] { (L.En ? "HAND TOOLS" : "OUTILS DE MAIN"), (L.En ? "SUITS" : "COMBINAISONS"), (L.En ? "MACHINES · MUSEUM" : "MACHINES · MUSÉE"), (L.En ? "MACHINES · UN" : "MACHINES · ONU"), (L.En ? "PROPELLANT NETWORK" : "RÉSEAU D'ERGOLS"), (L.En ? "DELIVERY CAPSULES" : "CAPSULES DE LIVRAISON") };
         public static readonly Color[] GroupColors = { UI.White, new Color(0.45f, 0.95f, 0.85f), UI.Orange, UI.Blue, new Color(1f, 0.78f, 0.45f), UI.Gold };
 
         static List<Entry> all;
         public static List<Entry> All => all ??= Build();
+
+        /// The language changed: the sheets are written again in the new one.
+        public static void Relocalize() => all = null;
 
         /// Only what the commander has already come across: tools and suits owned, machines ordered at least once,
         /// capsules that have already delivered something. Nothing is given away in advance.
@@ -49,7 +52,7 @@ namespace MarsBloom
 
         // ------------------------------------------------------------------ presentations
 
-        static readonly Dictionary<string, string> Lore = new Dictionary<string, string>
+        static Dictionary<string, string> Lore => new Dictionary<string, string>
         {
             ["algae"] = (L.En ? "A photobioreactor: a tank of cyanobacteria under a glass dome, lit by a crown of grow lamps. The algae breathe the CO₂ of the Martian air and give off oxygen, collected at the top of the dome. The orange pump keeps the culture moving. Small and cheap: the ideal machine to get started." : "Un photobioréacteur : une cuve de cyanobactéries sous un dôme de verre, éclairée par une couronne de lampes de croissance. Les algues respirent le CO₂ de l'air martien et rejettent de l'oxygène, recueilli au sommet du dôme. La pompe orange fait circuler la culture. Petit, bon marché : la machine idéale pour démarrer."),
             ["bacteria"] = (L.En ? "Three tanks of denitrifying bacteria fed on the soil's nitrates. Digesting them, they release nitrogen gas (N₂), essential to thicken the atmosphere: without nitrogen, never a breathable pressure." : "Trois cuves de bactéries dénitrifiantes nourries des nitrates du sol. En les digérant, elles libèrent de l'azote gazeux (N₂), indispensable pour épaissir l'atmosphère : sans azote, jamais de pression respirable."),

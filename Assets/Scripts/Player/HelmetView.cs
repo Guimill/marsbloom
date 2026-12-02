@@ -211,6 +211,14 @@ namespace MarsBloom
         float breathClock, breathFog, breathPeak, breathRate = 4.5f;
         bool exhaling;
 
+        /// The language changed: the rebuilt screens are put back on the glass, the visor's label in the new one.
+        public void Relocalize()
+        {
+            moved.Clear();
+            nextCanvasSearch = 0f;
+            if (uvLabel) uvLabel.text = L.T("FILTRE UV  [V]", "UV FILTER  [V]");
+        }
+
         /// Visor UV filter (yellow-grey), toggled with [V]; kept between sessions.
         public static bool UVFilter
         {

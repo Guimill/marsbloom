@@ -67,6 +67,15 @@ namespace MarsBloom
             I.Begin(d, from, back);
         }
 
+        /// The language changed: the screen thrown away (rebuilt in the new one when next opened).
+        public static void Relocalize()
+        {
+            if (!I || Active) return;
+            if (I.canvas) Destroy(I.canvas);
+            Destroy(I.gameObject);
+            I = null;
+        }
+
         static bool Orderable(ItemDef d) => d != null && d.kind == ItemKind.Placeable && !d.hidden;
 
         // ------------------------------------------------------------------ building the screen

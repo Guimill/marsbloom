@@ -52,6 +52,15 @@ namespace MarsBloom
 
         void Start()
         {
+            BuildUI();
+            Game.I.Notified += Push;
+            Game.I.QuestNotified += (m, c) => { questMsg = m; questColor = c; questUntil = Time.time + 7f; };
+            // nothing pops in the middle of the screen: banners become entries of the message log (right column)
+            Game.I.Banner += (t, s, c) => Push($"<b>{t}</b>  {s}", c);
+        }
+
+        void BuildUI()
+        {
             root = CreateCanvas("HUD", 0).transform;
             BuildAtmosphere();
             BuildCurrencies();
@@ -60,10 +69,17 @@ namespace MarsBloom
             BuildFeed();
             BuildBanner();
             BuildContracts();
-            Game.I.Notified += Push;
-            Game.I.QuestNotified += (m, c) => { questMsg = m; questColor = c; questUntil = Time.time + 7f; };
-            // nothing pops in the middle of the screen: banners become entries of the message log (right column)
-            Game.I.Banner += (t, s, c) => Push($"<b>{t}</b>  {s}", c);
+        }
+
+        /// The language changed: the HUD rebuilt in the new one.
+        public void Relocalize()
+        {
+            if (root) UI.Retire(root.gameObject);
+            hotbarSlots.Clear();
+            feedItems.Clear();
+            hotbarSig = null;
+            nextText = 0f;
+            BuildUI();
         }
 
         string questMsg;

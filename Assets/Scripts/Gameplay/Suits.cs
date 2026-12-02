@@ -24,7 +24,19 @@ namespace MarsBloom
     {
         public const string Standard = "suit_std";
 
-        public static readonly List<SuitSpec> All = new List<SuitSpec>
+        public static readonly List<SuitSpec> All = MakeAll();
+
+        /// The language changed: the suits' words in the new one.
+        public static void Relocalize()
+        {
+            var fresh = MakeAll();
+            foreach (var s in All)
+            {
+                var f = fresh.Find(x => x.id == s.id);
+                if (f != null) { s.name = f.name; s.desc = f.desc; s.requirementText = f.requirementText; }
+            }
+        }
+        static List<SuitSpec> MakeAll() => new List<SuitSpec>
         {
             new SuitSpec { id = Standard, name = (L.En ? "Standard UN suit" : "Combinaison standard ONU"), tank = 2f, cold = -65f, heat = 35f, dust = 0f, gas = 0f,
                 main = new Color(0.93f, 0.93f, 0.91f), accent = new Color(1f, 0.5f, 0.16f), trim = new Color(0.78f, 0.52f, 0.28f), visor = new Color(0.85f, 0.6f, 0.25f),

@@ -22,6 +22,14 @@ namespace MarsBloom
 
         void Awake() => I = this;
 
+        /// The language changed: the terminal rebuilt in the new one (closed).
+        public void Relocalize()
+        {
+            if (IsOpen) Close();
+            UI.Retire(root);
+            Start();
+        }
+
         void Start()
         {
             // the lander's mainframe: same sci-fi codex as the journal, with the old TSO/ISPF terminal lines
@@ -479,7 +487,7 @@ namespace MarsBloom
             public System.Func<int, Texture2D> pic;
         }
 
-        static readonly Family[] Families =
+        static Family[] Families => new Family[]
         {
             new Family { id = "bubble_up", title = (L.En ? "Bubble launcher" : "Lanceur de bulles"),
                 model = l => l <= 0 ? "Baguette v1" : l == 1 ? (L.En ? "Double-barrelled pistol" : "Pistolet à deux coups") : l == 2 ? (L.En ? "4-barrel rotary gun" : "Mitrailleuse 4 canons") : l == 3 ? (L.En ? "6-barrel rotary gun" : "Mitrailleuse 6 canons")
@@ -713,6 +721,15 @@ namespace MarsBloom
             if (ShipMenu.I && ShipMenu.I.IsOpen) { ShipMenu.I.Close(); return; }
             if (UI.Paused && options.activeSelf) { ShowOptions(false); return; }
             SetPaused(!UI.Paused);
+        }
+
+        /// The language changed (from its own options): rebuilt in the new one, reopened where it was.
+        public void Relocalize()
+        {
+            bool paused = UI.Paused, opts = options && options.activeSelf;
+            UI.Retire(root);
+            Start();
+            if (paused) { root.SetActive(true); ShowOptions(opts); }
         }
 
         void ShowOptions(bool on)

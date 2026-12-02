@@ -20,6 +20,15 @@ namespace MarsBloom
 
         static Sprite circle;
 
+        /// The language changed: the minimap rebuilt in the new one.
+        public void Relocalize()
+        {
+            if (root) UI.Retire(root.transform.root.gameObject);
+            pool.Clear();
+            used = 0;
+            Start();
+        }
+
         void Start()
         {
             var canvas = HUD.CreateCanvas("Minimap", 1);

@@ -238,7 +238,7 @@ namespace MarsBloom
         // ------------------------------------------------------------ story
 
         /// Hooked on every completed objective step.
-        static readonly string[] Cheers =
+        static string[] Cheers => new[]
         {
             (L.En ? "Well played! I saw everything, I'll testify in your favour. Next step: {0}." : "Bien joué ! J'ai tout vu, je témoignerai en ta faveur. Étape suivante : {0}."),
             (L.En ? "Bravo! I expected nothing less. Actually, I did expect less. Much less. Next step: {0}." : "Bravo ! Je n'en attendais pas moins. En fait si, j'en attendais moins. Beaucoup moins. Étape suivante : {0}."),

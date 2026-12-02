@@ -125,7 +125,7 @@ namespace MarsBloom
 
         static int CountOf(string id) { int n = 0; foreach (var m in D.machines) if (m.id == id) n++; return n; }
 
-        static readonly string[] Quips =
+        static string[] Quips => new[]
         {
             (L.En ? "The museum curator asks if you could find \"something with teeth\". He was vague. I told him you love vague missions. You do, right?" : "Le conservateur du musée demande si tu peux trouver « un truc avec des dents ». Il a été vague. Je lui ai dit que tu adorais les missions vagues. Tu adores, hein ?"),
             (L.En ? "Did you know? A Martian day lasts 24 h 39. That's 39 more minutes of work every day. Happy for you. I spend mine admiring myself." : "Le saviez-vous ? Un jour martien dure 24 h 39. Ça fait 39 minutes de plus pour travailler chaque jour. Ravi pour toi. Moi, je les passe à m'admirer."),

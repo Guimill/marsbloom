@@ -14,7 +14,16 @@ namespace MarsBloom
         readonly List<Text> ticks = new List<Text>();
         readonly List<(Text icon, Text dist)> pool = new List<(Text, Text)>();
         const float Half = 250f, Span = 85f;     // narrow: it must not reach the side panels
-        static readonly string[] Cardinal = L.En ? new[] { "N", "NE", "E", "SE", "S", "SW", "W", "NW" } : new[] { "N", "NE", "E", "SE", "S", "SO", "O", "NO" };
+        static string[] Cardinal => L.En ? new[] { "N", "NE", "E", "SE", "S", "SW", "W", "NW" } : new[] { "N", "NE", "E", "SE", "S", "SO", "O", "NO" };
+
+        /// The language changed: the compass rebuilt (its cardinal letters in the new one).
+        public void Relocalize()
+        {
+            if (bar) UI.Retire(bar.transform.root.gameObject);
+            ticks.Clear();
+            pool.Clear();
+            Start();
+        }
 
         void Start()
         {

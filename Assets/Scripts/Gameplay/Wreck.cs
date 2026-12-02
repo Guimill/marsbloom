@@ -8,7 +8,19 @@ namespace MarsBloom
     {
         public class Def { public string id, name, lore; }
 
-        public static readonly List<Def> Defs = new List<Def>
+        public static readonly List<Def> Defs = MakeDefs();
+
+        /// The language changed: the wrecks' names and stories in the new one.
+        public static void Relocalize()
+        {
+            var fresh = MakeDefs();
+            foreach (var d in Defs)
+            {
+                var f = fresh.Find(x => x.id == d.id);
+                if (f != null) { d.name = f.name; d.lore = f.lore; }
+            }
+        }
+        static List<Def> MakeDefs() => new List<Def>
         {
             new Def { id = "beagle3", name = (L.En ? "Beagle 3 probe" : "Sonde Beagle 3"), lore = (L.En ? "The parachute never opened. Its drill cores are intact." : "Le parachute ne s'est jamais ouvert. Ses carottes de forage sont intactes.") },
             new Def { id = "rover_b", name = (L.En ? "Perseverance-B rover" : "Rover Persévérance-B"), lore = (L.En ? "It drove 42 km before the dust jammed its wheels." : "Il a roulé 42 km avant que la poussière ne bloque ses roues.") },

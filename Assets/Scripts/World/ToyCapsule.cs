@@ -18,7 +18,7 @@ namespace MarsBloom
             public float maxR, maxH;         // largest machine it carries (footprint radius, height)
         }
 
-        public static readonly CapsuleSpec[] Capsules =
+        public static CapsuleSpec[] Capsules => new CapsuleSpec[]
         {
             new CapsuleSpec { name = (L.En ? "Hummingbird" : "Colibri"), R = 1.3f, H = 3.0f, top = 0.56f, petals = 4, legs = 3, maxR = 1.1f, maxH = 2.5f },
             new CapsuleSpec { name = (L.En ? "Pelican" : "Pélican"), R = 2.1f, H = 4.5f, top = 0.46f, petals = 6, legs = 4, maxR = 1.85f, maxH = 3.8f },

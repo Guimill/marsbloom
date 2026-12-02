@@ -249,6 +249,17 @@ namespace MarsBloom
 
         // ---------------------------------------------------------- panels
 
+        /// The language changed (from its options panel): the menu rebuilt in the new one, the options reopened.
+        public void Relocalize()
+        {
+            if (canvas) UI.Retire(canvas.gameObject);
+            panel = null;
+            BuildUI();
+            if (fade) { fade.alpha = 0f; fade.blocksRaycasts = false; }
+            if (menuGroup) menuGroup.alpha = 1f;
+            OpenPanel(BuildOptions);
+        }
+
         void OpenPanel(Action<Transform> build)
         {
             if (panel) Destroy(panel);
@@ -630,8 +641,7 @@ namespace MarsBloom
         public static void Build(Transform p)
         {
             // the language is read at launch (the catalogues are built from it): a change applies at the next one
-            CycleRow(p, L.En ? "Language · Langue (next launch)" : "Langue · Language (au relancement)",
-                () => (L.ChosenEn ? "English" : "Français") + (L.ChosenEn != L.En ? " *" : ""), dir => L.ChosenEn = !L.ChosenEn, false);
+            CycleRow(p, L.T("Langue · Language", "Language · Langue"), () => L.En ? "English" : "Français", dir => L.Set(!L.En), false);
             SliderRow(p, (L.En ? "Master volume" : "Volume général"), 0f, 1f, Settings.Volume, v => $"{v * 100f:0} %", v => Settings.Volume = v);
             SliderRow(p, (L.En ? "Mouse sensitivity" : "Sensibilité de la souris"), 0.3f, 6f, Settings.Sensitivity, v => $"{v:0.0}", v => Settings.Sensitivity = v);
             SliderRow(p, (L.En ? "Field of view" : "Champ de vision"), 55f, 100f, Settings.Fov, v => $"{v:0}°", v => Settings.Fov = Mathf.Round(v));

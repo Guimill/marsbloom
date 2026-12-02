@@ -3,9 +3,9 @@ using UnityEngine;
 namespace MarsBloom
 {
     /// The game's language: French (the original) or English. Every text the player reads is written in place as
-    /// (L.En ? "English" : "Français"), both side by side in the code. The language is read once at launch (the
-    /// catalogues, missions and lexicon are built from it then); the choice made in the options applies at the
-    /// next launch. With no choice saved yet, it follows the system's language (French, or English otherwise).
+    /// (L.En ? "English" : "Français"), both side by side in the code. It can change at any time from the options
+    /// (L.Set): the catalogues take their words again and every screen is rebuilt in the new one (Relocalize). With
+    /// no choice saved yet, it follows the system's language (French, or English otherwise).
     public static class L
     {
         public const string Key = "mb_lang";
@@ -36,11 +36,22 @@ namespace MarsBloom
             return Application.systemLanguage == SystemLanguage.French ? 0 : 1;
         }
 
-        /// The language picked in the options (it takes effect at the next launch).
+        /// The language picked in the options.
         public static bool ChosenEn
         {
             get => Saved() == 1;
-            set { PlayerPrefs.SetString(Key, value ? "en" : "fr"); PlayerPrefs.Save(); }
+            set => Set(value);
+        }
+
+        /// Switches the language now, without restarting anything.
+        public static void Set(bool en)
+        {
+            PlayerPrefs.SetString(Key, en ? "en" : "fr");
+            PlayerPrefs.Save();
+            int want = en ? 1 : 0;
+            if (lang == want) return;
+            lang = want;
+            Relocalize.All();
         }
 
         /// For the rare text built from parts: the French or the English one.

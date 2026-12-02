@@ -15,7 +15,7 @@ namespace MarsBloom
         public bool IsOpen => root && root.activeSelf;
 
         enum Tab { Map, Missions, Contracts, Atmosphere, Catalogue, Lexicon }
-        static readonly string[] TabNames = { (L.En ? "MAP" : "CARTE"), "MISSIONS", (L.En ? "CONTRACTS" : "CONTRATS"), (L.En ? "ATMOSPHERE" : "ATMOSPHÈRE"), "CATALOGUE", (L.En ? "LEXICON" : "LEXIQUE") };
+        static string[] TabNames => new[] { (L.En ? "MAP" : "CARTE"), "MISSIONS", (L.En ? "CONTRACTS" : "CONTRATS"), (L.En ? "ATMOSPHERE" : "ATMOSPHÈRE"), "CATALOGUE", (L.En ? "LEXICON" : "LEXIQUE") };
         static readonly string[] TabKeys = { "[M]", "[J]", "", "", "", "", "" };
         Tab lastTab = Tab.Missions;
         string selectedTreasure, selectedLex;
@@ -38,6 +38,15 @@ namespace MarsBloom
         static readonly Color Faint = new Color(1f, 1f, 1f, 0.45f);
 
         void Awake() => I = this;
+
+        /// The language changed: the logbook rebuilt in the new one (closed).
+        public void Relocalize()
+        {
+            if (IsOpen) Close();
+            UI.Retire(root);
+            nav.Clear();
+            Start();
+        }
 
         void Start()
         {

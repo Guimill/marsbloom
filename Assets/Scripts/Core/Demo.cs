@@ -46,6 +46,13 @@ namespace MarsBloom
                 }
         }
 
+        /// The language changed (the catalogue took its words again): "in the full game" in the new one.
+        public static void Relocalize()
+        {
+            if (!On) return;
+            foreach (var d in GameDB.Items) if (IsLocked(d)) d.requirementText = FullGame;
+        }
+
         public static bool IsLocked(ItemDef d) => On && d != null && System.Array.IndexOf(Locked, d.id) >= 0;
 
         /// The demo sells no further model of this tool.

@@ -18,7 +18,7 @@ namespace MarsBloom
 
         public const float ReportInterval = 60f;
         /// The UN's one-line remarks on each report: polite, bureaucratic, faintly worrying.
-        static readonly string[] UnNotes =
+        static string[] UnNotes => new[]
         {
             (L.En ? "The UN is satisfied. For now." : "L'ONU est satisfaite. Pour l'instant."),
             (L.En ? "The UN thanks you for still being alive. Duly noted." : "L'ONU vous remercie d'être toujours en vie. C'est noté."),

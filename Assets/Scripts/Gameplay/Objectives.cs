@@ -55,7 +55,8 @@ namespace MarsBloom
         }
         static Vector3? PlaceOf(string id) { var p = Places.Find(id); return p?.pos; }
 
-        public static readonly List<Step> Steps = new List<Step>
+        public static readonly List<Step> Steps = MakeSteps();
+        static List<Step> MakeSteps() => new List<Step>
         {
             new Step { title = (L.En ? "Plant the UN flag" : "Plante le drapeau de l'ONU"), hint = (L.En ? "Step out of the lander and plant the flag in the Martian ground, wherever you like: your equipment will follow." : "Sors du vaisseau et plante le drapeau sur le sol martien, où tu veux : ton équipement arrivera."),
                 done = g => g.Data.flagPlanted, reward = 5 },
@@ -124,6 +125,20 @@ namespace MarsBloom
             new Step { title = (L.En ? "Make Mars breathable" : "Rends Mars respirable"), hint = (L.En ? $"O₂ {GameDB.WinO2:0} %, N₂ {GameDB.WinN2:0} %, above 0 °C and {GameDB.WinHumidity:0} % humidity." : $"O₂ {GameDB.WinO2:0} %, N₂ {GameDB.WinN2:0} %, au-dessus de 0 °C et {GameDB.WinHumidity:0} % d'humidité."),
                 done = g => g.Data.won, progress = g => $"terraformation {g.TerraformIndex * 100f:0} %", reward = 0 },
         };
+
+        /// The language changed: the steps' titles and hints in the new one.
+        public static void RelocalizeSteps()
+        {
+            var fresh = MakeSteps();
+            for (int i = 0; i < Steps.Count && i < fresh.Count; i++) { Steps[i].title = fresh[i].title; Steps[i].hint = fresh[i].hint; }
+        }
+
+        /// The language changed: the panel rebuilt in the new one.
+        public void Relocalize()
+        {
+            if (panel) UI.Retire(panel.transform.root.gameObject);
+            Start();
+        }
 
         public static Step Current => Game.I.Data.objective < Steps.Count ? Steps[Game.I.Data.objective] : null;
         public static Vector3? CurrentTarget => Current?.target?.Invoke();

@@ -23,7 +23,7 @@ namespace MarsBloom
         public static int ClosedFrame = -1;
         public const string BombId = "orbital_bomb";
 
-        static readonly string[] KindName = { (L.En ? "WATER" : "EAU"), (L.En ? "NITROGEN" : "AZOTE"), (L.En ? "ARTEFACTS" : "ARTEFACTS") };
+        static string[] KindName => new[] { (L.En ? "WATER" : "EAU"), (L.En ? "NITROGEN" : "AZOTE"), (L.En ? "ARTEFACTS" : "ARTEFACTS") };
         static readonly Color[] KindColor = { new Color(0.45f, 0.85f, 1f), new Color(0.55f, 1f, 0.45f), new Color(1f, 0.8f, 0.3f) };
         struct Lobe { public Vector3 dir; public float width, amp; }
         readonly List<Lobe>[] lobes = { new List<Lobe>(), new List<Lobe>(), new List<Lobe>() };
@@ -67,6 +67,15 @@ namespace MarsBloom
         Vector2 rightDownPos;
         bool rightDrag, struckThisPress;
         readonly List<string> lines = new List<string>();
+
+        /// The language changed: the screen thrown away (rebuilt in the new one when next opened).
+        public static void Relocalize()
+        {
+            if (!I || Active) return;
+            if (I.canvas) Destroy(I.canvas);
+            Destroy(I.gameObject);
+            I = null;
+        }
 
         public static void Open()
         {

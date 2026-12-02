@@ -43,13 +43,13 @@ namespace MarsBloom
     public static class GameDB
     {
         public static readonly int[] RarityValue = { 15, 45, 120, 300 };
-        public static readonly string[] RarityName = { (L.En ? "Common" : "Commun"), (L.En ? "Rare" : "Rare"), (L.En ? "Epic" : "Épique"), (L.En ? "Legendary" : "Légendaire") };
+        public static string[] RarityName => new[] { (L.En ? "Common" : "Commun"), (L.En ? "Rare" : "Rare"), (L.En ? "Epic" : "Épique"), (L.En ? "Legendary" : "Légendaire") };
         public static readonly Color[] RarityColor =
         {
             new Color(0.75f, 0.75f, 0.75f), new Color(0.35f, 0.65f, 1f),
             new Color(0.75f, 0.4f, 1f), new Color(1f, 0.75f, 0.2f)
         };
-        public static readonly string[] CategoryName = { (L.En ? "Martian fossils" : "Fossiles martiens"), (L.En ? "Traces of life" : "Traces de vie"), (L.En ? "Ancient civilisations" : "Anciennes civilisations"), (L.En ? "Meteorites" : "Météorites") };
+        public static string[] CategoryName => new[] { (L.En ? "Martian fossils" : "Fossiles martiens"), (L.En ? "Traces of life" : "Traces de vie"), (L.En ? "Ancient civilisations" : "Anciennes civilisations"), (L.En ? "Meteorites" : "Météorites") };
         public static readonly Color[] CategoryColor =
         {
             new Color(0.92f, 0.85f, 0.7f), new Color(0.45f, 1f, 0.6f), new Color(0.4f, 0.85f, 1f), new Color(1f, 0.5f, 0.3f)
@@ -58,7 +58,8 @@ namespace MarsBloom
         static TreasureDef T(string id, TreasureCategory c, Rarity r, string name, string desc) =>
             new TreasureDef { id = id, category = c, rarity = r, name = name, desc = desc };
 
-        public static readonly List<TreasureDef> Treasures = new List<TreasureDef>
+        public static readonly List<TreasureDef> Treasures = MakeTreasures();
+        static List<TreasureDef> MakeTreasures() => new List<TreasureDef>
         {
             T("trilobite", TreasureCategory.Fossil, Rarity.Common, (L.En ? "Rusty trilobite" : "Trilobite rouillé"), (L.En ? "A small arthropod with an iron-rich shell. There were billions of them." : "Petit arthropode à carapace riche en fer. Il y en avait des milliards.")),
             T("spiral", TreasureCategory.Fossil, Rarity.Common, (L.En ? "Hellas spiral shell" : "Coquille spiralée d'Hellas"), (L.En ? "Found at the bottom of an ancient ocean, now a desert." : "Trouvée au fond d'un ancien océan, aujourd'hui un désert.")),
@@ -83,7 +84,8 @@ namespace MarsBloom
             T("core", TreasureCategory.Meteorite, Rarity.Legendary, (L.En ? "Asteroid heart" : "Cœur d'astéroïde"), (L.En ? "A fragment of the core of a destroyed planet. It is magnetic." : "Un fragment du noyau d'une planète détruite. Il est magnétique.")),
         };
 
-        public static readonly List<ItemDef> Items = new List<ItemDef>
+        public static readonly List<ItemDef> Items = MakeItems();
+        static List<ItemDef> MakeItems() => new List<ItemDef>
         {
             // ---------------- MUSÉE (crédits) : outils
             new ItemDef { id = "bubble_up", name = (L.En ? "Bubble launcher+" : "Lanceur de bulles+"), kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
@@ -278,6 +280,24 @@ namespace MarsBloom
         /// What a buried find is: a fossil or a trace of life (meteorites fall from the sky).
         public static TreasureCategory RandomDigCategory() => UnityEngine.Random.value < 0.5f ? TreasureCategory.Fossil : TreasureCategory.Life;
         public static ItemDef Item(string id) => Items.Find(i => i.id == id);
+
+        /// The language changed: the same items and treasures (the game holds them), their words in the new one.
+        public static void Relocalize()
+        {
+            var items = MakeItems();
+            foreach (var d in Items)
+            {
+                var f = items.Find(x => x.id == d.id);
+                if (f == null) continue;
+                d.name = f.name; d.desc = f.desc; d.requirementText = f.requirementText;
+            }
+            var finds = MakeTreasures();
+            foreach (var t in Treasures)
+            {
+                var f = finds.Find(x => x.id == t.id);
+                if (f != null) { t.name = f.name; t.desc = f.desc; }
+            }
+        }
 
         // Milestones (percent thresholds) and their UN bonuses.
         // Mars starts at 0,13 % O₂ and 2,7 % N₂: the first steps are a real effort away (not +2 Pa), and the early

@@ -7,6 +7,16 @@ namespace MarsBloom
     /// Runtime UGUI factory + shared palette + cursor/menu state.
     public static class UI
     {
+        /// Throws a built screen away at once (hidden and renamed now, destroyed at the end of the frame), so that
+        /// the one rebuilt in its place is the only one found by name.
+        public static void Retire(GameObject go)
+        {
+            if (!go) return;
+            go.name += "_old";
+            go.SetActive(false);
+            UnityEngine.Object.Destroy(go);
+        }
+
         // Mission palette: white, orange, bronze, cyan (everything that belongs to the lander and the UN mission).
         public static readonly Color Orange = new Color(1f, 0.55f, 0.2f);
         public static readonly Color Blue = new Color(0.35f, 0.88f, 0.95f);     // cyan
