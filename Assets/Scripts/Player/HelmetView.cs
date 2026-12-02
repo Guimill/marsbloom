@@ -37,7 +37,7 @@ namespace MarsBloom
         }
 
         // visor effects: each layer = level (shown), pending (still to settle), last time it was fed
-        const float Hold = 4f;
+        const float Hold = 2f;
         static float dustPending, dustFed = -99f, soapPending, soapFed = -99f;
         float dust, cond, condTarget, condTimer, condFed = -99f, soap;
         // breathing: each breath out fogs the bottom of the visor, then it evaporates
@@ -420,16 +420,16 @@ namespace MarsBloom
             bool inside = ShipInterior.I && ShipInterior.I.Inside;
 
             // dust grains: kicked up by digging, constant in the storm. They settle slowly (up to a ceiling: the view
-            // is never lost), stay at least 4 s after the last kick, then slide off slowly.
+            // is never lost), stay 2 s after the last kick, then slide off quickly.
             const float DustMax = 0.6f;
-            float settle = Mathf.Min(dustPending, dt * 0.12f);
+            float settle = Mathf.Min(dustPending, dt * 0.06f);
             dustPending -= settle;
             dust = Mathf.Min(DustMax, dust + settle);
             float stormFloor = DustFog.Murk * 0.45f;
-            if (stormFloor > dust) { dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.08f); dustFed = Time.time; }
-            if (Time.time - dustFed > Hold && dustPending <= 0f) dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.05f);
+            if (stormFloor > dust) { dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.04f); dustFed = Time.time; }
+            if (Time.time - dustFed > Hold && dustPending <= 0f) { dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.15f); dustPending = 0f; }
             // at the wheel of the rover the wind of the drive sweeps the visor clean
-            if (LunarRover.Driving && dust > stormFloor) dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.12f);
+            if (LunarRover.Driving && dust > stormFloor) dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.25f);
             dustImg.enabled = on && dust > 0.01f && dustImg.texture;
             dustImg.color = new Color(1f, 1f, 1f, dust * Settings.VisorFx);
             dustImg.uvRect = new Rect(0f, -Time.time * 0.003f * (0.3f + DustFog.Murk), 1f, 0.5625f);   // square tile on a 16:9 screen

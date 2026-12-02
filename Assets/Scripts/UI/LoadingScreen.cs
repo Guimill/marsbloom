@@ -1,56 +1,105 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace MarsBloom
 {
     /// The loading screen, while the game builds its world and sculpts its models at launch (GameBootstrap runs the
-    /// work in slices and reports here between them): MARS BLOOM over a dark Martian glow, soap bubbles rising slowly
-    /// in their rainbow colours, a segmented orange bar with the percentage and the step under way, and a tip or a
-    /// line from PIP that changes every few seconds. Everything moves on unscaled time (the game is frozen behind
-    /// it); at the end it fades out over the title screen.
+    /// work in short slices, the heavy maths on the processor's other cores, and reports here between them):
+    /// MARS BLOOM over a dark Martian glow with soap bubbles drifting up across it (in front of the title), the suit's
+    /// own gauge recharging (the same segments, the same cyan sweep), and PIP's radio console where his messages
+    /// scroll by, typed one letter at a time. Everything moves on unscaled time (the game is frozen behind it); at
+    /// the end it fades out over the title screen.
     public class LoadingScreen : MonoBehaviour
     {
         public static LoadingScreen I;
-        const int Segs = 40;
-        const int BubbleCount = 14;
+        const int Segs = 20;                  // as the suit's gauge
+        const int BubbleCount = 16;
+        const int FeedLines = 5;
 
         Canvas canvas;
         CanvasGroup group;
         Camera blackCam;
         Image[] segs;
-        Text pct, stepText, tipText;
+        Text pct, status, stepText;
         RectTransform[] bubbles;
         Vector2[] bubbleSpeed;
-        float[] bubblePhase;
-        float shown, target, tipTimer;
-        int tipIndex;
+        float[] bubblePhase, bubbleX;
+        float shown, target;
 
-        static readonly string[] TipsFr =
+        // PIP's console
+        Text[] feed;
+        readonly List<string> lines = new List<string>();
+        string typing = "";
+        float typed, nextLine;
+        int jokeIndex;
+
+        static readonly string[] JokesFr =
         {
-            "Les bulles bleues portent de l'oxygène, les violettes de l'azote.",
-            "La glace bleu-gris, c'est de l'eau. L'eau, ce sont des ergols. Les ergols, c'est la vie.",
-            "Une machine ne tourne que branchée au réseau d'ergols.",
-            "Le musée paie double le premier exemplaire de chaque trésor.",
-            "Ferme le sas avant la nuit : ta combinaison te dira merci.",
-            "PIP compte les bulles. Il en est à deux. Il est très fier.",
-            "Mémo de l'ONU : merci de patienter pendant le chargement de la planète. La planète, elle, patiente depuis 4 milliards d'années.",
-            "Chaque caillou de Mars est sculpté à la main. Enfin, au code. C'est presque pareil.",
-            "Le scanner de zone plante un drapeau sur chaque trouvaille : il ne reste qu'à fouiller.",
-            "Une tempête approche ? Le vaisseau, sas fermé, est le seul abri sûr.",
+            "Calibrage des bulles… 3 bulles calibrées. La 4ᵉ refuse de coopérer.",
+            "Gonflage de l'atmosphère. Merci de ne pas respirer pendant l'opération. Enfin si, respirez.",
+            "Je compte les grains de sable. 1… 2… J'ai perdu le fil. 1…",
+            "Chargement des rochers. Ils sont lourds. C'est pour ça que c'est long.",
+            "Je repeins Mars en rouge. Deuxième couche. La première était trop rouge.",
+            "Recherche d'eau en cours… J'ai trouvé un verre. Vide. Je continue.",
+            "Mise à jour de ma personnalité : +12 % de charme. Échec : j'étais déjà au maximum.",
+            "Le vaisseau demande s'il peut atterrir. Je lui ai dit d'attendre la fin de la barre.",
+            "Installation des cratères. Certains sont profonds. Ne regardez pas dedans. Bon, un peu.",
+            "Je range les cailloux par taille. Bernard est le plus petit. Il le vit mal.",
+            "Test des freins du rover… Le rover n'a pas de freins. Je note.",
+            "Synchronisation avec l'ONU… L'ONU est en pause café. J'attends avec élégance.",
+            "Chauffage de la combinaison. Réglage choisi : « tiède mais digne ».",
+            "Vérification : Mars est bien ronde. Ouf.",
+            "Dépliage des panneaux solaires… dans le bon sens, cette fois.",
+            "Chargement de mes blagues. Celle-ci n'est pas encore chargée.",
+            "Un astronaute m'a demandé combien de temps ça dure. J'ai répondu « oui ».",
+            "Polissage des bulles. Une bulle mal polie, c'est une bulle impolie.",
+            "Je souffle sur la poussière. Elle revient. On a une relation compliquée.",
+            "Les fossiles sont en place. Ils n'ont pas bougé depuis 3 milliards d'années. Des pros.",
+            "Allumage du soleil… Ah non, celui-là s'allume tout seul. Parfait.",
+            "Gravité martienne réglée à 38 %. Je garde le reste pour plus tard.",
+            "Lavage du vaisseau. Il était propre. Je l'ai sali pour pouvoir le laver.",
+            "Comptage des commandants disponibles : un. C'est toi. Aucune pression.",
+            "Préparation du café… Erreur : aucune tasse sur Mars. Panique contrôlée.",
+            "Je m'entraîne à faire « bip ». Bip. Bip ? Bip. Parfait.",
+            "La barre de chargement, c'est moi qui la pousse. Elle est lourde.",
+            "Je donne un nom à chaque bulle. Bulle. Bulle 2. Bulle le retour.",
+            "Ajustement de l'horizon : il était penché. Ou c'était moi.",
+            "Le conservateur du musée demande si c'est bientôt fini. Je lui ai envoyé une barre.",
         };
-        static readonly string[] TipsEn =
+        static readonly string[] JokesEn =
         {
-            "Blue bubbles carry oxygen, purple ones carry nitrogen.",
-            "Blue-grey ice is water. Water is propellant. Propellant is life.",
-            "A machine only runs when it's plugged into the propellant network.",
-            "The museum pays double for the first of each treasure.",
-            "Shut the hatch before nightfall: your suit will thank you.",
-            "PIP is counting the bubbles. He's up to two. He's very proud.",
-            "UN memo: please wait while the planet loads. The planet itself has been waiting for 4 billion years.",
-            "Every pebble on Mars is hand-sculpted. Well, code-sculpted. Close enough.",
-            "The area scanner plants a flag on every find: then you just dig.",
-            "A storm coming? The lander, hatch shut, is the only safe shelter.",
+            "Calibrating bubbles… 3 bubbles calibrated. The 4th refuses to cooperate.",
+            "Inflating the atmosphere. Please don't breathe during the operation. Actually, do breathe.",
+            "Counting grains of sand. 1… 2… Lost count. 1…",
+            "Loading the rocks. They're heavy. That's why it takes a while.",
+            "Repainting Mars red. Second coat. The first one was too red.",
+            "Searching for water… Found a glass. Empty. Still looking.",
+            "Personality update: +12 % charm. Failed: already at maximum.",
+            "The lander asks if it can land now. I told it to wait for the bar.",
+            "Installing craters. Some are deep. Don't look inside. Fine, a little.",
+            "Sorting pebbles by size. Bernard is the smallest. He's taking it badly.",
+            "Testing the rover's brakes… The rover has no brakes. Noted.",
+            "Syncing with the UN… The UN is on a coffee break. Waiting elegantly.",
+            "Warming up the suit. Setting chosen: \"lukewarm but dignified\".",
+            "Checking: Mars is indeed round. Phew.",
+            "Unfolding the solar panels… the right way round, this time.",
+            "Loading my jokes. This one isn't loaded yet.",
+            "An astronaut asked me how long this takes. I said \"yes\".",
+            "Polishing bubbles. An unpolished bubble is an impolite bubble.",
+            "Blowing the dust away. It comes back. We have a complicated relationship.",
+            "The fossils are in place. They haven't moved in 3 billion years. True pros.",
+            "Switching on the sun… Oh no, that one switches itself on. Perfect.",
+            "Martian gravity set to 38 %. Saving the rest for later.",
+            "Washing the lander. It was clean. I got it dirty so I could wash it.",
+            "Counting available commanders: one. It's you. No pressure.",
+            "Making coffee… Error: no mugs on Mars. Controlled panic.",
+            "Practising my \"beep\". Beep. Beep? Beep. Perfect.",
+            "I'm pushing the loading bar myself. It's heavy.",
+            "Naming every bubble. Bubble. Bubble 2. Bubble Returns.",
+            "Adjusting the horizon: it was tilted. Or I was.",
+            "The museum curator asks if it's nearly done. I sent him a progress bar.",
         };
 
         public static LoadingScreen Show()
@@ -69,7 +118,7 @@ namespace MarsBloom
             if (step != null) stepText.text = step.ToUpperInvariant() + "…";
         }
 
-        /// Fills the bar, then fades out and goes away.
+        /// Fills the gauge, then fades out and goes away.
         public void Finish()
         {
             Set(1f, L.T("Prêt", "Ready"));
@@ -78,7 +127,7 @@ namespace MarsBloom
 
         IEnumerator FadeOut()
         {
-            for (float t = 0f; t < 0.25f; t += Time.unscaledDeltaTime) yield return null;     // the full bar, a moment
+            for (float t = 0f; t < 0.35f; t += Time.unscaledDeltaTime) yield return null;     // the full gauge, a moment
             if (blackCam) Destroy(blackCam.gameObject);
             for (float t = 0f; t < 0.6f; t += Time.unscaledDeltaTime)
             {
@@ -89,6 +138,8 @@ namespace MarsBloom
             Destroy(canvas.gameObject);
             Destroy(gameObject);
         }
+
+        // ------------------------------------------------------------------ building
 
         void Build()
         {
@@ -104,18 +155,38 @@ namespace MarsBloom
             group = canvas.gameObject.AddComponent<CanvasGroup>();
             var root = canvas.transform;
 
-            // the backdrop: night-dark with a low red glow rising from the bottom, like the horizon at dusk
             var bg = new GameObject("Backdrop").AddComponent<RawImage>();
             bg.transform.SetParent(root, false);
             bg.texture = GlowTexture();
             bg.rectTransform.Stretch();
             bg.raycastTarget = true;
 
-            // the bubbles, behind the text
+            var title = UI.Label(root, "MARS BLOOM", 120, UI.Orange, TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, 190f), new Vector2(1400f, 150f));
+            var tsh = title.gameObject.GetComponent<Shadow>();
+            if (!tsh) tsh = title.gameObject.AddComponent<Shadow>();
+            tsh.effectDistance = new Vector2(4f, -4f);
+            tsh.effectColor = new Color(0.25f, 0.05f, 0f, 0.8f);
+            var sub = UI.Label(root, L.T("Organisation des Nations Ultra-pétillantes  ·  Arcadia Planitia", "Ultra-fizzy Nations  ·  Arcadia Planitia"), 24, UI.Dim, TextAnchor.MiddleCenter, FontStyle.Italic);
+            sub.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, 100f), new Vector2(1400f, 36f));
+
+            BuildBubbles(root);          // after the title: they drift across it, in front
+            BuildGauge(root);
+            BuildConsole(root);
+
+            jokeIndex = Random.Range(0, JokesFr.Length);
+            NextLine();
+            Set(0f, L.T("Préparation de la mission", "Preparing the mission"));
+            Animate(0f);
+        }
+
+        void BuildBubbles(Transform root)
+        {
             var bubbleTex = BubbleTexture();
             bubbles = new RectTransform[BubbleCount];
             bubbleSpeed = new Vector2[BubbleCount];
             bubblePhase = new float[BubbleCount];
+            bubbleX = new float[BubbleCount];
             var rnd = new System.Random(11);
             for (int i = 0; i < BubbleCount; i++)
             {
@@ -123,77 +194,139 @@ namespace MarsBloom
                 b.transform.SetParent(root, false);
                 b.texture = bubbleTex;
                 b.raycastTarget = false;
-                float size = Mathf.Lerp(26f, 120f, Mathf.Pow((float)rnd.NextDouble(), 2f));
-                b.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.35f, 0.75f, (float)rnd.NextDouble()));
+                float size = Mathf.Lerp(26f, 130f, Mathf.Pow((float)rnd.NextDouble(), 2f));
+                b.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.45f, 0.85f, (float)rnd.NextDouble()));
                 var r = b.rectTransform;
-                r.anchorMin = r.anchorMax = new Vector2((float)rnd.NextDouble(), 0f);
+                // a few start right under the title, so some always cross it
+                float ax = i < 4 ? Mathf.Lerp(0.3f, 0.7f, (float)rnd.NextDouble()) : (float)rnd.NextDouble();
+                r.anchorMin = r.anchorMax = new Vector2(ax, 0f);
                 r.sizeDelta = Vector2.one * size;
                 r.anchoredPosition = new Vector2(0f, Mathf.Lerp(-150f, 1150f, (float)rnd.NextDouble()));
                 bubbles[i] = r;
-                bubbleSpeed[i] = new Vector2(Mathf.Lerp(-6f, 6f, (float)rnd.NextDouble()), Mathf.Lerp(22f, 55f, (float)rnd.NextDouble()) * (1.4f - size / 140f));
+                bubbleSpeed[i] = new Vector2(Mathf.Lerp(-8f, 8f, (float)rnd.NextDouble()), Mathf.Lerp(26f, 60f, (float)rnd.NextDouble()) * (1.4f - size / 150f));
                 bubblePhase[i] = (float)rnd.NextDouble() * 6.28f;
+                bubbleX[i] = 0f;
             }
+        }
 
-            var title = UI.Label(root, "MARS BLOOM", 120, UI.Orange, TextAnchor.MiddleCenter, FontStyle.Bold);
-            title.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, 120f), new Vector2(1400f, 150f));
-            var tsh = title.gameObject.GetComponent<Shadow>();
-            if (!tsh) tsh = title.gameObject.AddComponent<Shadow>();
-            tsh.effectDistance = new Vector2(4f, -4f);
-            tsh.effectColor = new Color(0.25f, 0.05f, 0f, 0.8f);
-            var sub = UI.Label(root, L.T("Organisation des Nations Ultra-pétillantes  ·  Arcadia Planitia", "Ultra-fizzy Nations  ·  Arcadia Planitia"), 24, UI.Dim, TextAnchor.MiddleCenter, FontStyle.Italic);
-            sub.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(1400f, 36f));
-
-            // the bar: segments like the suit's gauge, the percentage on its right, the step under it
-            var bar = UI.Rect("Segments", root);
-            const float segW = 22f, segGap = 5f;
-            float barW = Segs * segW + (Segs - 1) * segGap;
-            bar.Place(new Vector2(0.5f, 0f), new Vector2(-40f, 190f), new Vector2(barW, 18f));
+        /// The suit's ergols gauge, as on the HUD: dark panel with an amber outline and corner brackets, a mono heading,
+        /// the big percentage, the status in cyan, 20 tall segments with the cyan recharge sweep, and the step under way.
+        void BuildGauge(Transform root)
+        {
+            var panel = UI.Panel(root, "Gauge", new Color(0.05f, 0.05f, 0.06f, 0.78f));
+            panel.sprite = null;
+            panel.raycastTarget = false;
+            panel.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 330f), new Vector2(404f, 116f));
+            panel.rectTransform.localScale = Vector3.one * 1.35f;
+            var edge = panel.gameObject.AddComponent<Outline>();
+            edge.effectColor = new Color(1f, 0.55f, 0.2f, 0.35f);
+            edge.effectDistance = new Vector2(1f, -1f);
+            Codex.Brackets(panel.transform, 16f);
+            var t = panel.transform;
+            var head = UI.Label(t, L.T("CHARGEMENT · MARS BLOOM", "LOADING · MARS BLOOM"), 13, new Color(1f, 0.7f, 0.4f), TextAnchor.UpperLeft, FontStyle.Bold);
+            head.font = Codex.Mono;
+            head.rectTransform.Place(new Vector2(0f, 1f), new Vector2(14f, -8f), new Vector2(230f, 18f));
+            status = UI.Label(t, "", 13, UI.Text, TextAnchor.UpperRight, FontStyle.Bold);
+            status.font = Codex.Mono;
+            status.rectTransform.Place(new Vector2(1f, 1f), new Vector2(-14f, -8f), new Vector2(160f, 18f));
+            pct = UI.Label(t, "0%", 40, UI.Orange, TextAnchor.UpperLeft, FontStyle.Bold);
+            pct.rectTransform.Place(new Vector2(0f, 1f), new Vector2(12f, -26f), new Vector2(110f, 50f));
+            var unit = UI.Label(t, L.T("MISSION", "MISSION"), 12, Codex.Faint, TextAnchor.UpperLeft, FontStyle.Bold);
+            unit.font = Codex.Mono;
+            unit.rectTransform.Place(new Vector2(0f, 1f), new Vector2(15f, -74f), new Vector2(110f, 16f));
+            var bar = UI.Rect("Segments", t);
+            bar.Place(new Vector2(0f, 1f), new Vector2(128f, -32f), new Vector2(262f, 34f));
             segs = new Image[Segs];
             for (int i = 0; i < Segs; i++)
             {
                 var s = UI.Panel(bar, "Seg", Color.white);
                 s.sprite = null;
                 s.raycastTarget = false;
-                s.rectTransform.Place(new Vector2(0f, 1f), new Vector2(i * (segW + segGap), 0f), new Vector2(segW, 18f));
+                s.rectTransform.Place(new Vector2(0f, 1f), new Vector2(i * 13.1f, 0f), new Vector2(10f, 34f));
                 segs[i] = s;
             }
-            pct = UI.Label(root, "0 %", 26, UI.Orange, TextAnchor.MiddleLeft, FontStyle.Bold);
-            pct.font = Codex.Mono;
-            pct.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(barW * 0.5f + 10f, 181f), new Vector2(120f, 36f));
-            stepText = UI.Label(root, "", 18, new Color(1f, 0.78f, 0.55f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            for (int k = 0; k <= 4; k++)       // ticks under the bar: 0, 25, 50, 75, 100 %
+            {
+                var tick = UI.Panel(t, "Tick", new Color(1f, 1f, 1f, 0.35f));
+                tick.sprite = null;
+                tick.rectTransform.Place(new Vector2(0f, 1f), new Vector2(128f + k * (Segs * 13.1f - 3.1f) / 4f, -70f), new Vector2(2f, 6f));
+            }
+            stepText = UI.Label(t, "", 12, UI.Text, TextAnchor.UpperLeft);
             stepText.font = Codex.Mono;
-            stepText.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 146f), new Vector2(1400f, 28f));
-
-            tipText = UI.Label(root, "", 21, UI.Text, TextAnchor.MiddleCenter, FontStyle.Italic);
-            tipText.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(1500f, 60f));
-            tipIndex = Random.Range(0, TipsFr.Length);
-            ShowTip();
-            Set(0f, L.T("Préparation de la mission", "Preparing the mission"));
-            Animate(0f);
+            stepText.rectTransform.Place(new Vector2(0f, 1f), new Vector2(128f, -82f), new Vector2(270f, 30f));
         }
 
-        void ShowTip()
+        /// PIP's radio console (as in the game): a cyan header, a dark teal body where his lines scroll up.
+        void BuildConsole(Transform root)
         {
-            var tips = L.En ? TipsEn : TipsFr;
-            tipText.text = tips[tipIndex % tips.Length];
-            tipIndex++;
-            tipTimer = 6f;
+            var box = UI.Panel(root, "PipConsole", new Color(0.03f, 0.2f, 0.24f, 0.82f));
+            box.sprite = null;
+            box.raycastTarget = false;
+            box.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(940f, 150f));
+            var header = UI.Panel(box.transform, "Header", new Color(0.36f, 0.82f, 0.9f, 0.95f));
+            header.sprite = null;
+            header.rectTransform.Place(new Vector2(0f, 1f), Vector2.zero, new Vector2(940f, 22f));
+            var ht = UI.Label(header.transform, L.T(" PIP-01 ─ LIAISON RADIO ─ CANAL 07 ─ PENDANT LE CHARGEMENT", " PIP-01 ─ RADIO LINK ─ CHANNEL 07 ─ WHILE LOADING"), 13, new Color(0.03f, 0.15f, 0.18f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            ht.font = Codex.Mono;
+            ht.rectTransform.Stretch(6f, 0f, 6f, 0f);
+            feed = new Text[FeedLines];
+            for (int i = 0; i < FeedLines; i++)
+            {
+                var l = UI.Label(box.transform, "", 15, new Color(0.62f, 1f, 0.78f), TextAnchor.UpperLeft);
+                l.font = Codex.Mono;
+                l.horizontalOverflow = HorizontalWrapMode.Overflow;
+                l.rectTransform.Place(new Vector2(0f, 1f), new Vector2(12f, -28f - i * 24f), new Vector2(916f, 22f));
+                feed[i] = l;
+            }
+        }
+
+        // ------------------------------------------------------------------ animation
+
+        void NextLine()
+        {
+            var jokes = L.En ? JokesEn : JokesFr;
+            if (typing.Length > 0) lines.Add(typing);
+            while (lines.Count > FeedLines - 1) lines.RemoveAt(0);
+            typing = "PIP> " + jokes[jokeIndex % jokes.Length];
+            jokeIndex++;
+            typed = 0f;
+            nextLine = 3.6f;
         }
 
         void Update() => Animate(Mathf.Min(Time.unscaledDeltaTime, 0.1f));
 
         void Animate(float dt)
         {
-            // the bar catches up smoothly with the real progress
-            shown = Mathf.MoveTowards(shown, target, dt * Mathf.Max(0.6f, (target - shown) * 6f));
-            int lit = Mathf.RoundToInt(shown * Segs);
-            float pulse = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 6f);
+            // the gauge catches up smoothly with the real progress; the cyan sweep runs over what is still empty
+            shown = Mathf.MoveTowards(shown, target, dt * Mathf.Max(0.5f, (target - shown) * 5f));
+            int lit = Mathf.CeilToInt(shown * Segs - 0.001f);
+            int sweep = Mathf.FloorToInt(Time.unscaledTime * 14f) % Segs;
+            Color amber = new Color(1f, 0.62f, 0.22f), cyan = new Color(0.4f, 0.95f, 1f);
             for (int i = 0; i < Segs; i++)
-                segs[i].color = i < lit ? UI.Orange : i == lit ? new Color(1f, 0.55f, 0.2f, 0.25f + 0.35f * pulse) : new Color(1f, 1f, 1f, 0.08f);
-            pct.text = $"{shown * 100f:0} %";
+                segs[i].color = i < lit ? amber : lit < Segs && i == lit + (sweep % Mathf.Max(1, Segs - lit)) ? cyan : new Color(1f, 1f, 1f, 0.07f);
+            pct.text = $"{Mathf.RoundToInt(shown * 100f)}%";
+            status.text = shown >= 0.999f ? UI.Col(L.T("PRÊT", "READY"), cyan) : UI.Col(L.T("CHARGEMENT  ▲", "LOADING  ▲"), cyan);
 
-            tipTimer -= dt;
-            if (tipTimer <= 0f) ShowTip();
+            // PIP types his line, then the next one pushes it up
+            typed += dt * 42f;
+            nextLine -= dt;
+            if (nextLine <= 0f && typed >= typing.Length) NextLine();
+            for (int i = 0; i < FeedLines; i++)
+            {
+                if (i < lines.Count)
+                {
+                    feed[i].text = lines[i];
+                    feed[i].color = new Color(0.62f, 1f, 0.78f, 0.35f + 0.5f * (i + 1f) / FeedLines);
+                }
+                else if (i == lines.Count)
+                {
+                    int n = Mathf.Min(typing.Length, Mathf.FloorToInt(typed));
+                    bool caret = Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.45f;
+                    feed[i].text = typing.Substring(0, n) + (caret ? "█" : " ");
+                    feed[i].color = new Color(0.75f, 1f, 0.85f, 1f);
+                }
+                else feed[i].text = "";
+            }
 
             // the bubbles rise, sway and wrap round
             for (int i = 0; i < bubbles.Length; i++)
@@ -201,13 +334,16 @@ namespace MarsBloom
                 var r = bubbles[i];
                 var p = r.anchoredPosition;
                 bubblePhase[i] += dt;
+                bubbleX[i] += bubbleSpeed[i].x * dt * 0.3f;
                 p.y += bubbleSpeed[i].y * dt;
-                p.x = Mathf.Sin(bubblePhase[i] * 0.7f) * 18f + bubbleSpeed[i].x * bubblePhase[i] * 0.2f;
-                if (p.y > 1250f) { p.y = -150f; bubblePhase[i] = 0f; }
+                p.x = Mathf.Sin(bubblePhase[i] * 0.7f) * 22f + bubbleX[i];
+                if (p.y > 1250f) { p.y = -150f; bubbleX[i] = 0f; }
                 r.anchoredPosition = p;
                 r.localRotation = Quaternion.Euler(0f, 0f, bubblePhase[i] * 8f);
             }
         }
+
+        // ------------------------------------------------------------------ textures
 
         /// Dark night sky with a warm red glow low down (vertical gradient plus a soft vignette).
         static Texture2D GlowTexture()

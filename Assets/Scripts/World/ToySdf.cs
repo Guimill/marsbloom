@@ -32,6 +32,9 @@ namespace MarsBloom
         /// cell = grid step in metres (detail size). Smaller = finer and slower.
         public Sdf(float cell) { this.cell = cell; }
 
+        /// A frozen copy (the parts as they are now), to compute on a worker while the original goes on being used.
+        Sdf(Sdf src) { cell = src.cell; prims.AddRange(src.prims); mats.AddRange(src.mats); }
+
         public static bool Cached(string key) => key != null && cache.TryGetValue(key, out var c) && c.mesh;
 
         int M(Material m)
@@ -293,6 +296,7 @@ namespace MarsBloom
         /// Builds the GameObject (MeshFilter + MeshRenderer with one material per sub-mesh). The mesh is cached by key.
         public GameObject Build(string name, Transform parent, string key = null)
         {
+            if (Deferred && key != null && !Cached(key)) { Defer(name, key); return Make(name, parent, null, new Material[0]); }
             Mesh mesh; Material[] materials;
             if (key != null && cache.TryGetValue(key, out var c) && c.mesh) { mesh = c.mesh; materials = c.mats; }
             else
@@ -341,6 +345,62 @@ namespace MarsBloom
             parent.gameObject.AddComponent<SdfAsync>().Begin(this, task, name, key, done);
         }
 
+        // ---- deferred building (the preload at launch)
+
+        /// While on, Build() with a key no longer computes on the main thread: the sculpture is computed on a worker,
+        /// several at once (one per spare core), and an empty object comes back at once; the mesh reaches the cache when
+        /// PumpDeferred makes it. Only for throwaway builds whose mesh nobody reads (the preload's).
+        public static bool Deferred;
+        static readonly List<(Sdf sdf, System.Threading.Tasks.Task<Raw> task, string name, string key)> deferredJobs =
+            new List<(Sdf, System.Threading.Tasks.Task<Raw>, string, string)>();
+        static System.Threading.SemaphoreSlim slots;
+        public static int DeferredLeft => deferredJobs.Count;
+
+        void Defer(string name, string key)
+        {
+            lock (queueLock)
+            {
+                if (inFlight.ContainsKey(key)) return;                   // already on its way
+                if (slots == null) slots = new System.Threading.SemaphoreSlim(Mathf.Max(1, SystemInfo.processorCount - 1));
+                var snap = new Sdf(this);
+                var task = System.Threading.Tasks.Task.Run(() =>
+                {
+                    slots.Wait();
+                    try { return snap.Compute(); }
+                    finally { slots.Release(); }
+                });
+                inFlight[key] = task;
+                deferredJobs.Add((snap, task, name, key));
+            }
+        }
+
+        /// Makes the meshes of the deferred sculptures that are done, for at most `budget` seconds.
+        public static void PumpDeferred(float budget)
+        {
+            float t0 = Time.realtimeSinceStartup;
+            for (int i = 0; i < deferredJobs.Count;)
+            {
+                var j = deferredJobs[i];
+                if (!j.task.IsCompleted) { i++; continue; }
+                deferredJobs.RemoveAt(i);
+                FinishDeferred(j);
+                if (Time.realtimeSinceStartup - t0 > budget) return;
+            }
+        }
+
+        static void FinishDeferred((Sdf sdf, System.Threading.Tasks.Task<Raw> task, string name, string key) j)
+        {
+            lock (queueLock) inFlight.Remove(j.key);
+            if (j.task.IsFaulted) { Debug.LogException(j.task.Exception); return; }
+            if (Cached(j.key)) return;
+            var mesh = j.sdf.ToMesh(j.task.Result, out var materials);
+            mesh.name = j.name;
+            cache[j.key] = (mesh, materials);
+        }
+
+        /// Are background builds (BuildAsync) still being computed?
+        public static bool PendingComputing => pending.Exists(a => a && !a.Ready);
+
         static readonly Dictionary<string, System.Threading.Tasks.Task<Raw>> inFlight = new Dictionary<string, System.Threading.Tasks.Task<Raw>>();
         static readonly object queueLock = new object();
         static System.Threading.Tasks.Task queue = System.Threading.Tasks.Task.CompletedTask;
@@ -370,6 +430,8 @@ namespace MarsBloom
                 sdf = s; task = t; meshName = n; key = k; done = d;
                 pending.Add(this);
             }
+
+            public bool Ready => task == null || task.IsCompleted;
 
             void Update() => Finish(false);
 

@@ -44,13 +44,6 @@ namespace MarsBloom
             s.Cyl(Toy.White, new Vector3(-0.38f, 0.75f, 0.12f), 0.32f, 1.1f, 0.1f, default, 0.04f);
             s.Rod(Toy.Steel, new Vector3(0.32f, 0.35f, 0.1f), new Vector3(-0.15f, 0.35f, 0.15f), 0.07f, 0.07f, 0.03f);
             s.Box(Toy.White, new Vector3(-0.38f, 1.05f, -0.42f), new Vector3(0.7f, 0.34f, 0.34f), 0.05f, new Vector3(-30f, 0f, 0f), 0.04f);
-            // the chimney: out of the tank's top, back to the hull, then straight up it to the upper water tank
-            s.Rod(Toy.Steel, new Vector3(-0.38f, 1.25f, 0.2f), new Vector3(-0.38f, 1.65f, 0.92f), 0.1f, 0.1f, 0.05f);
-            s.Rod(Toy.Steel, new Vector3(-0.38f, 1.65f, 0.92f), new Vector3(-0.38f, 5.7f, 0.92f), 0.1f, 0.1f, 0.05f);
-            for (float y = 2.2f; y < 5.6f; y += 1.1f)                                    // its brackets on the hull
-                s.Box(Toy.Dark, new Vector3(-0.38f, y, 1.08f), new Vector3(0.3f, 0.08f, 0.3f), 0.02f, default, 0.02f);
-            s.Ellipsoid(Toy.White, new Vector3(-0.38f, 6.15f, 0.8f), new Vector3(0.5f, 0.55f, 0.45f), default, 0.08f);
-            s.Rod(Toy.Steel, new Vector3(-0.38f, 6.15f, 0.95f), new Vector3(-0.38f, 6.15f, 1.35f), 0.12f, 0.12f, 0.03f);
             // cuts: the hopper hollowed out, the dent in the tank
             s.CutRod(new Vector3(0.32f, 0.9f, -0.05f), new Vector3(0.32f, 1.52f, -0.05f), 0.11f, 0.45f, 0f, Toy.Dark);
             s.CutBall(new Vector3(-0.66f, 0.6f, -0.12f), 0.08f, 0.04f, Toy.Shade);
@@ -65,18 +58,20 @@ namespace MarsBloom
             s.PaintCyl(frost, new Vector3(0.32f, 1.43f, -0.05f), 0.56f, 0.06f);
             s.PaintCyl(blue, new Vector3(-0.38f, 0.55f, 0.12f), 0.4f, 0.09f);
             s.PaintCyl(Toy.Orange, new Vector3(-0.38f, 1.12f, 0.12f), 0.4f, 0.06f);
-            s.PaintBox(blue, new Vector3(-0.38f, 6.15f, 0.8f), new Vector3(1.2f, 0.12f, 1.2f));
-            s.BuildAsync("Sdf_WaterStation", t, "water_station_v2");
+            s.BuildAsync("Sdf_WaterStation", t, "water_station_v3");
+            BuildChimney(t, blue, frost);
 
             // the two buttons, each its own object to press, its name written over it
             ws.MakeButton(t, new Vector3(-0.55f, 1.19f, -0.52f), ErgolsCol, true);
             ws.MakeButton(t, new Vector3(-0.21f, 1.19f, -0.52f), H2OCol, false);
             // the little lights running up the chimney
             if (!lampOn) { lampOn = Art.Emissive(new Color(0.5f, 0.8f, 1f), new Color(0.8f, 1.8f, 3.2f)); lampOff = Art.Lit(new Color(0.18f, 0.2f, 0.24f), 0.6f); }
-            ws.flowLamps = new Renderer[8];
+            float[] lampY = { 2.35f, 2.62f, 3.15f, 3.72f, 4.38f, 4.98f, 5.48f };       // (clear of the clamps and flanges)
+            ws.flowLamps = new Renderer[lampY.Length];
             for (int i = 0; i < ws.flowLamps.Length; i++)
             {
-                var l = Art.Prim(PrimitiveType.Cube, "FlowLamp", t, lampOff, new Vector3(-0.38f, 1.9f + i * 0.48f, 0.81f), new Vector3(0.06f, 0.1f, 0.03f), false);
+                var l = Art.Prim(PrimitiveType.Cube, "FlowLamp", t, lampOff, Pipe(lampY[i]) + WallN * 0.104f, new Vector3(0.06f, 0.1f, 0.03f), false,
+                    Quaternion.Euler(0f, WallYaw, 0f));
                 Art.NoShadows(l);
                 ws.flowLamps[i] = l.GetComponent<Renderer>();
             }
@@ -84,6 +79,52 @@ namespace MarsBloom
             col.center = new Vector3(0f, 0.7f, 0.05f);
             col.size = new Vector3(1.5f, 1.4f, 1.0f);
             return ws;
+        }
+
+        // ---- the chimney (station frame). The hull's wall behind the station is one flat panel slanted 37.5° to the
+        // station's back (the lander's 24-sided ring): everything that touches it is set on that plane.
+        static readonly Vector3 WallN = new Vector3(-0.6088f, 0f, -0.7934f);       // the panel's outward normal
+        static readonly Vector3 WallT = new Vector3(0.7934f, 0f, -0.6088f);        // along the panel, horizontally
+        const float WallYaw = 37.5f;
+        static Vector3 OnWall(float y) => new Vector3(-0.30f, y, 1.501f);          // the hull's skin, right behind the pipe
+        static Vector3 Pipe(float y) => OnWall(y) + WallN * 0.17f;                  // the riser, 7 cm off the hull
+        static readonly Vector3 TankC = OnWall(6.15f) + WallN * 0.44f;              // the upper water tank, against the hull
+
+        /// The chimney that carries the water up to the lander's upper tank: out of the station tank's top in one smooth
+        /// bend, then a riser in three sections bolted at bronze flanges, held to the hull by three clamps (a collar
+        /// round the pipe, an arm, a plate bolted flat on the panel), up into the upper tank: a round tank resting in a
+        /// cradle plate on the hull, two steel hoops anchoring it, its outlet going into the hull through a flange.
+        /// Story detail: frost on the bend, where the cold water first turns up.
+        static void BuildChimney(Transform t, Material blue, Material frost)
+        {
+            var s = new Sdf(0.018f);
+            // the bend out of the station tank, then the riser
+            var bend = Toy.Curve(new Vector3(-0.38f, 1.2f, 0.12f), new Vector3(-0.38f, 1.78f, 0.14f),
+                                 Pipe(1.6f), Pipe(2.12f), 14);
+            s.Path(Toy.Steel, bend, 0.1f, 0.1f, 0.03f);
+            s.Rod(Toy.Steel, Pipe(2.1f), Pipe(5.82f), 0.1f, 0.1f, 0.02f);
+            foreach (float fy in new[] { 2.12f, 3.45f, 4.75f, 5.64f })                 // the flanges where the sections join
+                s.Torus(Toy.Bronze, Pipe(fy), 0.124f, 0.027f, default, 0.012f);
+            // the clamps: collar, arm into the hull, plate bolted on the panel
+            foreach (float cy in new[] { 2.85f, 4.1f, 5.3f })
+            {
+                s.Torus(Toy.Shade, Pipe(cy), 0.117f, 0.028f, default, 0.01f);
+                s.Rod(Toy.Shade, Pipe(cy) - WallN * 0.11f, OnWall(cy) - WallN * 0.02f, 0.03f, 0.034f, 0.02f);
+                s.Box(Toy.Shade, OnWall(cy) + WallN * 0.012f, new Vector3(0.17f, 0.13f, 0.03f), 0.008f, new Vector3(0f, WallYaw, 0f), 0.015f);
+                for (int b = -1; b <= 1; b += 2)
+                    s.Ball(Toy.Steel, OnWall(cy) + WallN * 0.03f + WallT * (b * 0.058f), 0.017f, 0.004f);
+            }
+            // the upper tank in its cradle, anchored by two hoops, its outlet into the hull
+            s.Box(Toy.Shade, OnWall(6.15f) + WallN * 0.015f, new Vector3(0.64f, 0.96f, 0.03f), 0.02f, new Vector3(0f, WallYaw, 0f), 0.02f);
+            s.Ellipsoid(Toy.White, TankC, new Vector3(0.46f, 0.55f, 0.46f), new Vector3(0f, WallYaw, 0f), 0.05f);
+            foreach (float hy in new[] { -0.22f, 0.22f })
+                s.Torus(Toy.Steel, TankC + new Vector3(0f, hy, 0f), 0.43f, 0.024f, default, 0.01f);
+            s.Rod(Toy.Steel, TankC + new Vector3(0f, 0.12f, 0f), OnWall(6.27f) - WallN * 0.08f, 0.07f, 0.07f, 0.03f);
+            s.Torus(Toy.Bronze, OnWall(6.27f) + WallN * 0.02f, 0.1f, 0.026f, new Vector3(90f, WallYaw, 0f), 0.012f);
+            // paints: the tank's blue band (water), frost on the bend
+            s.PaintCyl(blue, TankC, 0.6f, 0.12f);
+            s.PaintBall(frost, bend[bend.Count / 2] + new Vector3(0f, 0.06f, 0f), 0.085f);
+            s.BuildAsync("Sdf_WaterChimney", t, "water_chimney_v1");
         }
 
         void MakeButton(Transform t, Vector3 at, Color c, bool ergols)
@@ -156,7 +197,7 @@ namespace MarsBloom
             float w = Mathf.Min(Batch, g.Data.water);
             if (w < 0.5f) { Sfx.Play(Sfx.Zap, 0.3f); g.Notify((L.En ? "No water left in the reserves: pour ice into the hopper." : "Plus d'eau dans les réserves : verse de la glace dans la trémie."), UI.Orange); return; }
             flow = 1.5f;
-            Vector3 top = transform.TransformPoint(new Vector3(-0.38f, 6.4f, 0.8f));
+            Vector3 top = transform.TransformPoint(TankC + new Vector3(0f, 0.62f, 0f));
             if (ergols)
             {
                 float before = g.Data.hydrogen;

@@ -50,7 +50,11 @@ namespace MarsBloom
             plantPrewarm = Toy.PrewarmBubblePlants();       // the fifteen bubble plants, sculpted meanwhile in the background
             step?.Invoke(0f, L.T("Relevé du terrain", "Surveying the terrain"));
             yield return null;
-            BuildTerrain();
+            // the heights are pure maths: computed on worker threads, the loading screen moving meanwhile
+            PlanCraters();
+            var heights = System.Threading.Tasks.Task.Run(() => ComputeHeights(true));
+            while (!heights.IsCompleted) yield return null;
+            FinishTerrain(heights.Status == System.Threading.Tasks.TaskStatus.RanToCompletion ? heights.Result : ComputeHeights(false));
             ShipPos = Ground(Center.x, Center.z);
             SpawnPos = ShipPos + new Vector3(0f, 0.2f, -14f);
             step?.Invoke(0.4f, L.T("Atterrissage du vaisseau", "Landing the lander"));
@@ -58,11 +62,14 @@ namespace MarsBloom
             Ship.Build(ShipPos, Root);
             step?.Invoke(0.55f, L.T("Pose des rochers", "Placing the rocks"));
             yield return null;
-            BuildRocks();
+            var rocks = BuildRocks();
+            while (rocks.MoveNext()) yield return null;
             step?.Invoke(0.7f, L.T("Végétation et décor", "Vegetation and scenery"));
             yield return null;
             BuildVegetation();
-            BuildDecor();
+            var decor = BuildDecor();
+            while (decor.MoveNext()) yield return null;
+            if (RockSkirt != null) PaintTerrain(Terrain.terrainData, paintedGreen);     // the gravel round the rocks' feet
             step?.Invoke(0.85f, L.T("Épaves et cristaux", "Wrecks and crystals"));
             yield return null;
             BuildWrecksAndCrystals();
@@ -74,23 +81,41 @@ namespace MarsBloom
 
         ModelLibrary Lib => ModelLibrary.Current;
 
-        /// Scanned boulders and petrified trunks from the model library (no camp round the lander).
-        void BuildDecor()
+        /// Scanned boulders and petrified trunks from the model library (no camp round the lander). Each boulder sits
+        /// in the ground rather than on it: sunk deeper on one side, a few chips of the same stone half buried round
+        /// its foot, and the gravel of the slopes' texture creeping out from under it into the dust.
+        IEnumerator BuildDecor()
         {
             var lib = Lib;
-            if (!lib) return;
+            if (!lib) yield break;
             var parent = new GameObject("Decor").transform;
             parent.SetParent(Root);
+            var feet = new System.Random(4242);        // (its own dice: the map's layout stays the same as before)
+            float FR(float a, float b) => a + (float)feet.NextDouble() * (b - a);
+            float slice = Time.realtimeSinceStartup;
 
             for (int i = 0; lib.rocks.Count > 0 && i < 95; i++)
             {
                 float a = R(0f, Mathf.PI * 2f), d = R(35f, 420f);
                 float x = Center.x + Mathf.Cos(a) * d, z = Center.z + Mathf.Sin(a) * d;
                 float size = Mathf.Lerp(1.2f, 9f, Mathf.Pow((float)rng.NextDouble(), 2.2f));
-                var rock = ModelFit.Spawn(lib.rocks[rng.Next(lib.rocks.Count)], parent, size, false,
-                    Quaternion.Euler(R(-6f, 6f), 0f, R(-6f, 6f)), 0.012f, true, true);
-                if (!SeatOnSlope(rock, x, z, size, R(0f, 360f), 0.12f)) { Object.Destroy(rock.gameObject); continue; }
+                var model = lib.rocks[rng.Next(lib.rocks.Count)];
+                var rock = ModelFit.Spawn(model, parent, size, false, Quaternion.Euler(R(-6f, 6f), 0f, R(-6f, 6f)), 0.012f, true, true);
+                if (!SeatOnSlope(rock, x, z, size, R(0f, 360f), FR(0.15f, 0.26f))) { Object.Destroy(rock.gameObject); continue; }
                 ModelFit.AddBoxCollider(rock, 0.7f);                 // every rock is solid now (exact mesh collision)
+                StampSkirt(x, z, size * 0.75f, 0.8f);
+                // chips of the same stone round its foot, half buried
+                int chips = size < 2.2f ? 0 : Mathf.Min(6, 1 + Mathf.RoundToInt(size * 0.55f));
+                for (int k = 0; k < chips; k++)
+                {
+                    float pa = FR(0f, Mathf.PI * 2f), pd = size * FR(0.45f, 0.85f);
+                    float px = x + Mathf.Cos(pa) * pd, pz = z + Mathf.Sin(pa) * pd;
+                    float ps = size * FR(0.05f, 0.13f);
+                    var chip = ModelFit.Spawn(model, parent, ps, false, Quaternion.Euler(FR(0f, 360f), FR(0f, 360f), FR(0f, 360f)), 0.012f, true, true);
+                    if (!SeatOnSlope(chip, px, pz, ps, FR(0f, 360f), 0.35f, 0.9f, 0.3f)) { Object.Destroy(chip.gameObject); continue; }
+                    if (ps < 0.45f) foreach (var r in chip.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                if (Time.realtimeSinceStartup - slice > 0.03f) { yield return null; slice = Time.realtimeSinceStartup; }
             }
 
             for (int i = 0; lib.petrified.Count > 0 && i < 20; i++)
@@ -154,7 +179,10 @@ namespace MarsBloom
             return h;
         }
 
-        void BuildTerrain()
+        void BuildTerrain() { PlanCraters(); FinishTerrain(ComputeHeights(false)); }
+
+        /// The craters: their places and sizes come from the seed (main thread, always in the same order).
+        void PlanCraters()
         {
             craters.Add(new Crater { c = LakeCenter, r = LakeRadius, depth = 28f });
             Vector2 mid = new Vector2(Center.x, Center.z);
@@ -184,14 +212,21 @@ namespace MarsBloom
                 }
             }
 
-            const int res = 513;
-            var td = new TerrainData { heightmapResolution = res };
-            td.size = new Vector3(Size, Height, Size);
+        }
+
+        const int HeightRes = 513;
+
+        /// The heightmap, normalised 0..1 (pure maths on the craters and the noise): its rows computed in parallel on
+        /// worker threads at load (`parallel`), or one after another.
+        float[,] ComputeHeights(bool parallel)
+        {
+            const int res = HeightRes;
             var h = new float[res, res];
             float flatH = -1f;
             Vector2 center = new Vector2(Center.x, Center.z);
 
-            for (int iz = 0; iz < res; iz++)
+            System.Action<int> row = iz =>
+            {
             for (int ix = 0; ix < res; ix++)
             {
                 float wx = ix / (res - 1f) * Size, wz = iz / (res - 1f) * Size;
@@ -227,6 +262,9 @@ namespace MarsBloom
                 m += Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.7f, 1f, edge)) * 60f * (0.6f + 0.8f * Mathf.PerlinNoise(wx * 0.01f, wz * 0.01f));
                 h[iz, ix] = m;
             }
+            };
+            if (parallel) System.Threading.Tasks.Parallel.For(0, res, row);
+            else for (int iz = 0; iz < res; iz++) row(iz);
 
             // flatten the landing zone and the sanctuary plaza
             int ci = (res - 1) / 2;
@@ -244,6 +282,14 @@ namespace MarsBloom
                 float v = Mathf.Lerp(h[iz, ix], sanctH, ks);
                 h[iz, ix] = Mathf.Clamp01(Mathf.Lerp(v, flatH, k) / Height);
             }
+            return h;
+        }
+
+        /// The Terrain from its heights: texture layers, splatmap masks, the object (Unity: main thread).
+        void FinishTerrain(float[,] h)
+        {
+            var td = new TerrainData { heightmapResolution = HeightRes };
+            td.size = new Vector3(Size, Height, Size);
             td.SetHeights(0, 0, h);
 
             // texture layers: 0 dust, 1 rock, 2 green (painted later), 3 cliff (steep slopes), 4 the crater's ice
@@ -284,6 +330,7 @@ namespace MarsBloom
         /// Repaints the splatmap; `green` 0..1 spreads vegetation over gentle slopes.
         public void PaintTerrain(TerrainData td, float green)
         {
+            paintedGreen = green;
             var map = new float[AlphaRes, AlphaRes, 5];
             for (int y = 0; y < AlphaRes; y++)
             for (int x = 0; x < AlphaRes; x++)
@@ -291,6 +338,7 @@ namespace MarsBloom
                 float steep = Steepness[y, x];
                 float rock = Mathf.InverseLerp(18f, 34f, steep);
                 rock = Mathf.Max(rock, Mathf.InverseLerp(0.62f, 0.75f, GreenNoise[y, x]) * 0.6f);
+                if (RockSkirt != null) rock = Mathf.Max(rock, RockSkirt[y, x]);
                 float g = Mathf.Clamp01((green * 1.6f - GreenNoise[y, x]) * 3f) * (1f - rock);
                 float dust = Mathf.Max(0f, 1f - rock - g);
                 // slopes: two rock textures mixed over large patches (no visible tiling), the layered cliff
@@ -368,8 +416,9 @@ namespace MarsBloom
             // (the brown rocks with green crystals were removed from the map at the user's request)
         }
 
-        void BuildRocks()
+        IEnumerator BuildRocks()
         {
+            float slice = Time.realtimeSinceStartup;
             var parent = new GameObject("Rocks").transform;
             parent.SetParent(Root);
             var mats = new[]
@@ -397,7 +446,32 @@ namespace MarsBloom
                 if (!SeatOnSlope(rock.transform, x, z, s, R(0f, 360f), 0.15f)) { Object.Destroy(rock); continue; }
                 rock.transform.localScale = new Vector3(s * R(0.8f, 1.3f), s, s * R(0.8f, 1.3f));
                 if (s < 0.6f) rock.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                if (s > 0.9f) StampSkirt(x, z, s * 0.8f, 0.5f);
+                if (Time.realtimeSinceStartup - slice > 0.03f) { yield return null; slice = Time.realtimeSinceStartup; }
             }
+        }
+
+        /// The gravel round the rocks' feet (0..1 per splatmap texel), worked into the slopes' rock texture by
+        /// PaintTerrain, so the rocks sit in the ground instead of on it.
+        float[,] RockSkirt;
+        float paintedGreen;
+
+        /// Gravel round a rock: a ragged patch of the rocky texture creeping out from under it into the dust.
+        void StampSkirt(float x, float z, float radius, float strength)
+        {
+            if (RockSkirt == null) RockSkirt = new float[AlphaRes, AlphaRes];
+            float texel = Size / (AlphaRes - 1f), reach = radius * 1.8f;
+            int x0 = Mathf.Max(0, (int)((x - reach) / texel)), x1 = Mathf.Min(AlphaRes - 1, (int)((x + reach) / texel) + 1);
+            int z0 = Mathf.Max(0, (int)((z - reach) / texel)), z1 = Mathf.Min(AlphaRes - 1, (int)((z + reach) / texel) + 1);
+            for (int iy = z0; iy <= z1; iy++)
+                for (int ix = x0; ix <= x1; ix++)
+                {
+                    float wx = ix * texel, wz = iy * texel;
+                    float d = Mathf.Sqrt((wx - x) * (wx - x) + (wz - z) * (wz - z)) / Mathf.Max(0.1f, radius);
+                    float ragged = (Mathf.PerlinNoise(wx * 0.35f + 11f, wz * 0.35f - 7f) - 0.5f) * 0.9f;
+                    float w = strength * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.8f, d + ragged)));
+                    if (w > RockSkirt[iy, ix]) RockSkirt[iy, ix] = w;
+                }
         }
 
         // ---------------------------------------------------------- the ice crater

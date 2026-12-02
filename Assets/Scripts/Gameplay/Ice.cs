@@ -207,10 +207,10 @@ namespace MarsBloom
         void Start()
         {
             parent = new GameObject("IceRocks").transform;
-            for (int i = 0; i < 14; i++) SpawnCluster(world.ShipPos, 60f, 340f);
+            for (int i = 0; i < 20; i++) SpawnCluster(world.ShipPos, 60f, 340f);
             // a few right next to the camp so the player discovers mining early - at least one within reach of
             // the start (the commander may not go farther than 50 m from the lander before the first ergols)
-            for (int i = 0; i < 2; i++) SpawnCluster(world.ShipPos, 22f, 40f, 1);
+            for (int i = 0; i < 3; i++) SpawnCluster(world.ShipPos, 22f, 40f, 1);
             EnsureIceNearShip();
             // the ice crater: its bare slopes (one stand-in for the terrain's ice), boulders of ice here and there
             var ci = new GameObject("CraterIce");

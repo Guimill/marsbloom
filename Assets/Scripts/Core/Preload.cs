@@ -71,20 +71,37 @@ namespace MarsBloom
                 jobs.Add((caps, () => { Toy.Capsule(vv, holder); n++; }));
             }
 
+            // the sculptures go to the processor's cores (Sdf.Deferred): the loop only hands them out, quickly
             float last = Time.realtimeSinceStartup;
-            for (int i = 0; i < jobs.Count; i++)
+            Sdf.Deferred = true;
+            try
             {
-                jobs[i].run();
-                if (Time.realtimeSinceStartup - last > 0.05f && i + 1 < jobs.Count)
+                for (int i = 0; i < jobs.Count; i++)
                 {
-                    step?.Invoke((i + 1f) / (jobs.Count + 1f), jobs[i + 1].what);
-                    yield return null;
-                    last = Time.realtimeSinceStartup;
+                    jobs[i].run();
+                    if (Time.realtimeSinceStartup - last > 0.02f && i + 1 < jobs.Count)
+                    {
+                        step?.Invoke(0.1f * (i + 1f) / jobs.Count, jobs[i + 1].what);
+                        Sdf.Deferred = false;            // (other code may build for real during the frame)
+                        yield return null;
+                        Sdf.Deferred = true;
+                        last = Time.realtimeSinceStartup;
+                    }
                 }
             }
-            step?.Invoke(jobs.Count / (jobs.Count + 1f), L.T("Finitions des sculptures", "Finishing the sculptures"));
-            yield return null;
-            Sdf.FinishPending();       // the big sculptures computed meanwhile in the background (trees, turbine)
+            finally { Sdf.Deferred = false; }
+            // then the meshes are made as the cores finish them, a few milliseconds a frame
+            int total = Mathf.Max(1, Sdf.DeferredLeft);
+            string finishing = L.T("Sculpture des modèles", "Sculpting the models");
+            while (Sdf.DeferredLeft > 0)
+            {
+                Sdf.PumpDeferred(0.012f);
+                step?.Invoke(0.1f + 0.85f * (1f - Sdf.DeferredLeft / (float)total), finishing);
+                yield return null;
+            }
+            step?.Invoke(0.96f, L.T("Finitions des sculptures", "Finishing the sculptures"));
+            while (Sdf.PendingComputing) yield return null;          // the big ones (trees, turbine) on their worker
+            Sdf.FinishPending();
             foreach (var def in GameDB.Items)
                 if (def.kind == ItemKind.Placeable && !def.hidden) CapsuleDrop.SizeFor(def);
             Object.Destroy(holder.gameObject);
