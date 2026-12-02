@@ -319,9 +319,16 @@ namespace MarsBloom
             // the bare ice of the crater's slopes: the ground itself is the ice lens
             if (hitSomething && !ice && hit.collider is TerrainCollider && World.I && World.I.Builder.IceAt(hit.point) > 0.45f) ice = IceRock.CraterIce;
             if (ice && !ice.nitrate) AimIceAt = Time.time;
+            // a buried find (flagged) or a meteorite: dug with this same tool
+            DigSite site = hitSomething && !ice ? hit.collider.GetComponentInParent<DigSite>() : null;
+            if (site && site.IsDone) site = null;
             PlacementHint = ice ? (L.En ? $"{ice.Label}   ·   [hold left click] {(laser ? (ice.nitrate ? "break up with the laser" : "melt with the laser") + " " + LaserNames[Mathf.Clamp(lvl, 1, 5)] : "mine")}" : $"{ice.Label}   ·   [clic gauche maintenu] {(laser ? (ice.nitrate ? "désagréger au laser" : "faire fondre au laser") + " " + LaserNames[Mathf.Clamp(lvl, 1, 5)] : "piocher")}")
                                 : laser ? (L.En ? "Aim at an ice block (blue-grey) or a nitrate block (yellow-green) (reach " : "Vise un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) (portée ") + range.ToString("0") + " m)" : (L.En ? "Walk up to an ice block (blue-grey) or a nitrate block (yellow-green) and mine it" : "Approche-toi d'un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) et pioche");
 
+            if (site)
+                PlacementHint = site.Label + L.T($"   ·   [clic gauche maintenu] {(laser ? "creuser au laser" : "creuser à la pioche")}",
+                                                 $"   ·   [hold left click] {(laser ? "dig with the laser" : "dig with the pick")}")
+                                + (site.Progress > 0f ? $"  {site.Progress * 100f:0} %" : "");
             if (ice && !ice.nitrate && Game.I.CarryRoom <= 0f)
                 PlacementHint = UI.Col((L.En ? $"Mining tank full ({Game.I.CarryCapacity:0} L): empty it into the lander's hopper or a propellant tank" : $"Cuve de minage pleine ({Game.I.CarryCapacity:0} L) : vide-la à la trémie du vaisseau ou à un réservoir d'ergols"), UI.Orange);
             bool use = Input.GetMouseButton(0) || DevHoldFire;
@@ -397,6 +404,17 @@ namespace MarsBloom
                 Juice.HitStop(0.05f);
                 Collect(ice, 2.5f * SwingTime * 1.2f, p);
             }
+            else if (hit.collider && hit.collider.GetComponentInParent<DigSite>() is DigSite site && !site.IsDone)
+            {
+                // a buried find: each blow digs it out a little more (a spray of red soil, chips of the find's colour)
+                site.Excavate(SwingTime * 1.1f);
+                Juice.Dust(p, n, new Color(0.72f, 0.45f, 0.32f, 0.6f), 6, 1.1f);
+                Juice.Debris(p, n, new Color(0.42f, 0.23f, 0.15f), 7, 3f);
+                Sfx.Play(Sfx.Dig, 0.7f, 0.2f);
+                Sfx.Play(Sfx.Thud, 0.3f, 0.2f);
+                Juice.Shake(0.045f, 0.14f);
+                Juice.HitStop(0.03f);
+            }
             else
             {
                 // bare rock or ground: sparks and a puff of red dust, nothing to collect
@@ -442,6 +460,14 @@ namespace MarsBloom
                 Juice.Flash(end + hit.normal * 0.25f, new Color(lc.r / 6f, lc.g / 6f, lc.b / 6f), 3f * (1f + 0.3f * Mathf.Max(0, lvl - 1)), 0.06f);
                 if (Random.value < Time.deltaTime * 25f) Juice.Embers(end, hit.normal, 2);
                 if (Random.value < Time.deltaTime * 6f) Juice.Sparks(end, hit.normal, 5, 3.5f);
+            }
+            if (hitSomething && !ice && hit.collider.GetComponentInParent<DigSite>() is DigSite site && !site.IsDone)
+            {
+                // a buried find: the beam melts the soil off it (faster with the bigger lasers)
+                site.Excavate(Time.deltaTime * (1f + 0.3f * Mathf.Max(0, lvl - 1)));
+                if (Random.value < Time.deltaTime * 8f) Juice.Dust(hit.point, hit.normal, new Color(0.72f, 0.45f, 0.32f, 0.6f), 2, 1f);
+                if (Random.value < Time.deltaTime * 5f) Juice.Debris(hit.point, hit.normal, new Color(0.42f, 0.23f, 0.15f), 3, 2.5f);
+                if (Random.value < Time.deltaTime * 4f) Sfx.Play(Sfx.Dig, 0.4f, 0.3f);
             }
             if (!ice) return;
 

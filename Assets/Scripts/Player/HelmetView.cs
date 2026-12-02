@@ -40,6 +40,11 @@ namespace MarsBloom
         const float Hold = 2f;
         static float dustPending, dustFed = -99f, soapPending, soapFed = -99f;
         float dust, cond, condTarget, condTimer, condFed = -99f, soap;
+        // how long one has stayed in a machine's vapour (0..1, minutes): it shapes the frost and the mist, a hint at
+        // first, then thicker, up to a visor iced (or misted) over after a long stay right at a steaming machine
+        float vapourExp;
+        // sustained hard breathing (sprint, jetpack, emergency): the breath mist grows with it
+        float breathStrain;
         // breathing: each breath out fogs the bottom of the visor, then it evaporates
         RawImage breathImg;
         System.Threading.Tasks.Task<Color[]> breathJob, condJob;
@@ -121,7 +126,7 @@ namespace MarsBloom
             rt.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
             chips.Add((img, Time.time, Random.Range(2.5f, 5f)));
             Sfx.Play(Sfx.Clink, Random.Range(0.07f, 0.18f), 0.45f);
-            dustPending = Mathf.Min(1f, dustPending + 0.01f);
+            dustPending = Mathf.Min(0.25f, dustPending + 0.01f);
             dustFed = Time.time;
         }
 
@@ -229,7 +234,7 @@ namespace MarsBloom
         /// A soap bubble burst on the visor.
         public static void Splash(float amount = 0.3f)
         {
-            soapPending = Mathf.Min(0.8f, soapPending + amount);
+            soapPending = Mathf.Min(0.5f, soapPending + amount * 0.5f);
             soapFed = Time.time;
         }
         readonly List<(Image img, float along, float size, Color color)> flare = new List<(Image, float, float, Color)>();
@@ -243,7 +248,7 @@ namespace MarsBloom
             if (!cam) return;
             float d = Vector3.Distance(cam.transform.position, pos);
             if (d > 4.5f) return;
-            dustPending = Mathf.Min(1f, dustPending + count * 0.02f * (1f - d / 4.5f));
+            dustPending = Mathf.Min(0.25f, dustPending + count * 0.008f * (1f - d / 4.5f));
             dustFed = Time.time;
         }
 
@@ -427,25 +432,26 @@ namespace MarsBloom
             var cam = Settings.GameCamera ? Settings.GameCamera : Camera.main;
             bool inside = ShipInterior.I && ShipInterior.I.Inside;
 
-            // dust grains: kicked up by digging, constant in the storm. They settle slowly (up to a ceiling: the view
-            // is never lost), stay 2 s after the last kick, then slide off quickly.
-            const float DustMax = 0.6f;
-            float settle = Mathf.Min(dustPending, dt * 0.06f);
+            // dust grains: kicked up by digging and mining, constant in the storm. They gather slowly: a few blows
+            // leave a few grains, a long session at the rock face slowly covers the glass (the look grows faster than
+            // the amount: a hint, then a veil, then the climax). They stay 2 s after the last kick, then slide off.
+            const float DustMax = 0.8f;
+            float settle = Mathf.Min(dustPending, dt * 0.02f);
             dustPending -= settle;
-            dust = Mathf.Min(DustMax, dust + settle);
-            float stormFloor = DustFog.Murk * 0.45f;
-            if (stormFloor > dust) { dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.04f); dustFed = Time.time; }
-            if (Time.time - dustFed > Hold && dustPending <= 0f) { dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.15f); dustPending = 0f; }
+            dust = Mathf.Min(1f, dust + settle);
+            float stormFloor = DustFog.Murk * 0.6f;
+            if (stormFloor > dust) { dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.015f); dustFed = Time.time; }
+            if (Time.time - dustFed > Hold) { dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.15f); dustPending = 0f; }
             // at the wheel of the rover the wind of the drive sweeps the visor clean
             if (LunarRover.Driving && dust > stormFloor) dust = Mathf.MoveTowards(dust, stormFloor, dt * 0.25f);
             dustImg.enabled = on && dust > 0.01f && dustImg.texture;
-            dustImg.color = new Color(1f, 1f, 1f, dust * Settings.VisorFx);
+            dustImg.color = new Color(1f, 1f, 1f, DustMax * Mathf.Pow(dust, 1.5f) * Settings.VisorFx);
             dustImg.uvRect = new Rect(0f, -Time.time * 0.003f * (0.3f + DustFog.Murk), 1f, 0.5625f);   // square tile on a 16:9 screen
 
-            // soap film from a burst bubble: spreads quickly, holds, then drips away
-            float sp = Mathf.Min(soapPending, dt * 0.5f);
+            // soap film from burst bubbles: spreads slowly, thicker with each one, holds, then drips away
+            float sp = Mathf.Min(soapPending, dt * 0.12f);
             soapPending -= sp;
-            soap = Mathf.Min(0.3f, soap + sp);
+            soap = Mathf.Min(0.45f, soap + sp);
             if (Time.time - soapFed > Hold && soapPending <= 0f) soap = Mathf.MoveTowards(soap, 0f, dt * 0.07f);
             soapImg.enabled = on && soap > 0.01f && soapImg.texture;
             soapImg.color = new Color(1f, 1f, 1f, soap);
@@ -471,12 +477,17 @@ namespace MarsBloom
                 }
                 if (inside) condTarget *= 0.3f;
             }
+            // staying in the vapour: the exposure climbs over minutes (faster at a very steamy machine), and falls
+            // back when one walks away. A short visit leaves a hint; a long one, right at it, ices the glass over.
+            if (condTarget > 0.05f) vapourExp = Mathf.Min(1f, vapourExp + dt * (0.3f + 0.7f * condTarget) / 100f);
+            else vapourExp = Mathf.Max(0f, vapourExp - dt / 45f);
+            float vapour = Mathf.Clamp01(condTarget * (0.4f + 2.6f * Mathf.Pow(vapourExp, 1.5f)));
             // below freezing the vapour turns to frost on the visor (VisorIce); the mist is only for a warm Mars
             float frosty = Frostiness;
-            if (ice) ice.Tick(on && !UI.Blocking, dt, condTarget, frosty, cam, inside);
-            float mistTarget = condTarget * (1f - frosty);
-            const float CondMax = 0.42f;
-            if (mistTarget * CondMax > cond) { cond = Mathf.MoveTowards(cond, mistTarget * CondMax, dt * 0.05f); condFed = Time.time; }
+            if (ice) ice.Tick(on && !UI.Blocking, dt, vapour, frosty, cam, inside);
+            float mistTarget = vapour * (1f - frosty);
+            const float CondMax = 0.7f;
+            if (mistTarget * CondMax > cond) { cond = Mathf.MoveTowards(cond, mistTarget * CondMax, dt * 0.015f); condFed = Time.time; }
             else if (Time.time - condFed > Hold) cond = Mathf.MoveTowards(cond, mistTarget * CondMax, dt * 0.035f);
             condImg.enabled = on && cond > 0.01f && condImg.texture;
             condImg.color = new Color(1f, 1f, 1f, cond * Settings.VisorFx);
@@ -542,6 +553,8 @@ namespace MarsBloom
             float want = motor.Suffocating ? 1.5f : motor.Jetting ? 2.8f : motor.Sprinting ? 2.6f : 4.5f;
             breathRate = Mathf.MoveTowards(breathRate, want, dt * (want < breathRate ? 1.5f : 0.35f));
             float effort = Mathf.InverseLerp(4.5f, 1.5f, breathRate);
+            // half a minute of hard breathing to fog up fully, a quarter of a minute of calm to settle down
+            breathStrain = effort > 0.3f ? Mathf.Min(1f, breathStrain + dt / 50f) : Mathf.Max(0f, breathStrain - dt / 25f);
             breathClock += dt / breathRate;
             bool nowOut = Mathf.Repeat(breathClock, 1f) > 0.45f;       // in for 45 % of the cycle, then out
             if (nowOut && !exhaling)
@@ -549,7 +562,8 @@ namespace MarsBloom
                 // cold glass fogs more: the Martian air, the night, the cabin (warm) much less
                 float cold = Mathf.InverseLerp(10f, -90f, Game.I.SurfaceTempC);
                 float night = EventDirector.I ? 1f - EventDirector.I.Daylight : 0f;
-                breathPeak = (0.04f + 0.09f * cold + 0.04f * night + 0.08f * effort) * (inside ? 0.2f : 1f) * Random.Range(0.85f, 1.1f);
+                breathPeak = (0.04f + 0.09f * cold + 0.04f * night + 0.08f * effort) * (inside ? 0.2f : 1f) * Random.Range(0.85f, 1.1f)
+                             * (0.35f + 0.65f * breathStrain);
                 Sfx.Play(Sfx.Exhale, Mathf.Lerp(0.05f, 0.26f, effort), 0.06f);
             }
             else if (!nowOut && exhaling) Sfx.Play(Sfx.Inhale, Mathf.Lerp(0.035f, 0.2f, effort), 0.06f);

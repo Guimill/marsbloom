@@ -94,14 +94,15 @@ namespace MarsBloom
             if (!on) { outer.enabled = inner.enabled = false; return; }
             float heat = warm ? 3f : 1f;           // in the cabin it all thaws much faster
 
-            // ---- outside frost: grows towards what the vapour gives, otherwise the heated visor thaws it
-            // right at a steaming machine the whole visor ends up frozen over
-            float target = warm ? 0f : Mathf.Clamp01(vapour * 1.05f) * frostiness * 0.45f;      // a light frost, never a frozen visor
+            // ---- outside frost: grows slowly towards what the vapour gives, otherwise the heated visor thaws it.
+            // `vapour` already carries how long one has stayed there: a light frost at first; after a long stay right
+            // at a steaming machine in the cold, the whole visor ends up frozen over (the climax)
+            float target = warm ? 0f : Mathf.Clamp01(vapour * 1.05f) * frostiness;
             if (target > 0.02f) lastVapour = Time.time;
             if (target > 0.02f && target >= oF - 0.02f)
             {
                 if (oM > 0f) oM = Mathf.Max(0f, oM - 0.1f * dt);          // the thawed part freezes again first
-                else oF = Mathf.MoveTowards(oF, target, 0.04f * dt);
+                else oF = Mathf.MoveTowards(oF, target, 0.015f * dt);
             }
             else if (oF > 0f && Time.time - lastVapour > 1.5f)
             {
@@ -129,7 +130,7 @@ namespace MarsBloom
 
         static void Show(RawImage img, Material mat, float f, float m)
         {
-            f *= Settings.VisorFx * 0.55f;               // options: visor effects intensity (and toned well down)
+            f = Settings.VisorFx * (0.5f * f + 0.4f * f * f);   // options: visor effects intensity; light frost stays light, the climax is thick
             img.enabled = mat && img.texture && f > 0.003f;
             if (!img.enabled) return;
             mat.SetFloat("_Frost", f);

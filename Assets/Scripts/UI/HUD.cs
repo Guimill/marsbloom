@@ -590,8 +590,9 @@ namespace MarsBloom
             // One exception, once per game: the UN flag of the first mission says where it can go.
             if (p == "" && belt.SelectedId == ToolBelt.FlagTool) p = belt.PlacementHint;
             prompt.text = UI.NoKeys(p);
-            holdBack.gameObject.SetActive(belt.HoldProgress > 0f);
-            UI.SetFill(holdFill, belt.HoldProgress);
+            float holdK = Mathf.Max(belt.HoldProgress, DigSite.ShownProgress);       // (a find being dug with the tool too)
+            holdBack.gameObject.SetActive(holdK > 0f);
+            UI.SetFill(holdFill, holdK);
 
             // the scanner, the signal, wrecks and gas clouds are shown on the minimap (blips, coloured arrows)
             scanner.text = "";

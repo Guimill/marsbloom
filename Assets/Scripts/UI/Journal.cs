@@ -423,7 +423,8 @@ namespace MarsBloom
         {
             if (!d.roverGreeted) return "…bip ?";
             if (!d.steamDelivered) return (L.En ? "I'll wait for you at the foot of the ramp. Water, commander, water!" : "Je t'attends au pied de la rampe. De l'eau, commandant, de l'eau !");
-            if (!d.roverFueled) return (L.En ? $"Fill me up? {Rover.FuelCost:0.0} kg of propellant and I'll follow you. Orange PROPELLANT button, at the lander's water station!" : $"Un petit plein ? {Rover.FuelCost:0.0} kg d'ergols et je te suis. Bouton orange ERGOLS, à la station d'eau du vaisseau !");
+            if (!d.roverFueled) return L.T($"Un petit plein ? {Rover.FuelCost:0.0} kg d'ergols (bouton orange ERGOLS, à la station d'eau), puis un câble de la prise d'ergols branché sur moi, et je te suis !",
+                                           $"Fill me up? {Rover.FuelCost:0.0} kg of propellant (orange PROPELLANT button, at the water station), then a cable from the propellant inlet plugged into me, and I'll follow you!");
             if (Objectives.Current == null) return (L.En ? "We did it. Beep. I think I have some dust in my lens." : "On a réussi. Bip. Je crois que j'ai une poussière dans l'objectif.");
             return (L.En ? "I follow you everywhere. Press [R] facing me to order through my antenna. Beep!" : "Je te suis partout. Appuie sur [R] face à moi pour commander via mon antenne. Bip !");
         }

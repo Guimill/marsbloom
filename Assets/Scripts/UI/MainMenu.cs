@@ -323,8 +323,8 @@ namespace MarsBloom
                 (L.En ? $"{K("Shift")}   run                             {K("Space")}   jump · jetpack (hold)\n\n" : $"{K("Maj")}   courir                          {K("Espace")}   sauter · jetpack (maintenir)\n\n") +
                 (L.En ? $"{K("Left click")}   use the tool in hand        {K("1 – 9 / wheel")}   switch tool\n" : $"{K("Clic gauche")}   utiliser l'outil en main        {K("1 – 9 / molette")}   changer d'outil\n") +
                 (L.En ? $"{K("E")}   interact · get in the rover · plug in a cable\n" : $"{K("E")}   interagir · monter dans le rover · brancher un câble\n") +
-                (L.En ? $"{K("Hold E")}   dig · clean · unplug\n" : $"{K("E maintenu")}   fouiller · nettoyer · débrancher\n") +
-                (L.En ? $"{K("R")}   secondary action: cable, PIP's antenna, give propellant\n" : $"{K("R")}   action secondaire : câble, antenne de PIP, donner des ergols\n") +
+                (L.En ? $"{K("Hold E")}   search a wreck · clean · unplug\n" : $"{K("E maintenu")}   fouiller une épave · nettoyer · débrancher\n") +
+                (L.En ? $"{K("R")}   secondary action: drop the cable, PIP's antenna\n" : $"{K("R")}   action secondaire : lâcher le câble, antenne de PIP\n") +
                 (L.En ? $"{K("F")}   sonar (once bought)          {K("V")}   sun visor\n" : $"{K("F")}   sonar (après achat)          {K("V")}   visière solaire\n") +
                 (L.En ? $"{K("Tab")}   logbook      {K("J")}   missions      {K("M")}   map\n" : $"{K("Tab")}   journal de bord      {K("J")}   missions      {K("M")}   carte\n") +
                 (L.En ? $"{K("Esc")}   pause · close a menu\n\n" : $"{K("Échap")}   pause · fermer un menu\n\n") +

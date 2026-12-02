@@ -5,7 +5,8 @@ using UnityEngine;
 namespace MarsBloom
 {
     /// A buried treasure. Ordinary sites are invisible: the area scanner (UN) finds them and plants a flag,
-    /// then hold E at the flag to dig the find out (the flag goes with it). Ancient signals and meteorite
+    /// then the mining tool digs the find out at the flag (the pick's blows or the laser's heat; the flag goes with
+    /// it). Bare hands ([E]) only get told to take the tool out. Ancient signals and meteorite
     /// craters stay visible; sites uncovered by a dust storm are flagged straight away.
     public class DigSite : MonoBehaviour, IInteractable
     {
@@ -22,11 +23,34 @@ namespace MarsBloom
         public bool IsDone => done;
         public bool Hidden { get; private set; }       // invisible until the scanner flags it
         public bool Flagged { get; private set; }
-        public string Prompt => special
-            ? (L.En ? $"[Hold E] Dig up the ANCIENT SIGNAL — {GameDB.CategoryName[(int)category]}" : $"[E maintenu] Fouiller le SIGNAL ANCIEN — {GameDB.CategoryName[(int)category]}")
-            : (L.En ? $"[Hold E] Dig up — {GameDB.CategoryName[(int)category]}" : $"[E maintenu] Déterrer — {GameDB.CategoryName[(int)category]}");
-        public bool HoldToUse => true;
-        public float HoldDuration => (special ? 4f : 2.2f) / (1f + 0.4f * Game.I.Level("excavator"));
+        public string Label => special
+            ? L.T($"SIGNAL ANCIEN — {GameDB.CategoryName[(int)category]}", $"ANCIENT SIGNAL — {GameDB.CategoryName[(int)category]}")
+            : L.T($"Trouvaille enfouie — {GameDB.CategoryName[(int)category]}", $"Buried find — {GameDB.CategoryName[(int)category]}");
+        public string Prompt => Label + L.T("   ·   creuse à la pioche ou au laser", "   ·   dig with the pick or the laser")
+                                + (Progress > 0f ? $"  <color=#ffffff99>{Progress * 100f:0} %</color>" : "");
+        public bool HoldToUse => false;
+        public float HoldDuration => 0f;
+        /// Seconds of digging it takes (the pick's blows count their swing; the laser, its time on the spot).
+        float WorkNeeded => (special ? 4f : 2.2f) / (1f + 0.4f * Game.I.Level("excavator"));
+
+        /// How far the digging has gone (0..1); it stays if one stops halfway.
+        public float Progress { get; private set; }
+        static DigSite digging;
+        static float diggingAt = -99f;
+        /// For the HUD's progress bar: the site being dug right now, if any.
+        public static float ShownProgress => digging && !digging.done && Time.time - diggingAt < 0.6f ? digging.Progress : 0f;
+
+        /// Dug with the mining tool: `seconds` of work done; the find comes out once it is all done.
+        public void Excavate(float seconds)
+        {
+            if (done) return;
+            Progress = Mathf.Min(1f, Progress + seconds / WorkNeeded);
+            digging = this;
+            diggingAt = Time.time;
+            if (Progress >= 1f) Dig();
+        }
+
+        static float toldAt = -99f;
 
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
@@ -173,7 +197,17 @@ namespace MarsBloom
             }
         }
 
+        /// [E] with bare hands: it is dug with the tool.
         public void Interact()
+        {
+            if (done || Time.time - toldAt < 6f) return;
+            toldAt = Time.time;
+            Sfx.Play(Sfx.Click, 0.35f, 0.1f);
+            Game.I.Notify(L.T("Ça ne se déterre pas à mains nues : sors l'outil de minage (pioche ou laser) et creuse.",
+                              "You can't dig this up bare-handed: take out the mining tool (pick or laser) and dig."), UI.Gold);
+        }
+
+        void Dig()
         {
             if (done) return;
             done = true;
@@ -184,7 +218,7 @@ namespace MarsBloom
         }
 
         /// Same as digging it yourself, but the drone did the work.
-        public void CollectByDrone() => Interact();
+        public void CollectByDrone() => Dig();
 
         TreasureDef Roll()
         {

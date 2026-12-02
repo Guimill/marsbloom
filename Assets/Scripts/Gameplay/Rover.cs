@@ -45,8 +45,14 @@ namespace MarsBloom
             {
                 var d = Game.I.Data;
                 if (mode == Mode.Docked) return (L.En ? "PIP — recharging in its module" : "PIP — en recharge dans son module");
+                if (filling) return L.T("PIP — le plein se fait…", "PIP — filling up…");
                 if (d.roverFueled) return (L.En ? "[E] Talk to PIP     [R] Order equipment (antenna)" : "[E] Parler à PIP     [R] Commander du matériel (antenne)");
-                if (MissionOneDone) return (L.En ? $"[E] Talk to PIP     [R] Give {FuelCost:0.0} kg of propellant  <size=16>({d.hydrogen:0.0} kg)</size>" : $"[E] Parler à PIP     [R] Donner {FuelCost:0.0} kg d'ergols  <size=16>({d.hydrogen:0.0} kg)</size>");
+                if (MissionOneDone && FuelNetwork.Carrying >= 0)
+                    return L.T($"[E] Brancher le câble sur PIP : le plein, {FuelCost:0.0} kg d'ergols  <size=16>({d.hydrogen:0.0} kg en réserve)</size>",
+                               $"[E] Plug the cable into PIP: a {FuelCost:0.0} kg fill-up  <size=16>({d.hydrogen:0.0} kg in reserve)</size>");
+                if (MissionOneDone)
+                    return L.T($"[E] Parler à PIP  ·  le plein : branche-lui un câble de la prise d'ergols  <size=16>({d.hydrogen:0.0} kg)</size>",
+                               $"[E] Talk to PIP  ·  fill-up: plug a cable from the propellant inlet into him  <size=16>({d.hydrogen:0.0} kg)</size>");
                 return (L.En ? "[E] Talk to PIP" : "[E] Parler à PIP");
             }
         }
@@ -57,10 +63,13 @@ namespace MarsBloom
         {
             var d = Game.I.Data;
             var step = Objectives.Current;
+            if (!d.roverFueled && MissionOneDone && FuelNetwork.Carrying >= 0) { PlugCable(); return; }
+            if (filling) return;
             if (!d.roverFueled && !MissionOneDone)
                 Say((L.En ? "Beep! My propellant batteries are flat. I'm staying here, motionless, magnificent. Bring back 15 L of water, from the blue-grey ice, and I'll be the best robot on the planet again. The only one, fine. But the best." : "Bip ! Mes batteries d'ergols sont à plat. Je reste ici, immobile, magnifique. Rapporte 15 L d'eau, de la glace bleu-gris, et je redeviens le meilleur robot de la planète. Le seul, d'accord. Mais le meilleur."));
             else if (!d.roverFueled)
-                Say((L.En ? $"Beep-beep! Give me {FuelCost:0.0} kg of propellant and I'll follow you everywhere. EVERYWHERE. Even where it's dangerous. Especially behind you. And my antenna will order equipment from the UN and the museum." : $"Bip-bip ! Donne-moi {FuelCost:0.0} kg d'ergols et je te suis partout. PARTOUT. Même là où c'est dangereux. Surtout derrière toi. Et mon antenne commandera du matériel à l'ONU et au musée."));
+                Say(L.T($"Bip-bip ! Branche-moi un câble de la prise d'ergols, sur le flanc droit du vaisseau, avec {FuelCost:0.0} kg en réserve, et je te suis partout. PARTOUT. Même là où c'est dangereux. Surtout derrière toi. Et mon antenne commandera du matériel à l'ONU et au musée.",
+                        $"Beep-beep! Plug a cable from the propellant inlet, on the lander's right flank, into me with {FuelCost:0.0} kg in reserve, and I'll follow you everywhere. EVERYWHERE. Even where it's dangerous. Especially behind you. And my antenna will order equipment from the UN and the museum."));
             else
                 Say(step != null ? (L.En ? $"Beep! Next step: {step.title}. {step.hint}" : $"Bip ! Prochaine étape : {step.title}. {step.hint}") : (L.En ? "Beep-beep! Mars is breathable. I cried. I have no tear ducts, but I cried. Don't tell anyone. Or tell everyone, actually." : "Bip-bip ! Mars est respirable. J'ai pleuré. Je n'ai pas de glandes lacrymales, mais j'ai pleuré. Ne le dis à personne. Ou dis-le à tout le monde, en fait."));
         }
@@ -76,21 +85,89 @@ namespace MarsBloom
                 return;
             }
             if (!MissionOneDone) { Say((L.En ? "Beep… First we finish the first mission: water. Don't worry about me. I'm a motionless robot with an empty tank, I've got nothing else to do." : "Bip… On finit d'abord la première mission : l'eau. Ne t'inquiète pas pour moi. Je suis un robot immobile au réservoir vide, je n'ai que ça à faire.")); return; }
+            // the fill-up is done with a cable, not from a distance
+            Say(L.T("Bip ! Je ne bois qu'au tuyau. Prends un câble à la prise d'ergols, sur le flanc droit du vaisseau, et branche-le sur moi. C'est une question d'hygiène. Et de dignité.",
+                    "Beep! I only drink from the hose. Take a cable from the propellant inlet, on the lander's right flank, and plug it into me. It's a question of hygiene. And dignity."));
+        }
+
+        bool filling;
+        static readonly Vector3 Socket = new Vector3(0f, 0.36f, -0.42f);       // PIP's filler, at his back
+
+        /// The cable in hand plugged into PIP: if the reserves hold enough, the fill-up runs through it.
+        void PlugCable()
+        {
+            var d = Game.I.Data;
+            if (filling) return;
             if (d.hydrogen < FuelCost)
             {
-                Say((L.En ? $"I need {FuelCost:0.0} kg of propellant, you have {d.hydrogen:0.0}. That's mathematically insufficient, and emotionally hurtful. Orange PROPELLANT button, at the water station on the lander's right flank: 15 L of water is enough!" : $"Il me faut {FuelCost:0.0} kg d'ergols, tu en as {d.hydrogen:0.0}. C'est mathématiquement insuffisant, et émotionnellement blessant. Bouton orange ERGOLS, à la station d'eau sur le flanc droit du vaisseau : 15 L d'eau suffisent !"));
+                Say(L.T($"Il me faut {FuelCost:0.0} kg d'ergols, les réserves en ont {d.hydrogen:0.0}. C'est mathématiquement insuffisant, et émotionnellement blessant. Bouton orange ERGOLS, à la station d'eau sur le flanc droit du vaisseau : 15 L d'eau suffisent !",
+                        $"I need {FuelCost:0.0} kg of propellant, the reserves hold {d.hydrogen:0.0}. That's mathematically insufficient, and emotionally hurtful. Orange PROPELLANT button, at the water station on the lander's right flank: 15 L of water is enough!"));
                 return;
             }
-            d.hydrogen -= FuelCost;
+            int from = FuelNetwork.HandOver();
+            StartCoroutine(FillUp(from));
+        }
+
+        /// The fill-up: the cable runs from its source to PIP's back for a few seconds (glug, glug), then he is off.
+        IEnumerator FillUp(int from)
+        {
+            filling = true;
+            var d = Game.I.Data;
+            Sfx.Play(Sfx.CablePlug, 0.85f, 0.05f);
+            var plug = Art.Prim(PrimitiveType.Cylinder, "FillerPlug", transform, Toy.Dark, Socket + Vector3.back * 0.03f,
+                new Vector3(0.08f, 0.035f, 0.08f), false, Quaternion.Euler(90f, 0f, 0f));
+            var line = new GameObject("PipCable").AddComponent<LineRenderer>();
+            line.sharedMaterial = Toy.CableMaterial;
+            line.widthMultiplier = 0.085f;
+            line.numCapVertices = 2;
+            line.numCornerVertices = 2;
+            line.useWorldSpace = true;
+            Say(L.T("Branché ! Glou… glou… Ne me regarde pas boire, c'est gênant.", "Plugged in! Glug… glug… Don't watch me drink, it's awkward."));
+            const float Dur = 3.4f;
+            float glug = 0f;
+            for (float t = 0f; t < Dur; t += Time.deltaTime)
+            {
+                DrawCable(line, FuelNetwork.SourcePoint(from), transform.TransformPoint(Socket));
+                antennaPulse = Mathf.Max(antennaPulse, 0.6f);
+                glug -= Time.deltaTime;
+                if (glug <= 0f) { glug = 0.45f; Sfx.Play(Sfx.Pop, 0.3f, 0.3f); }
+                yield return null;
+            }
+            d.hydrogen = Mathf.Max(0f, d.hydrogen - FuelCost);
             d.roverFueled = true;
             Game.I.RaiseChanged();
             Game.I.Save();
+            Sfx.Play(Sfx.CablePlug, 0.6f, 0.1f);
+            Destroy(line.gameObject);
+            Destroy(plug);
+            filling = false;
             antennaPulse = 2f;
             Sfx.Play(Sfx.Fanfare, 0.45f, 0f);
             Juice.Shake(0.05f, 0.2f);
             Say((L.En ? "Glug-glug-beep! Tanks full! I feel INVINCIBLE. Don't check. I'm following you, commander! Not too fast. And not towards the scary places." : "Glou-glou-bip ! Réservoirs pleins ! Je me sens INVINCIBLE. Ne vérifie pas. Je te suis, commandant ! Pas trop vite. Et pas vers les endroits qui font peur."));
             Say((L.En ? "And my antenna is online: facing me, you can order equipment wherever you are. The UN always delivers. Sometimes even to the right place." : "Et mon antenne est en ligne : face à moi, tu peux commander du matériel où que tu sois. L'ONU livre toujours. Parfois même au bon endroit."));
             mode = Mode.Following;
+        }
+
+        /// A cable lying on the ground from `a` to `b`, rising to each end in its last metre.
+        static void DrawCable(LineRenderer line, Vector3 a, Vector3 b)
+        {
+            var wb = World.I ? World.I.Builder : null;
+            float len = new Vector2(b.x - a.x, b.z - a.z).magnitude;
+            int n = Mathf.Clamp(Mathf.CeilToInt(len / 0.8f), 3, 60);
+            line.positionCount = n + 1;
+            for (int i = 0; i <= n; i++)
+            {
+                float u = i / (float)n;
+                Vector3 p = Vector3.Lerp(a, b, u);
+                if (wb != null)
+                {
+                    float g = wb.Ground(p.x, p.z).y + 0.05f;
+                    float rise = Mathf.Clamp01(1f - (1f - u) * len / 1.2f), start = Mathf.Clamp01(1f - u * len / 0.8f);
+                    p.y = Mathf.Max(g, Mathf.Lerp(g, b.y, rise * rise), Mathf.Lerp(g, a.y, start));
+                }
+                line.SetPosition(i, p);
+            }
         }
 
         // ------------------------------------------------------------ setup
@@ -306,7 +383,8 @@ namespace MarsBloom
         {
             Say((L.En ? "Delivery successful! It burns propellant to warm the air and release water vapour. Nobody got crushed. This time. Good thing I parked far away. I always park far away. That's my secret." : "Livraison réussie ! Elle brûle les ergols pour chauffer l'air et relâcher de la vapeur d'eau. Personne n'a été écrasé. Cette fois. J'ai bien fait de me garer loin. Je me gare toujours loin. C'est mon secret."));
             if (!Game.I.Data.roverFueled)
-                Say((L.En ? $"And if you give me {FuelCost:0.0} kg of propellant, I'll finally be able to follow you… and order equipment with my antenna! I promise to barely talk. Well, to talk less. Well, to talk about interesting things. Well, to talk." : $"Et si tu me donnes {FuelCost:0.0} kg d'ergols, je pourrai enfin te suivre… et commander du matériel avec mon antenne ! Je promets de ne presque pas parler. Enfin, de parler moins. Enfin, de parler de choses intéressantes. Enfin, de parler."));
+                Say(L.T($"Et si tu me branches un câble de la prise d'ergols, avec {FuelCost:0.0} kg en réserve, je pourrai enfin te suivre… et commander du matériel avec mon antenne ! Je promets de peu parler. Enfin, de moins parler. Enfin, de parler autant, mais plus loin derrière.",
+                        $"And if you plug a cable from the propellant inlet into me, with {FuelCost:0.0} kg in reserve, I'll finally be able to follow you… and order equipment with my antenna! I promise to barely talk. Well, to talk less. Well, to talk as much, but further behind."));
         }
 
         // ---------------------------------------------------------- movement
