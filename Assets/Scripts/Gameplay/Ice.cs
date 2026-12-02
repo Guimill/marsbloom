@@ -8,8 +8,8 @@ namespace MarsBloom
     public class IceRock : MonoBehaviour
     {
         public bool nitrate;
-        public string Label => Face ? "Glace du cratère — inépuisable"
-            : nitrate ? $"Nitrates — {litres:0} kg restants (libèrent du N₂)" : $"Glace — {litres:0} L restants";
+        public string Label => Face ? (L.En ? "Crater ice — inexhaustible" : "Glace du cratère — inépuisable")
+            : nitrate ? (L.En ? $"Nitrates — {litres:0} kg left (release N₂)" : $"Nitrates — {litres:0} kg restants (libèrent du N₂)") : (L.En ? $"Ice — {litres:0} L left" : $"Glace — {litres:0} L restants");
         public static readonly List<IceRock> All = new List<IceRock>();
         public float litres, maxLitres;
         Transform visual;

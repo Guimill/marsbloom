@@ -201,7 +201,7 @@ namespace MarsBloom
             if (EndingSequence.FreePlayJustStarted)
             {
                 EndingSequence.FreePlayJustStarted = false;
-                Game.I.ShowBanner("JEU LIBRE", "Mars est respirable. Continue à la verdir, complète le musée, explore : rien ne presse.", UI.Gold);
+                Game.I.ShowBanner((L.En ? "FREE PLAY" : "JEU LIBRE"), (L.En ? "Mars is breathable. Keep greening it, complete the museum, explore: no rush." : "Mars est respirable. Continue à la verdir, complète le musée, explore : rien ne presse."), UI.Gold);
             }
             if (data.introDone || data.playTime >= 5f) { if (Rover.I) Rover.I.Begin(false); return; }
             var motor = FindAnyObjectByType<PlayerMotor>();

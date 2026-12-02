@@ -23,8 +23,8 @@ namespace MarsBloom
         public bool Hidden { get; private set; }       // invisible until the scanner flags it
         public bool Flagged { get; private set; }
         public string Prompt => special
-            ? $"[E maintenu] Fouiller le SIGNAL ANCIEN — {GameDB.CategoryName[(int)category]}"
-            : $"[E maintenu] Déterrer — {GameDB.CategoryName[(int)category]}";
+            ? (L.En ? $"[Hold E] Dig up the ANCIENT SIGNAL — {GameDB.CategoryName[(int)category]}" : $"[E maintenu] Fouiller le SIGNAL ANCIEN — {GameDB.CategoryName[(int)category]}")
+            : (L.En ? $"[Hold E] Dig up — {GameDB.CategoryName[(int)category]}" : $"[E maintenu] Déterrer — {GameDB.CategoryName[(int)category]}");
         public bool HoldToUse => true;
         public float HoldDuration => (special ? 4f : 2.2f) / (1f + 0.4f * Game.I.Level("excavator"));
 

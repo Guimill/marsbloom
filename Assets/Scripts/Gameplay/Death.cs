@@ -81,15 +81,15 @@ namespace MarsBloom
             black.color = Color.black;
 
             // ---- five sols later
-            yield return Say(text, $"{who} est mort au sol {sol},\n{cause}.", new Color(1f, 0.45f, 0.38f), 3.2f);
+            yield return Say(text, (L.En ? $"{who} died on sol {sol},\n{cause}." : $"{who} est mort au sol {sol},\n{cause}."), new Color(1f, 0.45f, 0.38f), 3.2f);
             int skippedFrom = d.sol;
             d.sol += SolsLost;
             d.dayTime = 0.3f;
             if (d.suitOnline) Game.I.AddErgols(Game.ShipErgolsPerSol * SolsLost);       // the lander's plant kept running
             d.commander++;
             string next = Current;
-            yield return Say(text, $"{SolsLost} sols plus tard…", UI.Text, 2.2f);
-            yield return Say(text, $"L'ONU envoie un remplaçant.\n<size=26><color=#ffcc80>{next}</color> prend le commandement de la base.</size>", UI.Text, 3.2f);
+            yield return Say(text, (L.En ? $"{SolsLost} sols later…" : $"{SolsLost} sols plus tard…"), UI.Text, 2.2f);
+            yield return Say(text, (L.En ? $"The UN sends a replacement.\n<size=26><color=#ffcc80>{next}</color> takes command of the base.</size>" : $"L'ONU envoie un remplaçant.\n<size=26><color=#ffcc80>{next}</color> prend le commandement de la base.</size>"), UI.Text, 3.2f);
 
             // ---- the replacement: lands in a capsule beside the lander
             if (cam)
@@ -119,8 +119,8 @@ namespace MarsBloom
             UI.Cinematic = false;
             UI.UpdateCursor();
             Running = false;
-            Game.I.ShowBanner($"SOL {d.sol} · {next.ToUpperInvariant()}", $"{who} repose à l'endroit de sa chute. La base continue.", UI.Orange);
-            if (Rover.I) Rover.I.Say($"Bip… Bienvenue, {next}. Je suis PIP. Je n'oublierai pas {who}. La base vous attend.");
+            Game.I.ShowBanner($"SOL {d.sol} · {next.ToUpperInvariant()}", (L.En ? $"{who} rests where they fell. The base carries on." : $"{who} repose à l'endroit de sa chute. La base continue."), UI.Orange);
+            if (Rover.I) Rover.I.Say((L.En ? $"Beep… Welcome, {next}. I'm PIP. I won't forget {who}. The base is waiting for you." : $"Bip… Bienvenue, {next}. Je suis PIP. Je n'oublierai pas {who}. La base vous attend."));
         }
 
         static IEnumerator Say(UnityEngine.UI.Text text, string s, Color c, float hold)
@@ -227,14 +227,14 @@ namespace MarsBloom
 
         public Vector3 Centre => Rig != null && Rig.bodies.Count > 1 && Rig.bodies[1] ? Rig.bodies[1].worldCenterOfMass : transform.position;
 
-        public string Prompt => Record == null ? "" : $"{Record.name} — mort au sol {Record.sol}, {Record.cause}  ·  [E] se recueillir";
+        public string Prompt => Record == null ? "" : (L.En ? $"{Record.name} — died on sol {Record.sol}, {Record.cause}  ·  [E] pay your respects" : $"{Record.name} — mort au sol {Record.sol}, {Record.cause}  ·  [E] se recueillir");
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
 
         public void Interact()
         {
             Sfx.Play(Sfx.Exhale, 0.4f, 0f);
-            Game.I.Notify($"Un instant de silence pour {Record.name}.", new Color(1f, 0.8f, 0.6f));
+            Game.I.Notify((L.En ? $"A moment of silence for {Record.name}." : $"Un instant de silence pour {Record.name}."), new Color(1f, 0.8f, 0.6f));
         }
 
         /// A safety net under the ragdoll: no part may sink below the terrain (the heightfield only stops what

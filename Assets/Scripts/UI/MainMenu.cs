@@ -182,7 +182,7 @@ namespace MarsBloom
             var title = UI.Label(menu, "MARS BLOOM", 112, UI.Orange, TextAnchor.LowerLeft, FontStyle.Bold);
             title.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(104f, 296f), new Vector2(1000f, 140f));
             var tsh = title.gameObject.GetComponent<Shadow>(); tsh.effectDistance = new Vector2(4f, -4f); tsh.effectColor = new Color(0.25f, 0.05f, 0f, 0.8f);
-            var sub = UI.Label(menu, "Terraformer la planète rouge, une bulle à la fois.", 26, UI.Dim, TextAnchor.UpperLeft, FontStyle.Italic);
+            var sub = UI.Label(menu, (L.En ? "Terraform the red planet, one bubble at a time." : "Terraformer la planète rouge, une bulle à la fois."), 26, UI.Dim, TextAnchor.UpperLeft, FontStyle.Italic);
             sub.rectTransform.Place(new Vector2(0f, 0.5f), new Vector2(112f, 200f), new Vector2(900f, 40f));
 
             var column = UI.Rect("Column", menu).Place(new Vector2(0f, 0.5f), new Vector2(96f, -160f), new Vector2(460f, 420f));
@@ -193,14 +193,14 @@ namespace MarsBloom
             if (HasProgress)
             {
                 var d = Game.I.Data;
-                Item(column, "Continuer", Continue, $"{Mathf.FloorToInt(d.playTime / 60f)} min de jeu · {d.treasuresFound} trésors");
+                Item(column, (L.En ? "Continue" : "Continuer"), Continue, (L.En ? $"{Mathf.FloorToInt(d.playTime / 60f)} min played · {d.treasuresFound} treasures" : $"{Mathf.FloorToInt(d.playTime / 60f)} min de jeu · {d.treasuresFound} trésors"));
             }
-            Item(column, HasProgress ? "Nouvelle partie" : "Commencer", OnStart);
+            Item(column, HasProgress ? (L.En ? "New game" : "Nouvelle partie") : (L.En ? "Start" : "Commencer"), OnStart);
             Item(column, "Options", () => OpenPanel(BuildOptions));
-            Item(column, "Crédits", () => OpenPanel(BuildCredits));
-            Item(column, "Quitter", Quit);
+            Item(column, (L.En ? "Credits" : "Crédits"), () => OpenPanel(BuildCredits));
+            Item(column, (L.En ? "Quit" : "Quitter"), Quit);
 
-            var ver = UI.Label(menu, "Version de développement · Unity " + Application.unityVersion, 16, new Color(1f, 1f, 1f, 0.35f));
+            var ver = UI.Label(menu, (L.En ? "Development build · Unity " : "Version de développement · Unity ") + Application.unityVersion, 16, new Color(1f, 1f, 1f, 0.35f));
             ver.rectTransform.Place(new Vector2(0f, 0f), new Vector2(110f, 34f), new Vector2(800f, 30f));
 
             panelArea = UI.Rect("PanelArea", root).Place(new Vector2(0f, 0.5f), new Vector2(620f, 0f), new Vector2(760f, 900f));
@@ -282,8 +282,9 @@ namespace MarsBloom
             return t;
         }
 
-        void BackButton(Transform p, string label = "Retour")
+        void BackButton(Transform p, string label = null)
         {
+            label ??= L.T("Retour", "Back");
             var spacer = UI.Rect("Spacer", p);
             UI.Size(spacer, -1, 10).flexibleHeight = 1f;
             UI.Size(UI.Button(p, label, new Color(0.25f, 0.22f, 0.23f), ClosePanel, 24), -1, 56);
@@ -298,21 +299,21 @@ namespace MarsBloom
 
         void BuildControls(Transform p)
         {
-            Heading(p, "Commandes");
+            Heading(p, (L.En ? "Controls" : "Commandes"));
             string K(string k) => UI.Col($"<b>{k}</b>", UI.Gold);
             var t = UI.Label(p,
-                $"{K("ZQSD / WASD")}   se déplacer          {K("Souris")}   regarder\n" +
-                $"{K("Maj")}   courir                          {K("Espace")}   sauter · jetpack (maintenir)\n\n" +
-                $"{K("Clic gauche")}   utiliser l'outil en main        {K("1 – 9 / molette")}   changer d'outil\n" +
-                $"{K("E")}   interagir · monter dans le rover · brancher un câble\n" +
-                $"{K("E maintenu")}   fouiller · nettoyer · débrancher\n" +
-                $"{K("R")}   action secondaire : câble, antenne de PIP, donner des ergols\n" +
-                $"{K("F")}   sonar (après achat)          {K("V")}   visière solaire\n" +
-                $"{K("Tab")}   journal de bord      {K("J")}   missions      {K("M")}   carte\n" +
-                $"{K("Échap")}   pause · fermer un menu\n\n" +
-                $"{K("Commande Terre")}   clic : poser la capsule · {K("R")} tourner · {K("Tab")} machine suivante\n" +
-                $"{K("Rover")}   ZQSD conduire · {K("Espace")} frein · {K("E")} descendre\n\n" +
-                UI.Col("Cinématiques : Espace, Entrée ou clic pour passer.", UI.Dim),
+                (L.En ? $"{K("WASD / ZQSD")}   move                 {K("Mouse")}   look\n" : $"{K("ZQSD / WASD")}   se déplacer          {K("Souris")}   regarder\n") +
+                (L.En ? $"{K("Shift")}   run                             {K("Space")}   jump · jetpack (hold)\n\n" : $"{K("Maj")}   courir                          {K("Espace")}   sauter · jetpack (maintenir)\n\n") +
+                (L.En ? $"{K("Left click")}   use the tool in hand        {K("1 – 9 / wheel")}   switch tool\n" : $"{K("Clic gauche")}   utiliser l'outil en main        {K("1 – 9 / molette")}   changer d'outil\n") +
+                (L.En ? $"{K("E")}   interact · get in the rover · plug in a cable\n" : $"{K("E")}   interagir · monter dans le rover · brancher un câble\n") +
+                (L.En ? $"{K("Hold E")}   dig · clean · unplug\n" : $"{K("E maintenu")}   fouiller · nettoyer · débrancher\n") +
+                (L.En ? $"{K("R")}   secondary action: cable, PIP's antenna, give propellant\n" : $"{K("R")}   action secondaire : câble, antenne de PIP, donner des ergols\n") +
+                (L.En ? $"{K("F")}   sonar (once bought)          {K("V")}   sun visor\n" : $"{K("F")}   sonar (après achat)          {K("V")}   visière solaire\n") +
+                (L.En ? $"{K("Tab")}   logbook      {K("J")}   missions      {K("M")}   map\n" : $"{K("Tab")}   journal de bord      {K("J")}   missions      {K("M")}   carte\n") +
+                (L.En ? $"{K("Esc")}   pause · close a menu\n\n" : $"{K("Échap")}   pause · fermer un menu\n\n") +
+                (L.En ? $"{K("Earth order")}   click: drop the capsule · {K("R")} rotate · {K("Tab")} next machine\n" : $"{K("Commande Terre")}   clic : poser la capsule · {K("R")} tourner · {K("Tab")} machine suivante\n") +
+                (L.En ? $"{K("Rover")}   WASD to drive · {K("Space")} brake · {K("E")} get out\n\n" : $"{K("Rover")}   ZQSD conduire · {K("Espace")} frein · {K("E")} descendre\n\n") +
+                UI.Col((L.En ? "Cutscenes: Space, Enter or click to skip." : "Cinématiques : Espace, Entrée ou clic pour passer."), UI.Dim),
                 23, UI.Text, TextAnchor.UpperLeft);
             UI.Size(t, -1, 600);
             BackButton(p);
@@ -320,16 +321,16 @@ namespace MarsBloom
 
         void BuildCredits(Transform p)
         {
-            Heading(p, "Crédits");
+            Heading(p, (L.En ? "Credits" : "Crédits"));
             string H(string s) => UI.Col($"<b>{s}</b>", UI.Gold);
             var t = UI.Label(p,
-                $"{H("MARS BLOOM")}\nUn jeu de terraformation sur la planète rouge.\n\n" +
-                $"{H("Conception & direction")}\nToi, depuis ta base d'Arcadia Planitia\n\n" +
-                $"{H("Programmation & intégration")}\nCréé avec l'aide de Claude (Anthropic)\n\n" +
-                $"{H("Modèles 3D")}\nMachines, vaisseau et rovers modelés en code · roches et plantes : Poly Haven (CC0)\nArtefacts : Stable Fast 3D via ComfyUI · Powered by Stability AI\n\n" +
-                $"{H("Moteur")}\nUnity {Application.unityVersion} · Universal Render Pipeline · glTFast\n\n" +
-                $"{H("Sons")}\nSynthétisés en temps réel par le jeu\n\n" +
-                UI.Col("Merci de jouer — et bon courage pour rendre Mars bleue !", UI.Orange),
+                (L.En ? $"{H("MARS BLOOM")}\nA terraforming game on the red planet.\n\n" : $"{H("MARS BLOOM")}\nUn jeu de terraformation sur la planète rouge.\n\n") +
+                (L.En ? $"{H("Design & direction")}\nYou, from your base in Arcadia Planitia\n\n" : $"{H("Conception & direction")}\nToi, depuis ta base d'Arcadia Planitia\n\n") +
+                (L.En ? $"{H("Programming & integration")}\nMade with the help of Claude (Anthropic)\n\n" : $"{H("Programmation & intégration")}\nCréé avec l'aide de Claude (Anthropic)\n\n") +
+                (L.En ? $"{H("3D models")}\nMachines, lander and rovers modelled in code · rocks and plants: Poly Haven (CC0)\nArtefacts: Stable Fast 3D via ComfyUI · Powered by Stability AI\n\n" : $"{H("Modèles 3D")}\nMachines, vaisseau et rovers modelés en code · roches et plantes : Poly Haven (CC0)\nArtefacts : Stable Fast 3D via ComfyUI · Powered by Stability AI\n\n") +
+                (L.En ? $"{H("Engine")}\nUnity {Application.unityVersion} · Universal Render Pipeline · glTFast\n\n" : $"{H("Moteur")}\nUnity {Application.unityVersion} · Universal Render Pipeline · glTFast\n\n") +
+                (L.En ? $"{H("Sounds")}\nSynthesised in real time by the game\n\n" : $"{H("Sons")}\nSynthétisés en temps réel par le jeu\n\n") +
+                UI.Col((L.En ? "Thanks for playing — and good luck turning Mars blue!" : "Merci de jouer — et bon courage pour rendre Mars bleue !"), UI.Orange),
                 22, UI.Text, TextAnchor.UpperLeft);
             UI.Size(t, -1, 520);
             BackButton(p);
@@ -337,13 +338,13 @@ namespace MarsBloom
 
         void ConfirmNewGame(Transform p)
         {
-            Heading(p, "Nouvelle partie ?");
+            Heading(p, (L.En ? "New game?" : "Nouvelle partie ?"));
             var d = Game.I.Data;
-            var t = UI.Label(p, $"Ta mission actuelle sera effacée :\n{Mathf.FloorToInt(d.playTime / 60f)} minutes de jeu, {d.treasuresFound} trésors, {d.machines.Count} machines installées.\n\nCette action est définitive.",
+            var t = UI.Label(p, (L.En ? $"Your current mission will be erased:\n{Mathf.FloorToInt(d.playTime / 60f)} minutes played, {d.treasuresFound} treasures, {d.machines.Count} machines installed.\n\nThis cannot be undone." : $"Ta mission actuelle sera effacée :\n{Mathf.FloorToInt(d.playTime / 60f)} minutes de jeu, {d.treasuresFound} trésors, {d.machines.Count} machines installées.\n\nCette action est définitive."),
                 24, UI.Text, TextAnchor.UpperLeft);
             UI.Size(t, -1, 200);
-            UI.Size(UI.Button(p, "Oui, recommencer depuis l'atterrissage", UI.Red * 0.65f, NewGame, 24), -1, 60);
-            BackButton(p, "Annuler");
+            UI.Size(UI.Button(p, (L.En ? "Yes, start over from the landing" : "Oui, recommencer depuis l'atterrissage"), UI.Red * 0.65f, NewGame, 24), -1, 60);
+            BackButton(p, (L.En ? "Cancel" : "Annuler"));
         }
 
         // --------------------------------------------------------- actions
@@ -622,24 +623,27 @@ namespace MarsBloom
     {
         public static void Build(Transform p)
         {
-            SliderRow(p, "Volume général", 0f, 1f, Settings.Volume, v => $"{v * 100f:0} %", v => Settings.Volume = v);
-            SliderRow(p, "Sensibilité de la souris", 0.3f, 6f, Settings.Sensitivity, v => $"{v:0.0}", v => Settings.Sensitivity = v);
-            SliderRow(p, "Champ de vision", 55f, 100f, Settings.Fov, v => $"{v:0}°", v => Settings.Fov = Mathf.Round(v));
-            ToggleRow(p, "Inverser l'axe vertical", () => Settings.InvertY, v => Settings.InvertY = v);
-            ToggleRow(p, "Secousses de caméra", () => Settings.CameraShake, v => Settings.CameraShake = v);
+            // the language is read at launch (the catalogues are built from it): a change applies at the next one
+            CycleRow(p, L.En ? "Language · Langue (next launch)" : "Langue · Language (au relancement)",
+                () => (L.ChosenEn ? "English" : "Français") + (L.ChosenEn != L.En ? " *" : ""), dir => L.ChosenEn = !L.ChosenEn, false);
+            SliderRow(p, (L.En ? "Master volume" : "Volume général"), 0f, 1f, Settings.Volume, v => $"{v * 100f:0} %", v => Settings.Volume = v);
+            SliderRow(p, (L.En ? "Mouse sensitivity" : "Sensibilité de la souris"), 0.3f, 6f, Settings.Sensitivity, v => $"{v:0.0}", v => Settings.Sensitivity = v);
+            SliderRow(p, (L.En ? "Field of view" : "Champ de vision"), 55f, 100f, Settings.Fov, v => $"{v:0}°", v => Settings.Fov = Mathf.Round(v));
+            ToggleRow(p, (L.En ? "Invert vertical axis" : "Inverser l'axe vertical"), () => Settings.InvertY, v => Settings.InvertY = v);
+            ToggleRow(p, (L.En ? "Camera shake" : "Secousses de caméra"), () => Settings.CameraShake, v => Settings.CameraShake = v);
             // in steps (a slider would resize the menu under the mouse while dragging)
-            CycleRow(p, "Taille de l'interface", () => $"{Settings.UiScale * 100f:0} %",
+            CycleRow(p, (L.En ? "Interface size" : "Taille de l'interface"), () => $"{Settings.UiScale * 100f:0} %",
                 dir => Settings.UiScale = Mathf.Clamp(Mathf.Round((Settings.UiScale + dir * 0.1f) * 10f) / 10f, 0.8f, 1.3f), false);
-            SliderRow(p, "Effets sur la visière", 0f, 1f, Settings.VisorFx, v => $"{v * 100f:0} %", v => Settings.VisorFx = v);
-            ToggleRow(p, "Conseils de PIP", () => Settings.PipTips, v => Settings.PipTips = v);
-            CycleRow(p, "Qualité graphique", () => Settings.QualityName, dir =>
+            SliderRow(p, (L.En ? "Visor effects" : "Effets sur la visière"), 0f, 1f, Settings.VisorFx, v => $"{v * 100f:0} %", v => Settings.VisorFx = v);
+            ToggleRow(p, (L.En ? "PIP's tips" : "Conseils de PIP"), () => Settings.PipTips, v => Settings.PipTips = v);
+            CycleRow(p, (L.En ? "Graphics quality" : "Qualité graphique"), () => Settings.QualityName, dir =>
             {
                 int n = QualitySettings.names.Length;
                 if (n == 0) return;
                 int cur = Settings.Quality < 0 ? QualitySettings.GetQualityLevel() : Settings.Quality;
                 Settings.Quality = (cur + dir + n) % n;
             }, false);
-            CycleRow(p, "Résolution", () =>
+            CycleRow(p, (L.En ? "Resolution" : "Résolution"), () =>
             {
                 var r = Settings.Resolutions();
                 return Settings.ResolutionIndex >= 0 && Settings.ResolutionIndex < r.Length
@@ -652,8 +656,8 @@ namespace MarsBloom
                 if (cur < 0) cur = Mathf.Max(0, Array.FindIndex(r, x => x.width == Screen.width && x.height == Screen.height));
                 Settings.ResolutionIndex = (cur + dir + r.Length) % r.Length;
             }, true);
-            ToggleRow(p, "Plein écran", () => Settings.Fullscreen, v => Settings.Fullscreen = v, true);
-            ToggleRow(p, "Synchronisation verticale", () => Settings.VSync, v => Settings.VSync = v);
+            ToggleRow(p, (L.En ? "Fullscreen" : "Plein écran"), () => Settings.Fullscreen, v => Settings.Fullscreen = v, true);
+            ToggleRow(p, (L.En ? "Vertical sync" : "Synchronisation verticale"), () => Settings.VSync, v => Settings.VSync = v);
         }
 
         public static Transform Row(Transform p, string label)
@@ -715,10 +719,10 @@ namespace MarsBloom
         {
             var row = Row(p, label);
             Button b = null;
-            b = UI.Button(row, get() ? "Oui" : "Non", get() ? UI.Orange * 0.7f : new Color(0.25f, 0.22f, 0.23f), () =>
+            b = UI.Button(row, get() ? (L.En ? "Yes" : "Oui") : (L.En ? "No" : "Non"), get() ? UI.Orange * 0.7f : new Color(0.25f, 0.22f, 0.23f), () =>
             {
                 set(!get());
-                b.GetComponentInChildren<Text>().text = get() ? "Oui" : "Non";
+                b.GetComponentInChildren<Text>().text = get() ? (L.En ? "Yes" : "Oui") : (L.En ? "No" : "Non");
                 b.GetComponent<Image>().color = get() ? UI.Orange * 0.7f : new Color(0.25f, 0.22f, 0.23f);
                 Changed(display);
             }, 20);

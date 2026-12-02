@@ -82,7 +82,7 @@ namespace MarsBloom
             {
                 if (p.Discovered || p.Distance(player.position) > p.radius) continue;
                 d.places.Add(p.id);
-                Game.I.ShowBanner("LIEU DÉCOUVERT : " + p.name.ToUpperInvariant(), p.blurb + "  ·  ajouté à ta carte [M]", p.Color);
+                Game.I.ShowBanner((L.En ? "PLACE DISCOVERED: " : "LIEU DÉCOUVERT : ") + p.name.ToUpperInvariant(), p.blurb + (L.En ? "  ·  added to your map [M]" : "  ·  ajouté à ta carte [M]"), p.Color);
                 Sfx.Play(Sfx.Found, 0.6f, 0f);
                 Game.I.RaiseChanged();
             }
@@ -96,17 +96,17 @@ namespace MarsBloom
             var root = new GameObject("Landmarks").transform;
             root.SetParent(w.Root);
 
-            All.Add(new Place { id = "ship", name = "Vaisseau", kind = PlaceKind.Ship, pos = w.ShipPos, blurb = "Ta base." });
+            All.Add(new Place { id = "ship", name = (L.En ? "Lander" : "Vaisseau"), kind = PlaceKind.Ship, pos = w.ShipPos, blurb = (L.En ? "Your base." : "Ta base.") });
 
             // the ice crater (id kept as "lake" for the saves and the objective)
-            var lake = new Place { id = "lake", name = "Cratère de glace", kind = PlaceKind.Lake, radius = WorldBuilder.LakeRadius,
-                blurb = "La plus grande lentille de glace d'Arcadia Planitia, repérée par le radar orbital, affleure sur ses pentes : c'est pour elle que l'ONU a posé la base ici. Tire sur la pente pour en extraire la glace.",
+            var lake = new Place { id = "lake", name = (L.En ? "Ice crater" : "Cratère de glace"), kind = PlaceKind.Lake, radius = WorldBuilder.LakeRadius,
+                blurb = (L.En ? "The largest ice lens in Arcadia Planitia, spotted by orbital radar, crops out on its slopes: it is why the UN set the base down here. Fire at the slope to extract the ice." : "La plus grande lentille de glace d'Arcadia Planitia, repérée par le radar orbital, affleure sur ses pentes : c'est pour elle que l'ONU a posé la base ici. Tire sur la pente pour en extraire la glace."),
                 pos = w.Ground(WorldBuilder.LakeCenter.x, WorldBuilder.LakeCenter.y) };
             All.Add(lake);
 
             // canyon
-            var canyon = new Place { id = "canyon", name = "Gouffre d'Éos", kind = PlaceKind.Canyon, radius = 45f,
-                blurb = "Une faille profonde. La glace s'accumule à l'ombre de ses parois." };
+            var canyon = new Place { id = "canyon", name = (L.En ? "Eos Chasm" : "Gouffre d'Éos"), kind = PlaceKind.Canyon, radius = 45f,
+                blurb = (L.En ? "A deep rift. Ice builds up in the shade of its walls." : "Une faille profonde. La glace s'accumule à l'ombre de ses parois.") };
             for (int i = 0; i < CanyonOff.Length - 1; i++)
                 for (int k = 0; k <= 4; k++)
                 {
@@ -118,15 +118,15 @@ namespace MarsBloom
 
             // glacier field
             var g = Abs(GlacierOff);
-            var glacier = new Place { id = "glacier", name = "Glacier enfoui", kind = PlaceKind.Glacier, radius = 70f, pos = w.Ground(g.x, g.y),
-                blurb = "De la glace de comète affleure partout ici. Une réserve d'eau énorme." };
+            var glacier = new Place { id = "glacier", name = (L.En ? "Buried glacier" : "Glacier enfoui"), kind = PlaceKind.Glacier, radius = 70f, pos = w.Ground(g.x, g.y),
+                blurb = (L.En ? "Comet ice crops out everywhere here. A huge water reserve." : "De la glace de comète affleure partout ici. Une réserve d'eau énorme.") };
             All.Add(glacier);
             BuildGlacier(w, root, glacier.pos, rng);
 
             // geysers
             var gy = Abs(GeysersOff);
-            var geysers = new Place { id = "geysers", name = "Champ de geysers", kind = PlaceKind.Geysers, radius = 55f, pos = w.Ground(gy.x, gy.y),
-                blurb = "Du CO₂ gelé sous le sol jaillit en colonnes quand le soleil le chauffe." };
+            var geysers = new Place { id = "geysers", name = (L.En ? "Geyser field" : "Champ de geysers"), kind = PlaceKind.Geysers, radius = 55f, pos = w.Ground(gy.x, gy.y),
+                blurb = (L.En ? "Frozen CO₂ under the ground bursts out in columns when the sun warms it." : "Du CO₂ gelé sous le sol jaillit en colonnes quand le soleil le chauffe.") };
             All.Add(geysers);
             BuildGeysers(w, root, geysers.pos, rng);
 

@@ -13,7 +13,7 @@ namespace MarsBloom
         ParticleSystem ps;
         Vector3 drift;
 
-        public string Name => monoxide ? "Nuage de monoxyde de carbone" : "Poche de CO₂";
+        public string Name => monoxide ? (L.En ? "Carbon monoxide cloud" : "Nuage de monoxyde de carbone") : (L.En ? "CO₂ pocket" : "Poche de CO₂");
 
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
@@ -106,7 +106,7 @@ namespace MarsBloom
             g.Data.cloudsCleared++;
             // the captured carbon is stored, the oxygen bound in CO is released
             if (monoxide) g.Apply(MachineEffect.AddO2, 1.5f);
-            g.ShowBanner(Name + " aspiré !", $"Air assaini  ·  +{subs} subventions  ·  +{credits} crédits", UI.Green);
+            g.ShowBanner(Name + (L.En ? " vacuumed!" : " aspiré !"), (L.En ? $"Air cleaned up  ·  +{subs} grants  ·  +{credits} credits" : $"Air assaini  ·  +{subs} subventions  ·  +{credits} crédits"), UI.Green);
             g.Progress(ContractType.ClearCloud, 1f);
             Sfx.Play(Sfx.Fanfare, 0.6f);
             g.RaiseChanged();

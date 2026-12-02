@@ -14,7 +14,7 @@ namespace MarsBloom
         readonly List<Text> ticks = new List<Text>();
         readonly List<(Text icon, Text dist)> pool = new List<(Text, Text)>();
         const float Half = 250f, Span = 85f;     // narrow: it must not reach the side panels
-        static readonly string[] Cardinal = { "N", "NE", "E", "SE", "S", "SO", "O", "NO" };
+        static readonly string[] Cardinal = L.En ? new[] { "N", "NE", "E", "SE", "S", "SW", "W", "NW" } : new[] { "N", "NE", "E", "SE", "S", "SO", "O", "NO" };
 
         void Start()
         {

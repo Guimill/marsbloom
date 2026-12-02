@@ -79,8 +79,8 @@ namespace MarsBloom
         IEnumerator Run(bool north)
         {
             Running = true;
-            string pole = north ? "Nord" : "Sud";
-            Game.I.ShowBanner("OGIVE LANCÉE", $"Impact sur la calotte du pôle {pole} dans 10 secondes. Regarde vers le {(north ? "nord" : "sud")} !", UI.Red);
+            string pole = north ? (L.En ? "North" : "Nord") : (L.En ? "South" : "Sud");
+            Game.I.ShowBanner((L.En ? "WARHEAD LAUNCHED" : "OGIVE LANCÉE"), (L.En ? $"Impact on the {pole} Pole cap in 10 seconds. Look {(north ? "north" : "south")}!" : $"Impact sur la calotte du pôle {pole} dans 10 secondes. Regarde vers le {(north ? "nord" : "sud")} !"), UI.Red);
             Vector3 dir = north ? Vector3.forward : Vector3.back;
             Vector3 ground = Vector3.zero;
             bool diving = false;
@@ -103,8 +103,8 @@ namespace MarsBloom
             Blast.Far(ground, Blast.Kind.Nuke, 7.5f);
             yield return new WaitForSeconds(14f);
 
-            Game.I.ShowBanner($"Calotte du pôle {pole} vaporisée",
-                "Vapeur d'eau et CO₂ libérés : l'effet de serre s'emballe. La température monte.", UI.Orange);
+            Game.I.ShowBanner((L.En ? $"{pole} Pole cap vaporised" : $"Calotte du pôle {pole} vaporisée"),
+                (L.En ? "Water vapour and CO₂ released: the greenhouse effect runs away. The temperature is rising." : "Vapeur d'eau et CO₂ libérés : l'effet de serre s'emballe. La température monte."), UI.Orange);
 
             // Release the cap over 25 seconds.
             const float release = 25f;
@@ -147,12 +147,12 @@ namespace MarsBloom
             float yaw = UnityEngine.Random.Range(0f, 360f);
             Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
             Vector3 side = Vector3.Cross(Vector3.up, dir);
-            string[] names = { "le nord", "le nord-est", "l'est", "le sud-est", "le sud", "le sud-ouest", "l'ouest", "le nord-ouest" };
+            string[] names = { (L.En ? "north" : "le nord"), (L.En ? "north-east" : "le nord-est"), (L.En ? "east" : "l'est"), (L.En ? "south-east" : "le sud-est"), (L.En ? "south" : "le sud"), (L.En ? "south-west" : "le sud-ouest"), (L.En ? "west" : "l'ouest"), (L.En ? "north-west" : "le nord-ouest") };
             string where = names[Mathf.RoundToInt(yaw / 45f) % 8];
             float k0 = asteroid ? 0.5f : 1f;                    // the asteroid: a smaller, whiter, dimmer streak
-            Game.I.ShowBanner(asteroid ? "ASTÉROÏDE EN APPROCHE" : "COMÈTE EN APPROCHE",
-                asteroid ? $"Un bloc de glace d'ammoniac de la ceinture de Kuiper va tomber. Regarde vers {where} !"
-                         : $"Une comète d'ammoniac va traverser le ciel. Regarde vers {where} !", UI.Blue);
+            Game.I.ShowBanner(asteroid ? (L.En ? "ASTEROID INCOMING" : "ASTÉROÏDE EN APPROCHE") : (L.En ? "COMET INCOMING" : "COMÈTE EN APPROCHE"),
+                asteroid ? (L.En ? $"A block of ammonia ice from the Kuiper belt is about to fall. Look {where}!" : $"Un bloc de glace d'ammoniac de la ceinture de Kuiper va tomber. Regarde vers {where} !")
+                         : (L.En ? $"An ammonia comet is about to cross the sky. Look {where}!" : $"Une comète d'ammoniac va traverser le ciel. Regarde vers {where} !"), UI.Blue);
             yield return new WaitForSeconds(4f);
 
             Vector3 cam = Camera.main ? Camera.main.transform.position : World.I.Builder.ShipPos;
@@ -204,8 +204,8 @@ namespace MarsBloom
             // the impact: flash, fireball, ejecta, a towering plume of steam and dust; the blast wave 3,5 s later
             Blast.Far(impact, asteroid ? Blast.Kind.Asteroid : Blast.Kind.Comet, 3.5f);
             yield return new WaitForSeconds(7f);
-            Game.I.ShowBanner(asteroid ? "IMPACT DE L'ASTÉROÏDE" : "IMPACT DE LA COMÈTE",
-                asteroid ? "La glace d'ammoniac fond et se décompose : de l'azote rejoint l'atmosphère." : "L'ammoniac se décompose : des tonnes d'azote rejoignent l'atmosphère.", UI.Blue);
+            Game.I.ShowBanner(asteroid ? (L.En ? "ASTEROID IMPACT" : "IMPACT DE L'ASTÉROÏDE") : (L.En ? "COMET IMPACT" : "IMPACT DE LA COMÈTE"),
+                asteroid ? (L.En ? "The ammonia ice melts and breaks down: nitrogen joins the atmosphere." : "La glace d'ammoniac fond et se décompose : de l'azote rejoint l'atmosphère.") : (L.En ? "The ammonia breaks down: tons of nitrogen join the atmosphere." : "L'ammoniac se décompose : des tonnes d'azote rejoignent l'atmosphère."), UI.Blue);
             Sfx.Play(Sfx.Fanfare, 0.6f);
 
             const float release = 20f;

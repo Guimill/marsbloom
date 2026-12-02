@@ -237,7 +237,7 @@ namespace MarsBloom
         {
             bool inside = Inside;
             if (inside && !wasInside && !IntroSequence.Playing && Time.timeSinceLevelLoad > 5f)
-                Game.I.Notify($"À bord — {Game.I.DiscoveredCount}/{GameDB.Treasures.Count} trésors exposés sur les étagères.", UI.Orange);
+                Game.I.Notify((L.En ? $"On board — {Game.I.DiscoveredCount}/{GameDB.Treasures.Count} treasures displayed on the shelves." : $"À bord — {Game.I.DiscoveredCount}/{GameDB.Treasures.Count} trésors exposés sur les étagères."), UI.Orange);
             wasInside = inside;
 
             // mainframe status lights: a few flicker at random, like disk activity
@@ -274,8 +274,8 @@ namespace MarsBloom
     {
         bool sleeping;
         static bool Night => Game.I.Data.dayTime < 0.25f || Game.I.Data.dayTime > 0.75f;
-        public string Prompt => sleeping ? "" : (Night ? "[E] Dormir jusqu'au matin" : "[E] Faire une sieste (jusqu'au matin)")
-            + (Game.I.Data.suitOnline ? $"  <color=#ffcc80>· le vaisseau produira environ {Game.ShipErgolsPerSol * Mathf.Repeat(0.27f - Game.I.Data.dayTime, 1f):0.0} kg d'ergols</color>" : "");
+        public string Prompt => sleeping ? "" : (Night ? (L.En ? "[E] Sleep until morning" : "[E] Dormir jusqu'au matin") : (L.En ? "[E] Take a nap (until morning)" : "[E] Faire une sieste (jusqu'au matin)"))
+            + (Game.I.Data.suitOnline ? (L.En ? $"  <color=#ffcc80>· the lander will produce about {Game.ShipErgolsPerSol * Mathf.Repeat(0.27f - Game.I.Data.dayTime, 1f):0.0} kg of propellant</color>" : $"  <color=#ffcc80>· le vaisseau produira environ {Game.ShipErgolsPerSol * Mathf.Repeat(0.27f - Game.I.Data.dayTime, 1f):0.0} kg d'ergols</color>") : "");
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
 
@@ -307,8 +307,8 @@ namespace MarsBloom
             zz.text = "";
             Game.I.Save();
             Game.I.ShowBanner($"SOL {d.sol}", made > 0.05f
-                ? $"Bien dormi. Pendant la nuit, le vaisseau a produit {made:0.0} kg d'ergols (réserve {d.hydrogen:0.0} kg)."
-                : d.suitOnline ? "Bien dormi. Les réserves d'ergols du vaisseau sont pleines." : "Bien dormi. Le soleil se lève sur Arcadia Planitia.", UI.Orange);
+                ? (L.En ? $"Slept well. During the night, the lander produced {made:0.0} kg of propellant (reserve {d.hydrogen:0.0} kg)." : $"Bien dormi. Pendant la nuit, le vaisseau a produit {made:0.0} kg d'ergols (réserve {d.hydrogen:0.0} kg).")
+                : d.suitOnline ? (L.En ? "Slept well. The lander's propellant reserves are full." : "Bien dormi. Les réserves d'ergols du vaisseau sont pleines.") : (L.En ? "Slept well. The sun is rising over Arcadia Planitia." : "Bien dormi. Le soleil se lève sur Arcadia Planitia."), UI.Orange);
             for (float t = 0f; t < 1.5f; t += Time.unscaledDeltaTime) { black.color = new Color(0f, 0f, 0f, 1f - t / 1.5f); yield return null; }
             UI.MenuOpen = false;
             UI.UpdateCursor();

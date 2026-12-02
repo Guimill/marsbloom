@@ -185,7 +185,7 @@ namespace MarsBloom
             }
             m.transform.localScale = Vector3.one;
             Sfx.Play(Sfx.Thud, 0.35f, 0.15f);
-            Game.I.Notify($"{def.name} déployé", UI.Green);
+            Game.I.Notify((L.En ? $"{def.name} deployed" : $"{def.name} déployé"), UI.Green);
 
             // ---- the empty capsule settles into the ground and is gone
             yield return new WaitForSeconds(7f);

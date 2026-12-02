@@ -29,7 +29,7 @@ namespace MarsBloom
             root = canvas.gameObject;
             var win = root.transform;
             Codex.Backdrop(win);
-            var (ht, hr) = Codex.Header(win, "TERMINAL DE BORD  <size=18><color=#ffffff88>//  MAINFRAME ONU-7</color></size>");
+            var (ht, hr) = Codex.Header(win, (L.En ? "SHIP TERMINAL  <size=18><color=#ffffff88>//  MAINFRAME UN-7</color></size>" : "TERMINAL DE BORD  <size=18><color=#ffffff88>//  MAINFRAME ONU-7</color></size>"));
             headTitle = ht;
             balance = hr;
 
@@ -42,7 +42,7 @@ namespace MarsBloom
             header.rectTransform.Place(new Vector2(0, 1), new Vector2(330, -108), new Vector2(1400, 42));
             var cmd = Codex.TsoLine(win, "COMMAND ===> <color=#ffffff>_</color>" + new string(' ', 60) + "SCROLL ===> CSR", 16);
             cmd.rectTransform.Place(new Vector2(0, 0), new Vector2(40, 22), new Vector2(1400, 24));
-            var esc = UI.Label(win, "F3=FIN  [Échap] / [E] fermer", 15, Codex.Faint, TextAnchor.LowerRight);
+            var esc = UI.Label(win, (L.En ? "F3=END  [Esc] / [E] close" : "F3=FIN  [Échap] / [E] fermer"), 15, Codex.Faint, TextAnchor.LowerRight);
             esc.font = Codex.Mono;
             esc.rectTransform.Place(new Vector2(1, 0), new Vector2(-40, 22), new Vector2(400, 24));
 
@@ -89,7 +89,7 @@ namespace MarsBloom
             }
             if (Time.frameCount != openedFrame && Input.GetKeyDown(KeyCode.E)) Close();
             var d = Game.I.Data;
-            balance.text = $"{UI.Col(d.credits + " crédits", UI.Orange)}     {UI.Col(d.subsidies + " subventions", UI.Blue)}";
+            balance.text = $"{UI.Col(d.credits + L.T(" crédits", " credits"), UI.Orange)}     {UI.Col(d.subsidies + L.T(" subventions", " grants"), UI.Blue)}";
         }
 
         void Show(Tab tab)
@@ -103,10 +103,10 @@ namespace MarsBloom
             foreach (Transform c in tabs) Destroy(c.gameObject);
             foreach (Transform c in content) Destroy(c.gameObject);
             if (tab == Tab.UN) tab = current = Tab.Museum;
-            if (source == Source.Ship) TabButton("MUSÉE · VENDRE", Tab.Sell, UI.Orange);
-            if (source != Source.Remote) TabButton("ÉQUIPEMENT", Tab.Museum, UI.Orange);
+            if (source == Source.Ship) TabButton((L.En ? "MUSEUM · SELL" : "MUSÉE · VENDRE"), Tab.Sell, UI.Orange);
+            if (source != Source.Remote) TabButton((L.En ? "EQUIPMENT" : "ÉQUIPEMENT"), Tab.Museum, UI.Orange);
             if (source != Source.Remote) OrderTab();
-            if (source == Source.Ship) TabButton("COMBINAISONS", Tab.Suits, new Color(0.45f, 0.95f, 0.85f));
+            if (source == Source.Ship) TabButton((L.En ? "SUITS" : "COMBINAISONS"), Tab.Suits, new Color(0.45f, 0.95f, 0.85f));
             if (source == Source.Ship && !Game.I.Data.endingSeen) OrbitTab();      // (no orbital scanner after the ending)
             // (the catalogue now lives in the journal, [Tab]; the machines in COMMANDE TERRE)
 
@@ -118,16 +118,16 @@ namespace MarsBloom
                 case Tab.Catalogue: BuildCatalogue(); break;
             }
             if (source == Source.Pip)
-                header.text = "Antenne de PIP  <size=20><color=#ffffff99>· commandes livrées par capsule</color></size>";
+                header.text = (L.En ? "PIP's antenna  <size=20><color=#ffffff99>· orders delivered by capsule</color></size>" : "Antenne de PIP  <size=20><color=#ffffff99>· commandes livrées par capsule</color></size>");
             else if (source == Source.Remote)
-                header.text = "Catalogue  <size=18><color=#ffffff99>· pour commander : terminal du vaisseau ou antenne de PIP</color></size>";
-            headTitle.text = source == Source.Pip ? "ANTENNE DE PIP  <size=18><color=#ffffff88>//  LIAISON ORBITALE</color></size>"
-                : source == Source.Remote ? "CATALOGUE  <size=18><color=#ffffff88>//  ACCÈS DISTANT</color></size>"
-                : "TERMINAL DE BORD  <size=18><color=#ffffff88>//  MAINFRAME ONU-7</color></size>";
+                header.text = (L.En ? "Catalogue  <size=18><color=#ffffff99>· to order: lander terminal or PIP's antenna</color></size>" : "Catalogue  <size=18><color=#ffffff99>· pour commander : terminal du vaisseau ou antenne de PIP</color></size>");
+            headTitle.text = source == Source.Pip ? (L.En ? "PIP'S ANTENNA  <size=18><color=#ffffff88>//  ORBITAL LINK</color></size>" : "ANTENNE DE PIP  <size=18><color=#ffffff88>//  LIAISON ORBITALE</color></size>")
+                : source == Source.Remote ? (L.En ? "CATALOGUE  <size=18><color=#ffffff88>//  REMOTE ACCESS</color></size>" : "CATALOGUE  <size=18><color=#ffffff88>//  ACCÈS DISTANT</color></size>")
+                : (L.En ? "SHIP TERMINAL  <size=18><color=#ffffff88>//  MAINFRAME UN-7</color></size>" : "TERMINAL DE BORD  <size=18><color=#ffffff88>//  MAINFRAME ONU-7</color></size>");
             string panel = tab switch
             {
-                Tab.Sell => "MUSEE.VENTES", Tab.Museum => "EQUIPEMENT", Tab.UN => "EQUIPEMENT", Tab.Suits => "VESTIAIRE.COMBINAISONS",
-                Tab.Inventory => "SOUTE.DEPLOIEMENT", _ => "CATALOGUE.TRESORS",
+                Tab.Sell => L.T("MUSEE.VENTES", "MUSEUM.SALES"), Tab.Museum => (L.En ? "EQUIPMENT" : "EQUIPEMENT"), Tab.UN => (L.En ? "EQUIPMENT" : "EQUIPEMENT"),
+                Tab.Suits => L.T("VESTIAIRE.COMBINAISONS", "LOCKER.SUITS"), Tab.Inventory => L.T("SOUTE.DEPLOIEMENT", "HOLD.DEPLOY"), _ => L.T("CATALOGUE.TRESORS", "CATALOGUE.TREASURES"),
             };
             tsoTop.text = Codex.IspfLine($"MBLOOM.{panel}", $"SOL {Game.I.Data.sol:000}  ROW 0001 OF {GameDB.Items.Count:0000}", 150);
             if (kept.Count > 0) RestoreScroll(oldScrolls, kept);
@@ -176,7 +176,7 @@ namespace MarsBloom
             }, 19);
             UI.Size(b, 260, 54);
             var t = b.GetComponentInChildren<Text>();
-            t.text = "COMMANDE TERRE";
+            t.text = (L.En ? "EARTH ORDER" : "COMMANDE TERRE");
             t.alignment = TextAnchor.MiddleLeft;
             t.color = UI.Text;
             t.rectTransform.Stretch(24, 0, 8, 0);
@@ -191,7 +191,7 @@ namespace MarsBloom
             var b = UI.Button(tabs, "", Codex.Panel, () => { Close(); OrbitalScan.Open(); }, 19);
             UI.Size(b, 260, 54);
             var t = b.GetComponentInChildren<Text>();
-            t.text = $"FRAPPE ORBITALE  <size=15><color=#ffffff88>{Game.I.Data.orbitBombs} bombe{(Game.I.Data.orbitBombs > 1 ? "s" : "")}</color></size>";
+            t.text = (L.En ? $"ORBITAL STRIKE  <size=15><color=#ffffff88>{Game.I.Data.orbitBombs} bomb{(Game.I.Data.orbitBombs > 1 ? "s" : "")}</color></size>" : $"FRAPPE ORBITALE  <size=15><color=#ffffff88>{Game.I.Data.orbitBombs} bombe{(Game.I.Data.orbitBombs > 1 ? "s" : "")}</color></size>");
             t.alignment = TextAnchor.MiddleLeft;
             t.color = UI.Text;
             t.rectTransform.Stretch(24, 0, 8, 0);
@@ -257,10 +257,10 @@ namespace MarsBloom
 
         void BuildSell()
         {
-            header.text = "Musée de Mars — Département des trouvailles";
+            header.text = (L.En ? "Mars Museum — Department of Finds" : "Musée de Mars — Département des trouvailles");
             var g = Grid(new Vector2(375, 130), 4,
-                "Vends tes trésors au musée pour gagner des crédits. La <b>première donation</b> de chaque objet est payée <b>double</b> ! " +
-                "Les objets restent dans ton catalogue même après la vente.");
+                (L.En ? "Sell your treasures to the museum to earn credits. The <b>first donation</b> of each item pays <b>double</b>! " : "Vends tes trésors au musée pour gagner des crédits. La <b>première donation</b> de chaque objet est payée <b>double</b> ! ") +
+                (L.En ? "Items stay in your catalogue even after they are sold." : "Les objets restent dans ton catalogue même après la vente."));
 
             int total = 0;
             foreach (var t in GameDB.Treasures)
@@ -283,22 +283,22 @@ namespace MarsBloom
                 int value = t.Value * (first ? 2 : 1);
                 string id = t.id;
                 var b = UI.Button(card.transform, first ? $"Donner  +{value}  (x2 !)" : $"Vendre  +{value}", first ? UI.Gold * 0.7f : UI.Orange * 0.7f,
-                    () => { int v = Game.I.Sell(id); Game.I.Notify($"Musée : +{v} crédits", UI.Orange); Show(Tab.Sell); }, 18);
+                    () => { int v = Game.I.Sell(id); Game.I.Notify((L.En ? $"Museum: +{v} credits" : $"Musée : +{v} crédits"), UI.Orange); Show(Tab.Sell); }, 18);
                 ((RectTransform)b.transform).Place(new Vector2(1, 0), new Vector2(-10, 10), new Vector2(200, 38));
             }
 
             if (total == 0)
             {
-                var e = UI.Label(g, "Aucun trésor dans ton sac.\nSuis le scanner et fouille les monticules lumineux !", 22, UI.Dim, TextAnchor.MiddleCenter);
+                var e = UI.Label(g, (L.En ? "No treasure in your bag.\nFollow the scanner and dig up the glowing mounds!" : "Aucun trésor dans ton sac.\nSuis le scanner et fouille les monticules lumineux !"), 22, UI.Dim, TextAnchor.MiddleCenter);
                 UI.Size(e, 375, 130);
             }
             else
             {
-                var all = UI.Button(content, "Tout vendre", UI.Orange * 0.7f, () =>
+                var all = UI.Button(content, (L.En ? "Sell all" : "Tout vendre"), UI.Orange * 0.7f, () =>
                 {
                     int sum = 0;
                     foreach (var t in GameDB.Treasures) while (Game.I.Owned(t.id) > 0) sum += Game.I.Sell(t.id);
-                    Game.I.Notify($"Musée : +{sum} crédits", UI.Orange);
+                    Game.I.Notify((L.En ? $"Museum: +{sum} credits" : $"Musée : +{sum} crédits"), UI.Orange);
                     Show(Tab.Sell);
                 }, 20);
                 ((RectTransform)all.transform).Place(new Vector2(1, 0), Vector2.zero, new Vector2(240, 46));
@@ -311,12 +311,12 @@ namespace MarsBloom
         /// (subsidies). Machines are not here: they are ordered from COMMANDE TERRE.
         void BuildShop()
         {
-            header.text = "Équipement  <size=20><color=#ffffff99>· Musée de Mars (crédits) et Nations Ultra-pétillantes (subventions)</color></size>";
+            header.text = (L.En ? "Equipment  <size=20><color=#ffffff99>· Mars Museum (credits) and Ultra-fizzy Nations (grants)</color></size>" : "Équipement  <size=20><color=#ffffff99>· Musée de Mars (crédits) et Nations Ultra-pétillantes (subventions)</color></size>");
             var wrap = UI.Rect("Wrap", content);
             wrap.Stretch();
-            var intro = UI.Label(wrap, "Le musée finance des outils avec les crédits de tes ventes. " +
-                $"Toutes les {Game.ReportInterval:0} s, l'ONU te verse des subventions selon l'O₂ et le N₂ produits. " +
-                "Les machines se commandent dans l'onglet <b>COMMANDE TERRE</b>.", 19, Codex.Faint, TextAnchor.UpperLeft);
+            var intro = UI.Label(wrap, (L.En ? "The museum funds tools with the credits from your sales. " : "Le musée finance des outils avec les crédits de tes ventes. ") +
+                (L.En ? $"Every {Game.ReportInterval:0} s, the UN pays you grants based on the O₂ and N₂ produced. " : $"Toutes les {Game.ReportInterval:0} s, l'ONU te verse des subventions selon l'O₂ et le N₂ produits. ") +
+                (L.En ? "Machines are ordered in the <b>EARTH ORDER</b> tab." : "Les machines se commandent dans l'onglet <b>COMMANDE TERRE</b>."), 19, Codex.Faint, TextAnchor.UpperLeft);
             intro.rectTransform.anchorMin = new Vector2(0f, 1f); intro.rectTransform.anchorMax = new Vector2(1f, 1f);
             intro.rectTransform.pivot = new Vector2(0.5f, 1f);
             intro.rectTransform.offsetMin = new Vector2(0f, -60f); intro.rectTransform.offsetMax = Vector2.zero;
@@ -331,7 +331,7 @@ namespace MarsBloom
             float cw = (avail - gap * (cols - 1)) / cols;
 
             // the tools, one row each: a column per model, left to right; under the model in hand, its tunings
-            var famHead = UI.Label(list, $"OUTILS · MUSÉE   <size=16><color=#ffffff70>{Game.I.Data.credits} crédits disponibles · chaque modèle et ses réglages, le modèle supérieur à droite</color></size>", 22, UI.Orange, TextAnchor.LowerLeft, FontStyle.Bold);
+            var famHead = UI.Label(list, (L.En ? $"TOOLS · MUSEUM   <size=16><color=#ffffff70>{Game.I.Data.credits} credits available · each model and its tuning, the next model on the right</color></size>" : $"OUTILS · MUSÉE   <size=16><color=#ffffff70>{Game.I.Data.credits} crédits disponibles · chaque modèle et ses réglages, le modèle supérieur à droite</color></size>"), 22, UI.Orange, TextAnchor.LowerLeft, FontStyle.Bold);
             UI.Size(famHead, -1, 36);
             foreach (var fam in Families) FamilyRow(list, fam);
 
@@ -341,8 +341,8 @@ namespace MarsBloom
                 var items = GameDB.Items.FindAll(d => d.currency == cur && !d.hidden && d.kind != ItemKind.Placeable && d.modOf == null && !IsFamily(d.id));
                 if (items.Count == 0) continue;
                 Color accent = s == 0 ? UI.Orange : UI.Blue;
-                var head = UI.Label(list, s == 0 ? $"MUSÉE · AUTRES ÉQUIPEMENTS   <size=16><color=#ffffff70>{Game.I.Data.credits} disponibles</color></size>"
-                    : $"ONU · SUBVENTIONS   <size=16><color=#ffffff70>{Game.I.Data.subsidies} disponibles</color></size>", 22, accent, TextAnchor.LowerLeft, FontStyle.Bold);
+                var head = UI.Label(list, s == 0 ? (L.En ? $"MUSEUM · OTHER EQUIPMENT   <size=16><color=#ffffff70>{Game.I.Data.credits} available</color></size>" : $"MUSÉE · AUTRES ÉQUIPEMENTS   <size=16><color=#ffffff70>{Game.I.Data.credits} disponibles</color></size>")
+                    : (L.En ? $"UN · GRANTS   <size=16><color=#ffffff70>{Game.I.Data.subsidies} available</color></size>" : $"ONU · SUBVENTIONS   <size=16><color=#ffffff70>{Game.I.Data.subsidies} disponibles</color></size>"), 22, accent, TextAnchor.LowerLeft, FontStyle.Bold);
                 UI.Size(head, -1, 36);
                 int rows = Mathf.CeilToInt(items.Count / (float)cols);
                 var row = UI.Rect("Row", list);
@@ -362,11 +362,11 @@ namespace MarsBloom
         void BuildSuits()
         {
             var worn = Suits.Worn;
-            header.text = $"Vestiaire  <size=20><color=#ffffff99>· tu portes : {worn.name}</color></size>";
+            header.text = (L.En ? $"Locker room  <size=20><color=#ffffff99>· you are wearing: {worn.name}</color></size>" : $"Vestiaire  <size=20><color=#ffffff99>· tu portes : {worn.name}</color></size>");
             var wrap = UI.Rect("Wrap", content);
             wrap.Stretch();
-            var intro = UI.Label(wrap, "La combinaison fabrique ton oxygène avec ses ergols. Plus il fait froid, chaud, poussiéreux ou toxique " +
-                "au-delà de ce qu'elle supporte, plus elle en brûle. Dans une tempête, seule la cabine sas fermé protège.", 19, Codex.Faint, TextAnchor.UpperLeft);
+            var intro = UI.Label(wrap, (L.En ? "The suit makes your oxygen from its propellant. The colder, hotter, dustier or more toxic it gets " : "La combinaison fabrique ton oxygène avec ses ergols. Plus il fait froid, chaud, poussiéreux ou toxique ") +
+                (L.En ? "beyond what it can take, the more it burns. In a storm, only the cabin with the hatch shut protects you." : "au-delà de ce qu'elle supporte, plus elle en brûle. Dans une tempête, seule la cabine sas fermé protège."), 19, Codex.Faint, TextAnchor.UpperLeft);
             intro.rectTransform.anchorMin = new Vector2(0f, 1f); intro.rectTransform.anchorMax = new Vector2(1f, 1f);
             intro.rectTransform.pivot = new Vector2(0.5f, 1f);
             intro.rectTransform.offsetMin = new Vector2(0f, -60f); intro.rectTransform.offsetMax = Vector2.zero;
@@ -400,11 +400,11 @@ namespace MarsBloom
             // what it withstands, as bars
             var rows = new (string label, float v, string val, Color c)[]
             {
-                ("ERGOLS", s.tank / 4.5f, $"{s.tank:0.0} kg", new Color(1f, 0.78f, 0.45f)),
-                ("FROID", Mathf.InverseLerp(-50f, -125f, s.cold), $"{s.cold:0} °C", new Color(0.5f, 0.8f, 1f)),
-                ("CHALEUR", Mathf.InverseLerp(20f, 85f, s.heat), $"+{s.heat:0} °C", new Color(1f, 0.5f, 0.3f)),
-                ("POUSSIÈRE", s.dust, $"{s.dust * 100f:0} %", new Color(0.85f, 0.65f, 0.45f)),
-                ("GAZ", s.gas, $"{s.gas * 100f:0} %", new Color(0.6f, 1f, 0.5f)),
+                ((L.En ? "PROPELLANT" : "ERGOLS"), s.tank / 4.5f, $"{s.tank:0.0} kg", new Color(1f, 0.78f, 0.45f)),
+                ((L.En ? "COLD" : "FROID"), Mathf.InverseLerp(-50f, -125f, s.cold), $"{s.cold:0} °C", new Color(0.5f, 0.8f, 1f)),
+                ((L.En ? "HEAT" : "CHALEUR"), Mathf.InverseLerp(20f, 85f, s.heat), $"+{s.heat:0} °C", new Color(1f, 0.5f, 0.3f)),
+                ((L.En ? "DUST" : "POUSSIÈRE"), s.dust, $"{s.dust * 100f:0} %", new Color(0.85f, 0.65f, 0.45f)),
+                ((L.En ? "GAS" : "GAZ"), s.gas, $"{s.gas * 100f:0} %", new Color(0.6f, 1f, 0.5f)),
             };
             for (int i = 0; i < rows.Length; i++)
             {
@@ -425,7 +425,7 @@ namespace MarsBloom
             bool owned = Suits.Owned(s.id);
             bool can = owned ? !worn : Suits.CanBuy(s, out _);
             Suits.CanBuy(s, out string reason);
-            string label = worn ? "PORTÉE" : owned ? "ÉQUIPER" : $"Acheter  {s.price} {(s.currency == Currency.Credits ? "CR" : "SUBV")}";
+            string label = worn ? (L.En ? "WORN" : "PORTÉE") : owned ? (L.En ? "EQUIP" : "ÉQUIPER") : (L.En ? $"Buy  {s.price} {(s.currency == Currency.Credits ? "CR" : "GRANTS")}" : $"Acheter  {s.price} {(s.currency == Currency.Credits ? "CR" : "SUBV")}");
             Color bc = worn ? Codex.Panel : owned ? UI.Green * 0.55f : (s.currency == Currency.Credits ? UI.Orange : UI.Blue) * 0.65f;
             var spec = s;
             var b = UI.Button(card.transform, label, bc, () =>
@@ -481,15 +481,15 @@ namespace MarsBloom
 
         static readonly Family[] Families =
         {
-            new Family { id = "bubble_up", title = "Lanceur de bulles",
-                model = l => l <= 0 ? "Baguette v1" : l == 1 ? "Pistolet à deux coups" : l == 2 ? "Mitrailleuse 4 canons" : l == 3 ? "Mitrailleuse 6 canons"
-                           : l == 4 ? "Mitrailleuse 6 canons renforcée" : l == 5 ? "Mitrailleuse 8 canons" : "Mitrailleuse 8 canons renforcée",
+            new Family { id = "bubble_up", title = (L.En ? "Bubble launcher" : "Lanceur de bulles"),
+                model = l => l <= 0 ? "Baguette v1" : l == 1 ? (L.En ? "Double-barrelled pistol" : "Pistolet à deux coups") : l == 2 ? (L.En ? "4-barrel rotary gun" : "Mitrailleuse 4 canons") : l == 3 ? (L.En ? "6-barrel rotary gun" : "Mitrailleuse 6 canons")
+                           : l == 4 ? (L.En ? "Reinforced 6-barrel rotary gun" : "Mitrailleuse 6 canons renforcée") : l == 5 ? (L.En ? "8-barrel rotary gun" : "Mitrailleuse 8 canons") : (L.En ? "Reinforced 8-barrel rotary gun" : "Mitrailleuse 8 canons renforcée"),
                 pic = l => Thumbs.Tool(ToolBelt.LauncherKey(l)) },
-            new Family { id = "laser", title = "Laser de minage",
-                model = l => l <= 0 ? "Pic à glace" : ToolBelt.LaserNames[Mathf.Clamp(l, 1, 5)],
+            new Family { id = "laser", title = (L.En ? "Mining laser" : "Laser de minage"),
+                model = l => l <= 0 ? (L.En ? "Ice pick" : "Pic à glace") : ToolBelt.LaserNames[Mathf.Clamp(l, 1, 5)],
                 pic = l => Thumbs.Tool(l <= 0 ? "tool_icepick" : ToolBelt.LaserKey(l)) },
-            new Family { id = "vacuum_up", title = "Aspirateur atmosphérique",
-                model = l => l <= 0 ? "Aspirateur de série" : $"Turbine {(l == 1 ? "I" : l == 2 ? "II" : "III")}",
+            new Family { id = "vacuum_up", title = (L.En ? "Atmospheric vacuum" : "Aspirateur atmosphérique"),
+                model = l => l <= 0 ? (L.En ? "Standard vacuum" : "Aspirateur de série") : (L.En ? $"Turbine {(l == 1 ? "I" : l == 2 ? "II" : "III")}" : $"Turbine {(l == 1 ? "I" : l == 2 ? "II" : "III")}"),
                 pic = l => Thumbs.Tool(ToolBelt.VacuumKey(l)) },
         };
 
@@ -525,14 +525,14 @@ namespace MarsBloom
                 if (!inHand && !owned && pic.texture) pic.color = new Color(1f, 1f, 1f, next ? 0.85f : 0.35f);
                 var name = UI.Label(card.transform, $"<b>{fam.model(k)}</b>", 16, k > lvl + 1 ? Codex.Faint : UI.Text, TextAnchor.UpperCenter);
                 name.rectTransform.Stretch(8f, 52f, 8f, 124f);
-                string state = inHand ? UI.Col("EN MAIN", UI.Green) : owned ? UI.Col("dépassé", Codex.Faint) : next ? "" : UI.Col("après le modèle précédent", Codex.Faint);
+                string state = inHand ? UI.Col((L.En ? "IN HAND" : "EN MAIN"), UI.Green) : owned ? UI.Col((L.En ? "outdated" : "dépassé"), Codex.Faint) : next ? "" : UI.Col((L.En ? "after the previous model" : "après le modèle précédent"), Codex.Faint);
                 var st = UI.Label(card.transform, state, 14, UI.Dim, TextAnchor.UpperCenter);
                 st.rectTransform.Stretch(8f, 52f, 8f, 168f);
                 if (next)
                 {
                     bool can = g.CanBuy(def, out string why);
                     int price = g.Price(def);
-                    var b = UI.Button(card.transform, $"Acheter  {price}", UI.Orange * 0.65f, () => { if (Game.I.Buy(def)) Show(current); }, 17, can);
+                    var b = UI.Button(card.transform, (L.En ? $"Buy  {price}" : $"Acheter  {price}"), UI.Orange * 0.65f, () => { if (Game.I.Buy(def)) Show(current); }, 17, can);
                     ((RectTransform)b.transform).Place(new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(colW - 20f, 38f));
                     if (!can && why != null) { var w = UI.Label(card.transform, UI.Col(why, UI.Red), 13, UI.Red, TextAnchor.LowerCenter); w.rectTransform.Stretch(8f, 50f, 8f, 150f); }
                 }
@@ -553,7 +553,7 @@ namespace MarsBloom
                     bool maxed = g.Maxed(md);
                     bool canM = g.CanBuy(md, out _);
                     var mdef = md;
-                    var mb = UI.Button(mc.transform, maxed ? "MAX" : $"Régler  {g.Price(md)}", UI.Orange * 0.5f, () => { if (Game.I.Buy(mdef)) Show(current); }, 15, canM && !maxed);
+                    var mb = UI.Button(mc.transform, maxed ? (L.En ? "MAX" : "MAX") : (L.En ? $"Tune  {g.Price(md)}" : $"Régler  {g.Price(md)}"), UI.Orange * 0.5f, () => { if (Game.I.Buy(mdef)) Show(current); }, 15, canM && !maxed);
                     ((RectTransform)mb.transform).Place(new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(colW - 20f, 32f));
                 }
             }
@@ -567,11 +567,11 @@ namespace MarsBloom
             int lvl = Game.I.Level(d.id);
             string status = d.kind switch
             {
-                ItemKind.Nuke => lvl > 0 ? "DÉJÀ LANCÉE" : "Usage unique",
-                ItemKind.Comet => d.id == "ammonia_asteroid" ? $"Astéroïdes déviés : {lvl}" : $"Comètes déviées : {lvl}/{d.maxLevel}",
+                ItemKind.Nuke => lvl > 0 ? (L.En ? "ALREADY LAUNCHED" : "DÉJÀ LANCÉE") : (L.En ? "Single use" : "Usage unique"),
+                ItemKind.Comet => d.id == "ammonia_asteroid" ? (L.En ? $"Asteroids diverted: {lvl}" : $"Astéroïdes déviés : {lvl}") : (L.En ? $"Comets diverted: {lvl}/{d.maxLevel}" : $"Comètes déviées : {lvl}/{d.maxLevel}"),
                 _ => $"Niveau {lvl}/{d.maxLevel}"
             };
-            if (d.id == OrbitalScan.BombId) status = $"En stock : {Game.I.Data.orbitBombs}";
+            if (d.id == OrbitalScan.BombId) status = (L.En ? $"In stock: {Game.I.Data.orbitBombs}" : $"En stock : {Game.I.Data.orbitBombs}");
             // the picture of what you buy (the tool, the suit, the drone...), the text beside it
             var pic = EquipmentPic(d);
             float x0 = 20f;
@@ -584,7 +584,7 @@ namespace MarsBloom
             }
             var title = UI.Label(card.transform, $"<b>{d.name}</b>", 21, UI.Text, TextAnchor.UpperLeft);
             title.rectTransform.Stretch(x0, 160, 90, 12);
-            var tag = UI.Label(card.transform, d.currency == Currency.Credits ? "MUSÉE" : "ONU", 13, accent, TextAnchor.UpperRight, FontStyle.Bold);
+            var tag = UI.Label(card.transform, d.currency == Currency.Credits ? (L.En ? "MUSEUM" : "MUSÉE") : (L.En ? "UN" : "ONU"), 13, accent, TextAnchor.UpperRight, FontStyle.Bold);
             tag.font = Codex.Mono;
             tag.rectTransform.Stretch(20, 160, 14, 14);
             var desc = UI.Label(card.transform, $"{UI.NoKeys(d.desc)}\n<size=15>{UI.Col(status, UI.Dim)}</size>", 16, new Color(1, 1, 1, 0.8f), TextAnchor.UpperLeft);
@@ -595,7 +595,7 @@ namespace MarsBloom
             var info = UI.Label(card.transform, Game.I.Maxed(d) ? "" : UI.Col(reason ?? "", UI.Red), 15, UI.Red, TextAnchor.LowerLeft);
             info.rectTransform.Stretch(x0, 12, 230, 160);
             var def = d;
-            string label = Game.I.Maxed(d) ? "MAX" : $"{(d.kind == ItemKind.Nuke || d.kind == ItemKind.Comet ? "LANCER" : "Acheter")}  {price}";
+            string label = Game.I.Maxed(d) ? "MAX" : $"{(d.kind == ItemKind.Nuke || d.kind == ItemKind.Comet ? L.T("LANCER", "LAUNCH") : L.T("Acheter", "Buy"))}  {price}";
             var b = UI.Button(card.transform, label, d.kind == ItemKind.Nuke ? UI.Red * 0.7f : d.kind == ItemKind.Comet ? UI.Blue * 0.7f : accent * 0.65f, () =>
             {
                 if (Game.I.Buy(def))
@@ -611,7 +611,7 @@ namespace MarsBloom
 
         void BuildCatalogue()
         {
-            header.text = $"Catalogue des trésors martiens — {Game.I.DiscoveredCount}/{GameDB.Treasures.Count}";
+            header.text = (L.En ? $"Catalogue of Martian treasures — {Game.I.DiscoveredCount}/{GameDB.Treasures.Count}" : $"Catalogue des trésors martiens — {Game.I.DiscoveredCount}/{GameDB.Treasures.Count}");
             var area = UI.Rect("ScrollArea", content);
             area.Stretch();
             var wrap = Scroll(area);
@@ -647,8 +647,8 @@ namespace MarsBloom
                     top.rectTransform.pivot = new Vector2(0.5f, 1f);
                     top.rectTransform.offsetMin = new Vector2(0f, -6f); top.rectTransform.offsetMax = Vector2.zero;
                     string body = known
-                        ? $"<b>{tr.name}</b>\n<size=14>{UI.Col(GameDB.RarityName[(int)tr.rarity], rc)}  ·  en sac : {Game.I.Owned(tr.id)}{(Game.I.FirstDonation(tr.id) ? "" : "  ·  exposé au musée")}</size>\n\n<size=15>{tr.desc}</size>"
-                        : $"<b>???</b>\n<size=14>{UI.Col(GameDB.RarityName[(int)tr.rarity], rc * 0.7f)}</size>\n\n<size=15><i>Pas encore découvert.</i></size>";
+                        ? (L.En ? $"<b>{tr.name}</b>\n<size=14>{UI.Col(GameDB.RarityName[(int)tr.rarity], rc)}  ·  in bag: {Game.I.Owned(tr.id)}{(Game.I.FirstDonation(tr.id) ? "" : "  ·  on display at the museum")}</size>\n\n<size=15>{tr.desc}</size>" : $"<b>{tr.name}</b>\n<size=14>{UI.Col(GameDB.RarityName[(int)tr.rarity], rc)}  ·  en sac : {Game.I.Owned(tr.id)}{(Game.I.FirstDonation(tr.id) ? "" : "  ·  exposé au musée")}</size>\n\n<size=15>{tr.desc}</size>")
+                        : (L.En ? $"<b>???</b>\n<size=14>{UI.Col(GameDB.RarityName[(int)tr.rarity], rc * 0.7f)}</size>\n\n<size=15><i>Not discovered yet.</i></size>" : $"<b>???</b>\n<size=14>{UI.Col(GameDB.RarityName[(int)tr.rarity], rc * 0.7f)}</size>\n\n<size=15><i>Pas encore découvert.</i></size>");
                     var l = UI.Label(card.transform, body, 18, known ? UI.Text : UI.Dim, TextAnchor.UpperLeft);
                     l.rectTransform.Stretch(14, 10, 12, 16);
                 }
@@ -677,14 +677,14 @@ namespace MarsBloom
             UI.VList(b.transform, 12, new RectOffset(40, 40, 32, 32));
             var t = UI.Label(b.transform, "PAUSE", 44, UI.Orange, TextAnchor.MiddleCenter, FontStyle.Bold);
             UI.Size(t, -1, 64);
-            UI.Size(UI.Button(b.transform, "Reprendre", UI.Orange * 0.7f, () => SetPaused(false), 24), -1, 58);
-            UI.Size(UI.Button(b.transform, "Sauvegarder", UI.Blue * 0.6f, () => { Game.I.Save(); Game.I.Notify("Partie sauvegardée", UI.Green); }, 24), -1, 58);
+            UI.Size(UI.Button(b.transform, (L.En ? "Resume" : "Reprendre"), UI.Orange * 0.7f, () => SetPaused(false), 24), -1, 58);
+            UI.Size(UI.Button(b.transform, (L.En ? "Save" : "Sauvegarder"), UI.Blue * 0.6f, () => { Game.I.Save(); Game.I.Notify((L.En ? "Game saved" : "Partie sauvegardée"), UI.Green); }, 24), -1, 58);
             UI.Size(UI.Button(b.transform, "Options", UI.Blue * 0.45f, () => ShowOptions(true), 24), -1, 58);
-            var ng = UI.Button(b.transform, "Nouvelle partie", UI.Red * 0.6f, NewGame, 24);
+            var ng = UI.Button(b.transform, (L.En ? "New game" : "Nouvelle partie"), UI.Red * 0.6f, NewGame, 24);
             newGameLabel = ng.GetComponentInChildren<Text>();
             UI.Size(ng, -1, 58);
-            UI.Size(UI.Button(b.transform, "Menu principal", new Color(0.3f, 0.26f, 0.27f), MainMenu, 24), -1, 58);
-            UI.Size(UI.Button(b.transform, "Quitter le jeu", new Color(0.25f, 0.22f, 0.23f), Quit, 24), -1, 58);
+            UI.Size(UI.Button(b.transform, (L.En ? "Main menu" : "Menu principal"), new Color(0.3f, 0.26f, 0.27f), MainMenu, 24), -1, 58);
+            UI.Size(UI.Button(b.transform, (L.En ? "Quit the game" : "Quitter le jeu"), new Color(0.25f, 0.22f, 0.23f), Quit, 24), -1, 58);
 
             var o = UI.Panel(root.transform, "Options", new Color(0.08f, 0.08f, 0.09f, 0.97f)).MissionFrame();
             options = o.gameObject;
@@ -696,7 +696,7 @@ namespace MarsBloom
             OptionsPanel.Build(o.transform);
             var sp = UI.Rect("Spacer", o.transform);
             UI.Size(sp, -1, 10).flexibleHeight = 1f;
-            UI.Size(UI.Button(o.transform, "Retour", new Color(0.25f, 0.22f, 0.23f), () => ShowOptions(false), 24), -1, 56);
+            UI.Size(UI.Button(o.transform, (L.En ? "Back" : "Retour"), new Color(0.25f, 0.22f, 0.23f), () => ShowOptions(false), 24), -1, 56);
             options.SetActive(false);
 
             root.SetActive(false);
@@ -726,7 +726,7 @@ namespace MarsBloom
             root.SetActive(p);
             ShowOptions(false);
             confirmNew = false;
-            newGameLabel.text = "Nouvelle partie";
+            newGameLabel.text = (L.En ? "New game" : "Nouvelle partie");
             Time.timeScale = p ? 0f : 1f;
             UI.UpdateCursor();
         }
@@ -736,7 +736,7 @@ namespace MarsBloom
             if (!confirmNew)
             {
                 confirmNew = true;
-                newGameLabel.text = "Tout effacer ? Clique encore";
+                newGameLabel.text = (L.En ? "Erase everything? Click again" : "Tout effacer ? Clique encore");
                 return;
             }
             Game.DeleteSave();

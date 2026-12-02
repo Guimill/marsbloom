@@ -15,7 +15,7 @@ namespace MarsBloom
         public bool IsOpen => root && root.activeSelf;
 
         enum Tab { Map, Missions, Contracts, Atmosphere, Catalogue, Lexicon }
-        static readonly string[] TabNames = { "CARTE", "MISSIONS", "CONTRATS", "ATMOSPHÈRE", "CATALOGUE", "LEXIQUE" };
+        static readonly string[] TabNames = { (L.En ? "MAP" : "CARTE"), "MISSIONS", (L.En ? "CONTRACTS" : "CONTRATS"), (L.En ? "ATMOSPHERE" : "ATMOSPHÈRE"), "CATALOGUE", (L.En ? "LEXICON" : "LEXIQUE") };
         static readonly string[] TabKeys = { "[M]", "[J]", "", "", "", "", "" };
         Tab lastTab = Tab.Missions;
         string selectedTreasure, selectedLex;
@@ -59,7 +59,7 @@ namespace MarsBloom
             head.rectTransform.Place(new Vector2(0f, 1f), Vector2.zero, new Vector2(0f, 64f));
             head.rectTransform.anchorMax = new Vector2(1f, 1f);
             HLine(head.transform, 0f, Amber, 2f, true);
-            var title = UI.Label(head.transform, "MARS BLOOM  <size=18><color=#ffffff88>//  TERMINAL PERSONNEL DU COMMANDANT</color></size>", 26, Amber, TextAnchor.MiddleLeft, FontStyle.Bold);
+            var title = UI.Label(head.transform, (L.En ? "MARS BLOOM  <size=18><color=#ffffff88>//  COMMANDER'S PERSONAL TERMINAL</color></size>" : "MARS BLOOM  <size=18><color=#ffffff88>//  TERMINAL PERSONNEL DU COMMANDANT</color></size>"), 26, Amber, TextAnchor.MiddleLeft, FontStyle.Bold);
             title.rectTransform.Stretch(40f, 0f, 600f, 0f);
             headerRight = UI.Label(head.transform, "", 18, UI.Text, TextAnchor.MiddleRight);
             headerRight.rectTransform.Stretch(600f, 0f, 40f, 0f);
@@ -87,7 +87,7 @@ namespace MarsBloom
 
             footer = UI.Label(root.transform, "", 15, Faint, TextAnchor.LowerLeft);
             footer.rectTransform.Place(new Vector2(0f, 0f), new Vector2(40f, 24f), new Vector2(900f, 22f));
-            var esc = UI.Label(root.transform, "[Échap] fermer", 16, Faint, TextAnchor.LowerRight);
+            var esc = UI.Label(root.transform, (L.En ? "[Esc] close" : "[Échap] fermer"), 16, Faint, TextAnchor.LowerRight);
             esc.rectTransform.Place(new Vector2(1f, 0f), new Vector2(-40f, 24f), new Vector2(300f, 22f));
 
             content = UI.Rect("Content", root.transform);
@@ -105,7 +105,7 @@ namespace MarsBloom
                 if (tab == Tab.Map) UpdateArrow();
                 var d = Game.I.Data;
                 headerRight.text = $"SOL {d.sol}   <color=#ffffff55>·</color>   ARCADIA PLANITIA   <color=#ffffff55>·</color>   " +
-                                   UI.Col($"LIAISON ONU {(Mathf.Repeat(Time.time, 1.6f) < 1.2f ? "●" : "○")}", Cyan);
+                                   UI.Col((L.En ? $"UN LINK {(Mathf.Repeat(Time.time, 1.6f) < 1.2f ? "●" : "○")}" : $"LIAISON ONU {(Mathf.Repeat(Time.time, 1.6f) < 1.2f ? "●" : "○")}"), Cyan);
                 return;
             }
             if (UI.Blocking) return;
@@ -161,12 +161,12 @@ namespace MarsBloom
             }
             footer.text = t switch
             {
-                Tab.Map => "Carte topographique · relevés orbitaux · lieux confirmés au sol",
-                Tab.Missions => "Ordres de mission de l'ONU · clique une mission pour sa fiche",
-                Tab.Contracts => "Contrats ouverts du musée et de l'ONU",
-                Tab.Catalogue => "Trésors martiens découverts · clique une pièce pour sa fiche · vente au terminal du vaisseau",
-                Tab.Lexicon => "Outils, machines, réseau d'ergols et capsules · clique une fiche · commandes au terminal (COMMANDE TERRE)",
-                _ => "Capteurs atmosphériques du casque",
+                Tab.Map => (L.En ? "Topographic map · orbital surveys · places confirmed on the ground" : "Carte topographique · relevés orbitaux · lieux confirmés au sol"),
+                Tab.Missions => (L.En ? "UN mission orders · click a mission for its sheet" : "Ordres de mission de l'ONU · clique une mission pour sa fiche"),
+                Tab.Contracts => (L.En ? "Open contracts from the museum and the UN" : "Contrats ouverts du musée et de l'ONU"),
+                Tab.Catalogue => (L.En ? "Martian treasures discovered · click a piece for its sheet · sold at the lander terminal" : "Trésors martiens découverts · clique une pièce pour sa fiche · vente au terminal du vaisseau"),
+                Tab.Lexicon => (L.En ? "Tools, machines, propellant network and capsules · click a sheet · orders at the terminal (EARTH ORDER)" : "Outils, machines, réseau d'ergols et capsules · clique une fiche · commandes au terminal (COMMANDE TERRE)"),
+                _ => (L.En ? "Helmet atmospheric sensors" : "Capteurs atmosphériques du casque"),
             };
         }
 
@@ -244,7 +244,7 @@ namespace MarsBloom
 
         void BuildMap()
         {
-            var frame = Frame(content, "RELEVÉ TOPOGRAPHIQUE  ·  900 × 900 m", new Vector2(0f, 1f), Vector2.zero, new Vector2(MapSize + 44f, MapSize + 70f));
+            var frame = Frame(content, (L.En ? "TOPOGRAPHIC SURVEY  ·  900 × 900 m" : "RELEVÉ TOPOGRAPHIQUE  ·  900 × 900 m"), new Vector2(0f, 1f), Vector2.zero, new Vector2(MapSize + 44f, MapSize + 70f));
             if (!mapTex) mapTex = MapTexture;
             var img = UI.Rect("Map", frame).gameObject.AddComponent<RawImage>();
             img.texture = mapTex;
@@ -255,24 +255,24 @@ namespace MarsBloom
             var d = Game.I.Data;
             foreach (var p in Places.All)
                 if (p.Discovered) Icon(p.pos, p.Icon, p.Color, p.kind == PlaceKind.Wreck ? 18 : 24, p.name);
-            if (EventDirector.I && EventDirector.I.Signal) Icon(EventDirector.I.Signal.transform.position, "✦", UI.Gold, 26, "Signal ancien");
+            if (EventDirector.I && EventDirector.I.Signal) Icon(EventDirector.I.Signal.transform.position, "✦", UI.Gold, 26, (L.En ? "Ancient signal" : "Signal ancien"));
             var target = Objectives.CurrentTarget;
-            if (target.HasValue) Icon(target.Value, "★", UI.Gold, 26, "Objectif");
+            if (target.HasValue) Icon(target.Value, "★", UI.Gold, 26, (L.En ? "Objective" : "Objectif"));
             playerArrow = Icon(player.position, "▲", Color.white, 30, null).rectTransform;
             UpdateArrow();
 
             int found = 0, total = 0;
             foreach (var p in Places.All) if (p.kind != PlaceKind.Ship) { total++; if (p.Discovered) found++; }
-            var side = Frame(content, $"LIEUX CONFIRMÉS  {found}/{total}", new Vector2(0f, 1f), new Vector2(MapSize + 70f, 0f), new Vector2(560f, MapSize + 70f));
+            var side = Frame(content, (L.En ? $"CONFIRMED PLACES  {found}/{total}" : $"LIEUX CONFIRMÉS  {found}/{total}"), new Vector2(0f, 1f), new Vector2(MapSize + 70f, 0f), new Vector2(560f, MapSize + 70f));
             var sb = new System.Text.StringBuilder();
             foreach (var p in Places.All)
             {
                 if (p.kind == PlaceKind.Ship || !p.Discovered) continue;
                 sb.Append($"{UI.Col(p.Icon, p.Color)}   {p.name}   <color=#ffffff60>{p.Distance(player.position):0} m</color>\n");
             }
-            if (found < total) sb.Append($"\n<color=#ffffff60><i>{total - found} signature(s) non identifiée(s). Les hauteurs, les failles et la tempête cachent encore beaucoup.</i></color>\n");
+            if (found < total) sb.Append((L.En ? $"\n<color=#ffffff60><i>{total - found} unidentified signature(s). The heights, the rifts and the storm still hide a lot.</i></color>\n" : $"\n<color=#ffffff60><i>{total - found} signature(s) non identifiée(s). Les hauteurs, les failles et la tempête cachent encore beaucoup.</i></color>\n"));
             Txt(side, sb.ToString(), 18, UI.Text, new Vector2(24f, -60f), new Vector2(512f, 640f));
-            Txt(side, $"{UI.Col("▲", Color.white)} toi    {UI.Col("★", UI.Gold)} objectif    {UI.Col("✦", UI.Gold)} signal",
+            Txt(side, (L.En ? $"{UI.Col("▲", Color.white)} you    {UI.Col("★", UI.Gold)} objective    {UI.Col("✦", UI.Gold)} signal" : $"{UI.Col("▲", Color.white)} toi    {UI.Col("★", UI.Gold)} objectif    {UI.Col("✦", UI.Gold)} signal"),
                 16, Faint, new Vector2(24f, -(MapSize + 20f)), new Vector2(520f, 24f));
         }
 
@@ -350,7 +350,7 @@ namespace MarsBloom
             int n = Objectives.Steps.Count;
             int sel = selectedMission >= 0 ? selectedMission : Mathf.Min(cur, n - 1);
 
-            var listF = Frame(content, $"ORDRES DE MISSION  ·  {Mathf.Min(cur, n)}/{n}", new Vector2(0f, 1f), Vector2.zero, new Vector2(560f, 890f));
+            var listF = Frame(content, (L.En ? $"MISSION ORDERS  ·  {Mathf.Min(cur, n)}/{n}" : $"ORDRES DE MISSION  ·  {Mathf.Min(cur, n)}/{n}"), new Vector2(0f, 1f), Vector2.zero, new Vector2(560f, 890f));
             var area = UI.Rect("Area", listF);
             area.Stretch(16f, 16f, 16f, 56f);
             var list = ScrollIn(area);
@@ -360,7 +360,7 @@ namespace MarsBloom
                 bool done = i < cur, now = i == cur, known = i <= cur + 1;
                 var s = Objectives.Steps[i];
                 string mark = done ? UI.Col("✔", UI.Green) : now ? UI.Col("▶", Amber) : UI.Col("◇", Faint);
-                string name = known ? s.title : "Données verrouillées";
+                string name = known ? s.title : (L.En ? "Data locked" : "Données verrouillées");
                 var b = UI.Button(list, "", i == sel ? new Color(0.24f, 0.12f, 0.05f, 0.95f) : new Color(1f, 1f, 1f, 0.03f),
                     () => { selectedMission = idx; Show(Tab.Missions); }, 18, known);
                 UI.Size(b, -1, 46);
@@ -374,15 +374,15 @@ namespace MarsBloom
             // ---- the mission file
             var s2 = Objectives.Steps[Mathf.Clamp(sel, 0, n - 1)];
             bool isDone = sel < cur, isNow = sel == cur;
-            var file = Frame(content, $"FICHE DE MISSION  ·  N° {sel + 1:00}", new Vector2(0f, 1f), new Vector2(590f, 0f), new Vector2(820f, 600f));
-            Txt(file, isDone ? UI.Col("ACCOMPLIE", UI.Green) + (sel < d.objectiveSols.Count ? $"  <color=#ffffff60>· sol {d.objectiveSols[sel]}</color>" : "")
-                             : isNow ? UI.Col("EN COURS", Amber) : UI.Col("À VENIR", Faint), 16, UI.Text, new Vector2(24f, -62f), new Vector2(760f, 22f), TextAnchor.UpperLeft, FontStyle.Bold);
+            var file = Frame(content, (L.En ? $"MISSION SHEET  ·  No. {sel + 1:00}" : $"FICHE DE MISSION  ·  N° {sel + 1:00}"), new Vector2(0f, 1f), new Vector2(590f, 0f), new Vector2(820f, 600f));
+            Txt(file, isDone ? UI.Col((L.En ? "COMPLETED" : "ACCOMPLIE"), UI.Green) + (sel < d.objectiveSols.Count ? (L.En ? $"  <color=#ffffff60>· sol {d.objectiveSols[sel]}</color>" : $"  <color=#ffffff60>· sol {d.objectiveSols[sel]}</color>") : "")
+                             : isNow ? UI.Col((L.En ? "IN PROGRESS" : "EN COURS"), Amber) : UI.Col((L.En ? "UPCOMING" : "À VENIR"), Faint), 16, UI.Text, new Vector2(24f, -62f), new Vector2(760f, 22f), TextAnchor.UpperLeft, FontStyle.Bold);
             Txt(file, s2.title, 34, UI.Text, new Vector2(24f, -92f), new Vector2(770f, 50f), TextAnchor.UpperLeft, FontStyle.Bold);
             Txt(file, UI.NoKeys(s2.hint), 20, new Color(1f, 1f, 1f, 0.85f), new Vector2(24f, -150f), new Vector2(770f, 170f));
             float y = -340f;
             if (isNow && s2.progress != null)
             {
-                Txt(file, "PROGRESSION", 15, Faint, new Vector2(24f, y), new Vector2(300f, 22f), TextAnchor.UpperLeft, FontStyle.Bold);
+                Txt(file, (L.En ? "PROGRESS" : "PROGRESSION"), 15, Faint, new Vector2(24f, y), new Vector2(300f, 22f), TextAnchor.UpperLeft, FontStyle.Bold);
                 Txt(file, s2.progress(g), 22, Amber, new Vector2(24f, y - 24f), new Vector2(770f, 30f), TextAnchor.UpperLeft, FontStyle.Bold);
                 y -= 70f;
             }
@@ -390,14 +390,14 @@ namespace MarsBloom
             if (target.HasValue && player)
             {
                 float dist = Vector2.Distance(new Vector2(player.position.x, player.position.z), new Vector2(target.Value.x, target.Value.z));
-                Txt(file, "REPÈRE", 15, Faint, new Vector2(24f, y), new Vector2(300f, 22f), TextAnchor.UpperLeft, FontStyle.Bold);
-                Txt(file, $"{UI.Col("★", UI.Gold)}  à {dist:0} m  <size=16><color=#ffffff60>(boussole, minimap)</color></size>", 20, UI.Text, new Vector2(24f, y - 24f), new Vector2(770f, 30f));
+                Txt(file, (L.En ? "MARKER" : "REPÈRE"), 15, Faint, new Vector2(24f, y), new Vector2(300f, 22f), TextAnchor.UpperLeft, FontStyle.Bold);
+                Txt(file, (L.En ? $"{UI.Col("★", UI.Gold)}  {dist:0} m away  <size=16><color=#ffffff60>(compass, minimap)</color></size>" : $"{UI.Col("★", UI.Gold)}  à {dist:0} m  <size=16><color=#ffffff60>(boussole, minimap)</color></size>"), 20, UI.Text, new Vector2(24f, y - 24f), new Vector2(770f, 30f));
                 y -= 70f;
             }
             if (s2.reward > 0)
             {
-                Txt(file, "RÉCOMPENSE", 15, Faint, new Vector2(24f, y), new Vector2(300f, 22f), TextAnchor.UpperLeft, FontStyle.Bold);
-                Txt(file, UI.Col($"+{s2.reward} subventions", Cyan), 20, UI.Text, new Vector2(24f, y - 24f), new Vector2(770f, 30f));
+                Txt(file, (L.En ? "REWARD" : "RÉCOMPENSE"), 15, Faint, new Vector2(24f, y), new Vector2(300f, 22f), TextAnchor.UpperLeft, FontStyle.Bold);
+                Txt(file, UI.Col(L.En ? $"+{s2.reward} grants" : $"+{s2.reward} subventions", Cyan), 20, UI.Text, new Vector2(24f, y - 24f), new Vector2(770f, 30f));
             }
 
             // ---- PIP's transmission
@@ -413,10 +413,10 @@ namespace MarsBloom
         static string PipNote(SaveData d)
         {
             if (!d.roverGreeted) return "…bip ?";
-            if (!d.steamDelivered) return "Je t'attends au pied de la rampe. De l'eau, commandant, de l'eau !";
-            if (!d.roverFueled) return $"Un petit plein ? {Rover.FuelCost:0.0} kg d'ergols et je te suis. Bouton orange ERGOLS, à la station d'eau du vaisseau !";
-            if (Objectives.Current == null) return "On a réussi. Bip. Je crois que j'ai une poussière dans l'objectif.";
-            return "Je te suis partout. Appuie sur [R] face à moi pour commander via mon antenne. Bip !";
+            if (!d.steamDelivered) return (L.En ? "I'll wait for you at the foot of the ramp. Water, commander, water!" : "Je t'attends au pied de la rampe. De l'eau, commandant, de l'eau !");
+            if (!d.roverFueled) return (L.En ? $"Fill me up? {Rover.FuelCost:0.0} kg of propellant and I'll follow you. Orange PROPELLANT button, at the lander's water station!" : $"Un petit plein ? {Rover.FuelCost:0.0} kg d'ergols et je te suis. Bouton orange ERGOLS, à la station d'eau du vaisseau !");
+            if (Objectives.Current == null) return (L.En ? "We did it. Beep. I think I have some dust in my lens." : "On a réussi. Bip. Je crois que j'ai une poussière dans l'objectif.");
+            return (L.En ? "I follow you everywhere. Press [R] facing me to order through my antenna. Beep!" : "Je te suis partout. Appuie sur [R] face à moi pour commander via mon antenne. Bip !");
         }
 
         // ---------------------------------------------------------- catalogue
@@ -427,7 +427,7 @@ namespace MarsBloom
         {
             var g = Game.I;
             const float listW = 990f, cardH = 178f, gap = 10f;
-            var listF = Frame(content, $"CATALOGUE DES TRÉSORS  ·  {g.DiscoveredCount}/{GameDB.Treasures.Count}", new Vector2(0f, 1f), Vector2.zero, new Vector2(listW, 890f));
+            var listF = Frame(content, (L.En ? $"TREASURE CATALOGUE  ·  {g.DiscoveredCount}/{GameDB.Treasures.Count}" : $"CATALOGUE DES TRÉSORS  ·  {g.DiscoveredCount}/{GameDB.Treasures.Count}"), new Vector2(0f, 1f), Vector2.zero, new Vector2(listW, 890f));
             var area = UI.Rect("Area", listF);
             area.Stretch(16f, 16f, 16f, 56f);
             var list = ScrollIn(area);
@@ -490,7 +490,7 @@ namespace MarsBloom
             bool k = g.IsDiscovered(t.id);
             Color rcol = GameDB.RarityColor[(int)t.rarity];
             const float fw = 520f;
-            var file = Frame(content, "FICHE DE LA PIÈCE", new Vector2(0f, 1f), new Vector2(listW + 30f, 0f), new Vector2(fw, 890f));
+            var file = Frame(content, (L.En ? "PIECE SHEET" : "FICHE DE LA PIÈCE"), new Vector2(0f, 1f), new Vector2(listW + 30f, 0f), new Vector2(fw, 890f));
             var big = UI.Rect("BigPicture", file.transform);
             big.Place(new Vector2(0f, 1f), new Vector2(24f, -56f), new Vector2(fw - 48f, 380f));
             var glow = UI.Panel(big, "Glow", new Color(rcol.r, rcol.g, rcol.b, k ? 0.07f : 0.02f));
@@ -501,14 +501,14 @@ namespace MarsBloom
             if (!k && bp.texture) bp.color = new Color(0.32f, 0.34f, 0.37f, 0.9f);
             Txt(file, UI.Col(GameDB.CategoryName[(int)t.category].ToUpper(), GameDB.CategoryColor[(int)t.category]) + "   " + UI.Col(GameDB.RarityName[(int)t.rarity].ToUpper(), rcol),
                 15, UI.Text, new Vector2(24f, -452f), new Vector2(fw - 48f, 22f), TextAnchor.UpperLeft, FontStyle.Bold);
-            Txt(file, k ? t.name : "Pièce inconnue", 30, UI.Text, new Vector2(24f, -478f), new Vector2(fw - 48f, 44f), TextAnchor.UpperLeft, FontStyle.Bold);
-            Txt(file, k ? t.desc : "Pas encore découverte.", 18,
+            Txt(file, k ? t.name : (L.En ? "Unknown piece" : "Pièce inconnue"), 30, UI.Text, new Vector2(24f, -478f), new Vector2(fw - 48f, 44f), TextAnchor.UpperLeft, FontStyle.Bold);
+            Txt(file, k ? t.desc : (L.En ? "Not discovered yet." : "Pas encore découverte."), 18,
                 new Color(1f, 1f, 1f, 0.8f), new Vector2(24f, -528f), new Vector2(fw - 48f, 200f));
             if (k)
             {
-                Txt(file, $"EN SAC  <color=#ffffff>{g.Owned(t.id)}</color>        VALEUR  <color=#ffffff>{t.Value}</color>", 16, Faint,
+                Txt(file, (L.En ? $"IN BAG  <color=#ffffff>{g.Owned(t.id)}</color>        VALUE  <color=#ffffff>{t.Value}</color>" : $"EN SAC  <color=#ffffff>{g.Owned(t.id)}</color>        VALEUR  <color=#ffffff>{t.Value}</color>"), 16, Faint,
                     new Vector2(24f, -760f), new Vector2(fw - 48f, 24f), TextAnchor.UpperLeft, FontStyle.Bold).font = Codex.Mono;
-                Txt(file, g.FirstDonation(t.id) ? UI.Col($"Premier don au musée payé double : {t.Value * 2} crédits", UI.Gold) : UI.Col("Exposée au musée", Cyan),
+                Txt(file, g.FirstDonation(t.id) ? UI.Col((L.En ? $"First donation to the museum pays double: {t.Value * 2} credits" : $"Premier don au musée payé double : {t.Value * 2} crédits"), UI.Gold) : UI.Col((L.En ? "On display at the museum" : "Exposée au musée"), Cyan),
                     17, UI.Text, new Vector2(24f, -792f), new Vector2(fw - 48f, 50f));
             }
         }
@@ -521,7 +521,7 @@ namespace MarsBloom
         {
             const float listW = 990f, cardH = 178f, gap = 10f;
             var entries = Lexicon.Known;
-            var listF = Frame(content, $"LEXIQUE  ·  {entries.Count} FICHES", new Vector2(0f, 1f), Vector2.zero, new Vector2(listW, 890f));
+            var listF = Frame(content, (L.En ? $"LEXICON  ·  {entries.Count} ENTRIES" : $"LEXIQUE  ·  {entries.Count} FICHES"), new Vector2(0f, 1f), Vector2.zero, new Vector2(listW, 890f));
             var area = UI.Rect("Area", listF);
             area.Stretch(16f, 16f, 16f, 56f);
             var list = ScrollIn(area);
@@ -530,7 +530,7 @@ namespace MarsBloom
             float cw = (avail - gap * (cols - 1)) / cols;
             if (entries.Count == 0)
             {
-                var none = UI.Label(list, "Aucune fiche pour l'instant : elles s'ajoutent à mesure que tu découvres outils, combinaisons et machines.", 18, UI.Dim, TextAnchor.UpperLeft, FontStyle.Italic);
+                var none = UI.Label(list, (L.En ? "No entries yet: they are added as you discover tools, suits and machines." : "Aucune fiche pour l'instant : elles s'ajoutent à mesure que tu découvres outils, combinaisons et machines."), 18, UI.Dim, TextAnchor.UpperLeft, FontStyle.Italic);
                 UI.Size(none, avail, 80f);
                 return;
             }
@@ -578,7 +578,7 @@ namespace MarsBloom
             // ---- the selected file
             var en = entries.Find(x => x.id == selectedLex) ?? entries[0];
             const float fw = 520f;
-            var file = Frame(content, "FICHE TECHNIQUE", new Vector2(0f, 1f), new Vector2(listW + 30f, 0f), new Vector2(fw, 890f));
+            var file = Frame(content, (L.En ? "TECHNICAL SHEET" : "FICHE TECHNIQUE"), new Vector2(0f, 1f), new Vector2(listW + 30f, 0f), new Vector2(fw, 890f));
             var big = UI.Rect("BigPicture", file.transform);
             big.Place(new Vector2(0f, 1f), new Vector2(24f, -56f), new Vector2(fw - 48f, 290f));
             var glow = UI.Panel(big, "Glow", new Color(en.color.r, en.color.g, en.color.b, 0.07f));
@@ -587,7 +587,7 @@ namespace MarsBloom
             glow.rectTransform.Stretch();
             DeployView.Pic(big, en.pic(), 8f);
             int gIdx = System.Array.IndexOf(Lexicon.Groups, en.group);
-            Txt(file, UI.Col(en.group, gIdx >= 0 ? Lexicon.GroupColors[gIdx] : Amber) + (en.owned() ? "   " + UI.Col(en.id.StartsWith("tool:") ? "POSSÉDÉ" : en.id.StartsWith("machine:") ? "INSTALLÉ" : "EN SERVICE", Cyan) : ""),
+            Txt(file, UI.Col(en.group, gIdx >= 0 ? Lexicon.GroupColors[gIdx] : Amber) + (en.owned() ? "   " + UI.Col(en.id.StartsWith("tool:") ? (L.En ? "OWNED" : "POSSÉDÉ") : en.id.StartsWith("machine:") ? (L.En ? "INSTALLED" : "INSTALLÉ") : (L.En ? "IN SERVICE" : "EN SERVICE"), Cyan) : ""),
                 15, UI.Text, new Vector2(24f, -360f), new Vector2(fw - 48f, 22f), TextAnchor.UpperLeft, FontStyle.Bold);
             Txt(file, en.name, 28, UI.Text, new Vector2(24f, -384f), new Vector2(fw - 48f, 40f), TextAnchor.UpperLeft, FontStyle.Bold);
             Txt(file, UI.NoKeys(en.lore), 17, new Color(1f, 1f, 1f, 0.8f), new Vector2(24f, -430f), new Vector2(fw - 48f, 196f));
@@ -607,16 +607,16 @@ namespace MarsBloom
         void BuildContracts()
         {
             var d = Game.I.Data;
-            var f = Frame(content, $"CONTRATS OUVERTS  ·  {d.contracts.Count}", new Vector2(0f, 1f), Vector2.zero, new Vector2(1000f, 600f));
+            var f = Frame(content, (L.En ? $"OPEN CONTRACTS  ·  {d.contracts.Count}" : $"CONTRATS OUVERTS  ·  {d.contracts.Count}"), new Vector2(0f, 1f), Vector2.zero, new Vector2(1000f, 600f));
             float y = -66f;
-            if (d.contracts.Count == 0) Txt(f, "<i>De nouveaux contrats arrivent…</i>", 20, Faint, new Vector2(24f, y), new Vector2(940f, 30f));
+            if (d.contracts.Count == 0) Txt(f, (L.En ? "<i>New contracts are on their way…</i>" : "<i>De nouveaux contrats arrivent…</i>"), 20, Faint, new Vector2(24f, y), new Vector2(940f, 30f));
             foreach (var c in d.contracts)
             {
                 var col = c.currency == Currency.Credits ? Amber : Cyan;
                 var strip = UI.Panel(f, "Strip", col);
                 strip.sprite = null;
                 strip.rectTransform.Place(new Vector2(0f, 1f), new Vector2(24f, y), new Vector2(5f, 70f));
-                Txt(f, c.currency == Currency.Credits ? "MUSÉE" : "ONU", 14, col, new Vector2(42f, y), new Vector2(200f, 20f), TextAnchor.UpperLeft, FontStyle.Bold);
+                Txt(f, c.currency == Currency.Credits ? (L.En ? "MUSEUM" : "MUSÉE") : (L.En ? "UN" : "ONU"), 14, col, new Vector2(42f, y), new Vector2(200f, 20f), TextAnchor.UpperLeft, FontStyle.Bold);
                 Txt(f, Contracts.Describe(c), 20, UI.Text, new Vector2(42f, y - 22f), new Vector2(930f, 50f));
                 y -= 92f;
             }
@@ -628,26 +628,26 @@ namespace MarsBloom
         {
             var g = Game.I;
             var d = g.Data;
-            var f = Frame(content, "ANALYSE ATMOSPHÉRIQUE", new Vector2(0f, 1f), Vector2.zero, new Vector2(820f, 760f));
+            var f = Frame(content, (L.En ? "ATMOSPHERIC ANALYSIS" : "ANALYSE ATMOSPHÉRIQUE"), new Vector2(0f, 1f), Vector2.zero, new Vector2(820f, 760f));
             float o2 = g.Pct(d.o2), n2 = g.Pct(d.n2), co2 = g.Pct(d.co2);
             float y = -70f;
-            Meter(f, "Terraformation", $"{g.TerraformIndex * 100f:0.0} %", g.TerraformIndex, UI.Gold, y, 820f); y -= 74f;
-            Meter(f, "Oxygène O₂", $"{o2:0.00} %  <size=15><color=#ffffff70>/ {GameDB.WinO2:0} %</color></size>", o2 / GameDB.WinO2, new Color(0.5f, 0.85f, 1f), y, 820f); y -= 74f;
-            Meter(f, "Azote N₂", $"{n2:0.0} %  <size=15><color=#ffffff70>/ {GameDB.WinN2:0} %</color></size>", n2 / GameDB.WinN2, new Color(0.85f, 0.75f, 1f), y, 820f); y -= 74f;
-            Meter(f, "Dioxyde de carbone CO₂", $"{co2:0.0} %", co2 / 100f, new Color(1f, 0.6f, 0.4f), y, 820f); y -= 74f;
-            Meter(f, "Humidité", $"{g.Humidity:0.0} %  <size=15><color=#ffffff70>/ {GameDB.WinHumidity:0} %</color></size>", g.Humidity / GameDB.WinHumidity, new Color(0.55f, 0.85f, 1f), y, 820f); y -= 74f;
+            Meter(f, (L.En ? "Terraforming" : "Terraformation"), $"{g.TerraformIndex * 100f:0.0} %", g.TerraformIndex, UI.Gold, y, 820f); y -= 74f;
+            Meter(f, (L.En ? "Oxygen O₂" : "Oxygène O₂"), $"{o2:0.00} %  <size=15><color=#ffffff70>/ {GameDB.WinO2:0} %</color></size>", o2 / GameDB.WinO2, new Color(0.5f, 0.85f, 1f), y, 820f); y -= 74f;
+            Meter(f, (L.En ? "Nitrogen N₂" : "Azote N₂"), $"{n2:0.0} %  <size=15><color=#ffffff70>/ {GameDB.WinN2:0} %</color></size>", n2 / GameDB.WinN2, new Color(0.85f, 0.75f, 1f), y, 820f); y -= 74f;
+            Meter(f, (L.En ? "Carbon dioxide CO₂" : "Dioxyde de carbone CO₂"), $"{co2:0.0} %", co2 / 100f, new Color(1f, 0.6f, 0.4f), y, 820f); y -= 74f;
+            Meter(f, (L.En ? "Humidity" : "Humidité"), $"{g.Humidity:0.0} %  <size=15><color=#ffffff70>/ {GameDB.WinHumidity:0} %</color></size>", g.Humidity / GameDB.WinHumidity, new Color(0.55f, 0.85f, 1f), y, 820f); y -= 74f;
             float temp = g.TemperatureC;
-            Meter(f, "Température", $"{temp:0.0} °C  <size=15><color=#ffffff70>/ {GameDB.WinTemp:0} °C</color></size>", Mathf.InverseLerp(-63f, GameDB.WinTemp, temp),
+            Meter(f, (L.En ? "Temperature" : "Température"), $"{temp:0.0} °C  <size=15><color=#ffffff70>/ {GameDB.WinTemp:0} °C</color></size>", Mathf.InverseLerp(-63f, GameDB.WinTemp, temp),
                 temp >= 0f ? UI.Green : temp > -30f ? UI.Gold : UI.Blue, y, 820f); y -= 74f;
-            Txt(f, "Pression", 17, Faint, new Vector2(24f, y), new Vector2(300f, 24f));
+            Txt(f, (L.En ? "Pressure" : "Pression"), 17, Faint, new Vector2(24f, y), new Vector2(300f, 24f));
             Txt(f, $"{g.PressureKPa:0.000} kPa", 19, UI.Text, new Vector2(24f, y), new Vector2(772f, 24f), TextAnchor.UpperRight, FontStyle.Bold);
 
-            var res = Frame(content, "RÉSERVES DE LA BASE", new Vector2(0f, 1f), new Vector2(850f, 0f), new Vector2(570f, 300f));
-            Txt(res, $"Eau   {UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))}", 22, UI.Text, new Vector2(24f, -70f), new Vector2(520f, 32f));
-            Txt(res, $"Ergols   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))}", 22, UI.Text, new Vector2(24f, -110f), new Vector2(520f, 32f));
-            Txt(res, $"Crédits du musée   {UI.Col(d.credits.ToString(), Amber)}", 22, UI.Text, new Vector2(24f, -150f), new Vector2(520f, 32f));
-            Txt(res, $"Subventions ONU   {UI.Col(d.subsidies.ToString(), Cyan)}", 22, UI.Text, new Vector2(24f, -190f), new Vector2(520f, 32f));
-            Txt(res, $"Prochain rapport à l'ONU dans {Mathf.CeilToInt(d.reportTimer)} s", 16, Faint, new Vector2(24f, -240f), new Vector2(520f, 24f));
+            var res = Frame(content, (L.En ? "BASE RESERVES" : "RÉSERVES DE LA BASE"), new Vector2(0f, 1f), new Vector2(850f, 0f), new Vector2(570f, 300f));
+            Txt(res, (L.En ? $"Water   {UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))}" : $"Eau   {UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))}"), 22, UI.Text, new Vector2(24f, -70f), new Vector2(520f, 32f));
+            Txt(res, (L.En ? $"Propellant   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))}" : $"Ergols   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))}"), 22, UI.Text, new Vector2(24f, -110f), new Vector2(520f, 32f));
+            Txt(res, (L.En ? $"Museum credits   {UI.Col(d.credits.ToString(), Amber)}" : $"Crédits du musée   {UI.Col(d.credits.ToString(), Amber)}"), 22, UI.Text, new Vector2(24f, -150f), new Vector2(520f, 32f));
+            Txt(res, (L.En ? $"UN grants   {UI.Col(d.subsidies.ToString(), Cyan)}" : $"Subventions ONU   {UI.Col(d.subsidies.ToString(), Cyan)}"), 22, UI.Text, new Vector2(24f, -190f), new Vector2(520f, 32f));
+            Txt(res, (L.En ? $"Next report to the UN in {Mathf.CeilToInt(d.reportTimer)} s" : $"Prochain rapport à l'ONU dans {Mathf.CeilToInt(d.reportTimer)} s"), 16, Faint, new Vector2(24f, -240f), new Vector2(520f, 24f));
         }
 
         // ------------------------------------------------------------- helpers

@@ -44,10 +44,10 @@ namespace MarsBloom
             get
             {
                 var d = Game.I.Data;
-                if (mode == Mode.Docked) return "PIP — en recharge dans son module";
-                if (d.roverFueled) return "[E] Parler à PIP     [R] Commander du matériel (antenne)";
-                if (MissionOneDone) return $"[E] Parler à PIP     [R] Donner {FuelCost:0.0} kg d'ergols  <size=16>({d.hydrogen:0.0} kg)</size>";
-                return "[E] Parler à PIP";
+                if (mode == Mode.Docked) return (L.En ? "PIP — recharging in its module" : "PIP — en recharge dans son module");
+                if (d.roverFueled) return (L.En ? "[E] Talk to PIP     [R] Order equipment (antenna)" : "[E] Parler à PIP     [R] Commander du matériel (antenne)");
+                if (MissionOneDone) return (L.En ? $"[E] Talk to PIP     [R] Give {FuelCost:0.0} kg of propellant  <size=16>({d.hydrogen:0.0} kg)</size>" : $"[E] Parler à PIP     [R] Donner {FuelCost:0.0} kg d'ergols  <size=16>({d.hydrogen:0.0} kg)</size>");
+                return (L.En ? "[E] Talk to PIP" : "[E] Parler à PIP");
             }
         }
         public bool HoldToUse => false;
@@ -58,11 +58,11 @@ namespace MarsBloom
             var d = Game.I.Data;
             var step = Objectives.Current;
             if (!d.roverFueled && !MissionOneDone)
-                Say("Bip ! Mes batteries d'ergols sont à plat. Je reste ici, immobile, magnifique. Rapporte 15 L d'eau, de la glace bleu-gris, et je redeviens le meilleur robot de la planète. Le seul, d'accord. Mais le meilleur.");
+                Say((L.En ? "Beep! My propellant batteries are flat. I'm staying here, motionless, magnificent. Bring back 15 L of water, from the blue-grey ice, and I'll be the best robot on the planet again. The only one, fine. But the best." : "Bip ! Mes batteries d'ergols sont à plat. Je reste ici, immobile, magnifique. Rapporte 15 L d'eau, de la glace bleu-gris, et je redeviens le meilleur robot de la planète. Le seul, d'accord. Mais le meilleur."));
             else if (!d.roverFueled)
-                Say($"Bip-bip ! Donne-moi {FuelCost:0.0} kg d'ergols et je te suis partout. PARTOUT. Même là où c'est dangereux. Surtout derrière toi. Et mon antenne commandera du matériel à l'ONU et au musée.");
+                Say((L.En ? $"Beep-beep! Give me {FuelCost:0.0} kg of propellant and I'll follow you everywhere. EVERYWHERE. Even where it's dangerous. Especially behind you. And my antenna will order equipment from the UN and the museum." : $"Bip-bip ! Donne-moi {FuelCost:0.0} kg d'ergols et je te suis partout. PARTOUT. Même là où c'est dangereux. Surtout derrière toi. Et mon antenne commandera du matériel à l'ONU et au musée."));
             else
-                Say(step != null ? $"Bip ! Prochaine étape : {step.title}. {step.hint}" : "Bip-bip ! Mars est respirable. J'ai pleuré. Je n'ai pas de glandes lacrymales, mais j'ai pleuré. Ne le dis à personne. Ou dis-le à tout le monde, en fait.");
+                Say(step != null ? (L.En ? $"Beep! Next step: {step.title}. {step.hint}" : $"Bip ! Prochaine étape : {step.title}. {step.hint}") : (L.En ? "Beep-beep! Mars is breathable. I cried. I have no tear ducts, but I cried. Don't tell anyone. Or tell everyone, actually." : "Bip-bip ! Mars est respirable. J'ai pleuré. Je n'ai pas de glandes lacrymales, mais j'ai pleuré. Ne le dis à personne. Ou dis-le à tout le monde, en fait."));
         }
 
         public void Secondary()
@@ -75,10 +75,10 @@ namespace MarsBloom
                 ShipMenu.I.Open(ShipMenu.Tab.UN, ShipMenu.Source.Pip);
                 return;
             }
-            if (!MissionOneDone) { Say("Bip… On finit d'abord la première mission : l'eau. Ne t'inquiète pas pour moi. Je suis un robot immobile au réservoir vide, je n'ai que ça à faire."); return; }
+            if (!MissionOneDone) { Say((L.En ? "Beep… First we finish the first mission: water. Don't worry about me. I'm a motionless robot with an empty tank, I've got nothing else to do." : "Bip… On finit d'abord la première mission : l'eau. Ne t'inquiète pas pour moi. Je suis un robot immobile au réservoir vide, je n'ai que ça à faire.")); return; }
             if (d.hydrogen < FuelCost)
             {
-                Say($"Il me faut {FuelCost:0.0} kg d'ergols, tu en as {d.hydrogen:0.0}. C'est mathématiquement insuffisant, et émotionnellement blessant. Bouton orange ERGOLS, à la station d'eau sur le flanc droit du vaisseau : 15 L d'eau suffisent !");
+                Say((L.En ? $"I need {FuelCost:0.0} kg of propellant, you have {d.hydrogen:0.0}. That's mathematically insufficient, and emotionally hurtful. Orange PROPELLANT button, at the water station on the lander's right flank: 15 L of water is enough!" : $"Il me faut {FuelCost:0.0} kg d'ergols, tu en as {d.hydrogen:0.0}. C'est mathématiquement insuffisant, et émotionnellement blessant. Bouton orange ERGOLS, à la station d'eau sur le flanc droit du vaisseau : 15 L d'eau suffisent !"));
                 return;
             }
             d.hydrogen -= FuelCost;
@@ -88,8 +88,8 @@ namespace MarsBloom
             antennaPulse = 2f;
             Sfx.Play(Sfx.Fanfare, 0.45f, 0f);
             Juice.Shake(0.05f, 0.2f);
-            Say("Glou-glou-bip ! Réservoirs pleins ! Je me sens INVINCIBLE. Ne vérifie pas. Je te suis, commandant ! Pas trop vite. Et pas vers les endroits qui font peur.");
-            Say("Et mon antenne est en ligne : face à moi, tu peux commander du matériel où que tu sois. L'ONU livre toujours. Parfois même au bon endroit.");
+            Say((L.En ? "Glug-glug-beep! Tanks full! I feel INVINCIBLE. Don't check. I'm following you, commander! Not too fast. And not towards the scary places." : "Glou-glou-bip ! Réservoirs pleins ! Je me sens INVINCIBLE. Ne vérifie pas. Je te suis, commandant ! Pas trop vite. Et pas vers les endroits qui font peur."));
+            Say((L.En ? "And my antenna is online: facing me, you can order equipment wherever you are. The UN always delivers. Sometimes even to the right place." : "Et mon antenne est en ligne : face à moi, tu peux commander du matériel où que tu sois. L'ONU livre toujours. Parfois même au bon endroit."));
             mode = Mode.Following;
         }
 
@@ -224,15 +224,15 @@ namespace MarsBloom
             transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
             mode = Game.I.Data.roverFueled ? Mode.Following : Mode.Parked;
             if (!greet) yield break;
-            Say("Bip-bip ! Bonjour, commandant ! Je suis PIP, ton rover d'assistance, ton meilleur ami et, statistiquement, ton seul ami sur cette planète. Félicitations, tu as très bien choisi.");
-            Say("Tu sais pourquoi on s'est posés ici ? Le grand cratère juste à côté : ses pentes sont faites de glace, la plus grosse lentille d'Arcadia. L'ONU a choisi l'endroit. Moi, j'aurais choisi une plage.");
-            Say("La glace, c'est notre eau, nos ergols, notre oxygène. Bref, c'est la vie. Aucune pression.");
-            Say("Mauvaise nouvelle : mes réservoirs d'ergols sont vides. Je reste garé ici, au pied de la rampe. Courageusement.");
-            Say("Bonne nouvelle : l'ONU nous envoie une machine à vapeur dès qu'on aura de quoi la faire tourner. Elle aura moins de personnalité que moi. Tout le monde a moins de personnalité que moi.");
+            Say((L.En ? "Beep-beep! Hello, commander! I'm PIP, your assistance rover, your best friend and, statistically, your only friend on this planet. Congratulations, you chose very well." : "Bip-bip ! Bonjour, commandant ! Je suis PIP, ton rover d'assistance, ton meilleur ami et, statistiquement, ton seul ami sur cette planète. Félicitations, tu as très bien choisi."));
+            Say((L.En ? "Do you know why we landed here? The big crater right next to us: its slopes are made of ice, the largest lens in Arcadia. The UN picked the spot. I would have picked a beach." : "Tu sais pourquoi on s'est posés ici ? Le grand cratère juste à côté : ses pentes sont faites de glace, la plus grosse lentille d'Arcadia. L'ONU a choisi l'endroit. Moi, j'aurais choisi une plage."));
+            Say((L.En ? "Ice is our water, our propellant, our oxygen. In short, it's life. No pressure." : "La glace, c'est notre eau, nos ergols, notre oxygène. Bref, c'est la vie. Aucune pression."));
+            Say((L.En ? "Bad news: my propellant tanks are empty. I'm staying parked here, at the foot of the ramp. Bravely." : "Mauvaise nouvelle : mes réservoirs d'ergols sont vides. Je reste garé ici, au pied de la rampe. Courageusement."));
+            Say((L.En ? "Good news: the UN will send us a steam engine as soon as we have something to run it on. It'll have less personality than me. Everyone has less personality than me." : "Bonne nouvelle : l'ONU nous envoie une machine à vapeur dès qu'on aura de quoi la faire tourner. Elle aura moins de personnalité que moi. Tout le monde a moins de personnalité que moi."));
             if (!Game.I.Data.flagPlanted)
-                Say("Mais d'abord, la tradition : plante le drapeau de l'ONU dehors, où tu veux ! Choisis bien, il y aura des photos. Il n'y aura pas de photos.");
+                Say((L.En ? "But first, tradition: plant the UN flag outside, wherever you like! Choose well, there will be photos. There will be no photos." : "Mais d'abord, la tradition : plante le drapeau de l'ONU dehors, où tu veux ! Choisis bien, il y aura des photos. Il n'y aura pas de photos."));
             else
-                Say("Première mission : extraire de l'eau ! Pioche les blocs de glace bleu-gris. Je la transformerai en ergols. Je fais la partie difficile, je te laisse la gloire.");
+                Say((L.En ? "First mission: extract water! Mine the blue-grey ice blocks. I'll turn it into propellant. I do the hard part, you get the glory." : "Première mission : extraire de l'eau ! Pioche les blocs de glace bleu-gris. Je la transformerai en ergols. Je fais la partie difficile, je te laisse la gloire."));
         }
 
         // ------------------------------------------------------------ story
@@ -240,14 +240,14 @@ namespace MarsBloom
         /// Hooked on every completed objective step.
         static readonly string[] Cheers =
         {
-            "Bien joué ! J'ai tout vu, je témoignerai en ta faveur. Étape suivante : {0}.",
-            "Bravo ! Je n'en attendais pas moins. En fait si, j'en attendais moins. Beaucoup moins. Étape suivante : {0}.",
-            "Succès enregistré. Je l'ajoute à ton dossier, à côté du reste. Le reste est plus épais. Étape suivante : {0}.",
-            "Incroyable ! Enfin, crédible. Disons honorable. Bon, c'est fait. Étape suivante : {0}.",
-            "Tu progresses ! Je le dirai à l'ONU. Ils diront « qui ? ». Je leur montrerai une photo. Étape suivante : {0}.",
-            "Mission accomplie ! J'ai fait un petit bruit de victoire. Bip. Et un deuxième, juste pour moi. Bip. Étape suivante : {0}.",
-            "Excellent travail ! Je m'attribue trente pour cent du mérite, pour le soutien moral. Étape suivante : {0}.",
-            "Ça, c'est fait ! Et personne n'a explosé. Je note ça comme une victoire totale. Étape suivante : {0}.",
+            (L.En ? "Well played! I saw everything, I'll testify in your favour. Next step: {0}." : "Bien joué ! J'ai tout vu, je témoignerai en ta faveur. Étape suivante : {0}."),
+            (L.En ? "Bravo! I expected nothing less. Actually, I did expect less. Much less. Next step: {0}." : "Bravo ! Je n'en attendais pas moins. En fait si, j'en attendais moins. Beaucoup moins. Étape suivante : {0}."),
+            (L.En ? "Success recorded. I'm adding it to your file, next to the rest. The rest is thicker. Next step: {0}." : "Succès enregistré. Je l'ajoute à ton dossier, à côté du reste. Le reste est plus épais. Étape suivante : {0}."),
+            (L.En ? "Incredible! Well, credible. Let's say honourable. Right, it's done. Next step: {0}." : "Incroyable ! Enfin, crédible. Disons honorable. Bon, c'est fait. Étape suivante : {0}."),
+            (L.En ? "You're making progress! I'll tell the UN. They'll say \"who?\". I'll show them a photo. Next step: {0}." : "Tu progresses ! Je le dirai à l'ONU. Ils diront « qui ? ». Je leur montrerai une photo. Étape suivante : {0}."),
+            (L.En ? "Mission accomplished! I made a little victory noise. Beep. And a second one, just for me. Beep. Next step: {0}." : "Mission accomplie ! J'ai fait un petit bruit de victoire. Bip. Et un deuxième, juste pour moi. Bip. Étape suivante : {0}."),
+            (L.En ? "Excellent work! I'm claiming thirty percent of the credit, for moral support. Next step: {0}." : "Excellent travail ! Je m'attribue trente pour cent du mérite, pour le soutien moral. Étape suivante : {0}."),
+            (L.En ? "That's done! And nobody exploded. I'm logging it as a total victory. Next step: {0}." : "Ça, c'est fait ! Et personne n'a explosé. Je note ça comme une victoire totale. Étape suivante : {0}."),
         };
 
         public static void OnStepDone(int index)
@@ -257,8 +257,8 @@ namespace MarsBloom
             if (index == 0)
             {
                 // the flag stands: now the real work starts
-                I.Say("Bip ! Mars est officiellement une mission de l'ONU. Le drapeau tient debout : c'est déjà mieux que les trois précédents. Ton équipement est arrivé !");
-                I.Say("Première vraie mission : extraire de l'eau ! Pioche les blocs de glace bleu-gris. Je la transformerai en ergols. Je fais la partie difficile, je te laisse la gloire.");
+                I.Say((L.En ? "Beep! Mars is officially a UN mission. The flag is standing: that's already better than the last three. Your equipment has arrived!" : "Bip ! Mars est officiellement une mission de l'ONU. Le drapeau tient debout : c'est déjà mieux que les trois précédents. Ton équipement est arrivé !"));
+                I.Say((L.En ? "First real mission: extract water! Mine the blue-grey ice blocks. I'll turn it into propellant. I do the hard part, you get the glory." : "Première vraie mission : extraire de l'eau ! Pioche les blocs de glace bleu-gris. Je la transformerai en ergols. Je fais la partie difficile, je te laisse la gloire."));
                 return;
             }
             if (index == 2 && !d.steamDelivered)
@@ -272,23 +272,23 @@ namespace MarsBloom
 
         IEnumerator SteamMission()
         {
-            Say("Excellent ! Je convertis l'eau en ergols… hydrogène et oxygène. Si ça explose, ce n'était pas moi. Ça n'a pas explosé ! Je le savais. J'en étais presque sûr. Réservoirs remplis !");
+            Say((L.En ? "Excellent! I'm converting the water into propellant… hydrogen and oxygen. If it explodes, it wasn't me. It didn't explode! I knew it. I was almost sure. Tanks filled!" : "Excellent ! Je convertis l'eau en ergols… hydrogène et oxygène. Si ça explose, ce n'était pas moi. Ça n'a pas explosé ! Je le savais. J'en étais presque sûr. Réservoirs remplis !"));
             yield return new WaitForSeconds(2.5f);
             Game.I.UnloadCarried();                        // PIP empties the commander's mining tank first
             Game.I.Electrolyse(Mathf.Min(Game.I.Data.water, 15f));
             Game.I.Data.hydrogen = Mathf.Max(Game.I.Data.hydrogen, 2.5f);
             Game.I.RaiseChanged();
             yield return new WaitForSeconds(4f);
-            Say("J'ai prévenu l'ONU. La machine à vapeur arrive… regarde le ciel ! Et un peu sur le côté, au cas où.");
+            Say((L.En ? "I've told the UN. The steam engine is on its way… look at the sky! And a little to the side, just in case." : "J'ai prévenu l'ONU. La machine à vapeur arrive… regarde le ciel ! Et un peu sur le côté, au cas où."));
             yield return new WaitForSeconds(3f);
             SteamDelivery.Launch();
         }
 
         public void SteamLanded()
         {
-            Say("Livraison réussie ! Elle brûle les ergols pour chauffer l'air et relâcher de la vapeur d'eau. Personne n'a été écrasé. Cette fois. J'ai bien fait de me garer loin. Je me gare toujours loin. C'est mon secret.");
+            Say((L.En ? "Delivery successful! It burns propellant to warm the air and release water vapour. Nobody got crushed. This time. Good thing I parked far away. I always park far away. That's my secret." : "Livraison réussie ! Elle brûle les ergols pour chauffer l'air et relâcher de la vapeur d'eau. Personne n'a été écrasé. Cette fois. J'ai bien fait de me garer loin. Je me gare toujours loin. C'est mon secret."));
             if (!Game.I.Data.roverFueled)
-                Say($"Et si tu me donnes {FuelCost:0.0} kg d'ergols, je pourrai enfin te suivre… et commander du matériel avec mon antenne ! Je promets de ne presque pas parler. Enfin, de parler moins. Enfin, de parler de choses intéressantes. Enfin, de parler.");
+                Say((L.En ? $"And if you give me {FuelCost:0.0} kg of propellant, I'll finally be able to follow you… and order equipment with my antenna! I promise to barely talk. Well, to talk less. Well, to talk about interesting things. Well, to talk." : $"Et si tu me donnes {FuelCost:0.0} kg d'ergols, je pourrai enfin te suivre… et commander du matériel avec mon antenne ! Je promets de ne presque pas parler. Enfin, de parler moins. Enfin, de parler de choses intéressantes. Enfin, de parler."));
         }
 
         // ---------------------------------------------------------- movement
@@ -521,7 +521,7 @@ namespace MarsBloom
             mode = Mode.Docked;
             ShipInterior.PipCharging(true);
             Sfx.Play(Sfx.Clink, 0.4f, 0.1f);
-            if (!dockedOnce) { dockedOnce = true; Say("Je me branche dans mon module pour recharger. Ne touche à rien. Surtout pas à moi. Je t'attends ici ! Ne pars pas sans dire au revoir. Je le saurais."); }
+            if (!dockedOnce) { dockedOnce = true; Say((L.En ? "I'm plugging into my module to recharge. Don't touch anything. Especially not me. I'll wait for you here! Don't leave without saying goodbye. I'd know." : "Je me branche dans mon module pour recharger. Ne touche à rien. Surtout pas à moi. Je t'attends ici ! Ne pars pas sans dire au revoir. Je le saurais.")); }
             route = null;
         }
 
@@ -574,7 +574,7 @@ namespace MarsBloom
                 var c = GetComponent<Collider>();
                 if (c) c.enabled = false;
                 Sfx.Play(Sfx.Beep, 0.4f, 0.1f);
-                if (!boardedOnce) { boardedOnce = true; Say("Je monte ! L'ONU m'a même installé un siège à mon nom. Enfin, à mon numéro de série. C'est pareil. Accroche-toi, je conduis mentalement."); }
+                if (!boardedOnce) { boardedOnce = true; Say((L.En ? "I'm getting in! The UN even fitted a seat with my name on it. Well, my serial number. Same thing. Hold on, I'm driving mentally." : "Je monte ! L'ONU m'a même installé un siège à mon nom. Enfin, à mon numéro de série. C'est pareil. Accroche-toi, je conduis mentalement.")); }
             }
             if (mode != Mode.Riding) return false;
             if (driving) return true;
@@ -716,7 +716,7 @@ namespace MarsBloom
             if (!canShow) return;
             var d = Game.I.Data;
             float hours = d.dayTime * 24.6f;
-            headerText.text = $" PIP-01 ─ LIAISON RADIO ─ CANAL 07          SOL {d.sol:000}   {(int)hours:00}:{(int)(hours % 1f * 60f):00} ";
+            headerText.text = (L.En ? $" PIP-01 ─ RADIO LINK ─ CHANNEL 07          SOL {d.sol:000}   {(int)hours:00}:{(int)(hours % 1f * 60f):00} " : $" PIP-01 ─ LIAISON RADIO ─ CANAL 07          SOL {d.sol:000}   {(int)hours:00}:{(int)(hours % 1f * 60f):00} ");
             var hb = new System.Text.StringBuilder();
             foreach (var h in history) hb.Append("PIP> ").Append(h).AppendLine();
             historyText.text = hb.ToString();
@@ -942,7 +942,7 @@ namespace MarsBloom
             var visual = Machine.BuildModel(def, transform, out _, out _);
             foreach (var c in visual.GetComponentsInChildren<Collider>()) Destroy(c);
             transform.position = final + Vector3.up * 320f;
-            Game.I.ShowBanner("LIVRAISON DE L'ONU", "La machine à vapeur descend de l'orbite. Regarde le ciel !", UI.Orange);
+            Game.I.ShowBanner((L.En ? "UN DELIVERY" : "LIVRAISON DE L'ONU"), (L.En ? "The steam engine is coming down from orbit. Look at the sky!" : "La machine à vapeur descend de l'orbite. Regarde le ciel !"), UI.Orange);
 
             // retro-rocket flames under the crate
             var flames = new GameObject("Retros").transform;
@@ -993,7 +993,7 @@ namespace MarsBloom
             d.steamDelivered = true;
             Machine.Spawn(rec, World.I.MachinesRoot);
             Destroy(visual);
-            Game.I.ShowBanner("MACHINE À VAPEUR LIVRÉE", "Elle brûle des ergols (H₂) pour réchauffer l'air et relâcher de la vapeur d'eau.", UI.Orange);
+            Game.I.ShowBanner((L.En ? "STEAM ENGINE DELIVERED" : "MACHINE À VAPEUR LIVRÉE"), (L.En ? "It burns propellant (H₂) to warm the air and release water vapour." : "Elle brûle des ergols (H₂) pour réchauffer l'air et relâcher de la vapeur d'eau."), UI.Orange);
             Sfx.Play(Sfx.Fanfare, 0.6f, 0f);
             Game.I.Save();
             if (Rover.I) Rover.I.SteamLanded();

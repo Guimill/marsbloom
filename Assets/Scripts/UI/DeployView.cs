@@ -79,7 +79,7 @@ namespace MarsBloom
             var c = HUD.CreateCanvas("DeployView", 15);
             canvas = c.gameObject;
             var root = canvas.transform;
-            var (_, r) = Codex.Header(root, "COMMANDE TERRE  <size=18><color=#ffffff88>//  LIVRAISON PAR CAPSULE ORBITALE</color></size>");
+            var (_, r) = Codex.Header(root, (L.En ? "EARTH ORDER  <size=18><color=#ffffff88>//  DELIVERY BY ORBITAL CAPSULE</color></size>" : "COMMANDE TERRE  <size=18><color=#ffffff88>//  LIVRAISON PAR CAPSULE ORBITALE</color></size>"));
             title = r;
 
             BuildCatalogue(root);
@@ -99,9 +99,9 @@ namespace MarsBloom
         /// The catalogue's sections: the museum's machines, the UN's, and the ergols network (UN).
         static readonly (string title, Color color, System.Func<ItemDef, bool> has)[] Groups =
         {
-            ("MUSÉE  ·  CRÉDITS", UI.Orange, d => d.currency == Currency.Credits && !d.network),
-            ("ONU  ·  SUBVENTIONS", UI.Blue, d => d.currency == Currency.Subsidies && !d.network),
-            ("RÉSEAU D'ERGOLS  ·  ONU", new Color(1f, 0.78f, 0.45f), d => d.network),
+            ((L.En ? "MUSEUM  ·  CREDITS" : "MUSÉE  ·  CRÉDITS"), UI.Orange, d => d.currency == Currency.Credits && !d.network),
+            ((L.En ? "UN  ·  GRANTS" : "ONU  ·  SUBVENTIONS"), UI.Blue, d => d.currency == Currency.Subsidies && !d.network),
+            ((L.En ? "PROPELLANT NETWORK  ·  UN" : "RÉSEAU D'ERGOLS  ·  ONU"), new Color(1f, 0.78f, 0.45f), d => d.network),
         };
 
         /// Bottom left: the two balances, big, and the ergols reserve.
@@ -109,11 +109,11 @@ namespace MarsBloom
         {
             var frame = Codex.Frame(root, "Balances");
             frame.rectTransform.Place(new Vector2(0f, 0f), new Vector2(30f, 58f), new Vector2(470f, 168f));
-            var head = Codex.TsoLine(frame.transform, "COMPTES ─── SOLDES DISPONIBLES", 15);
+            var head = Codex.TsoLine(frame.transform, (L.En ? "ACCOUNTS ─── AVAILABLE BALANCES" : "COMPTES ─── SOLDES DISPONIBLES"), 15);
             head.rectTransform.Place(new Vector2(0f, 1f), new Vector2(16f, -10f), new Vector2(438f, 24f));
             for (int i = 0; i < 2; i++)
             {
-                var lbl = UI.Label(frame.transform, i == 0 ? "CRÉDITS\nMUSÉE" : "SUBVENTIONS\nONU", 14, Codex.Faint, TextAnchor.UpperLeft, FontStyle.Bold);
+                var lbl = UI.Label(frame.transform, i == 0 ? (L.En ? "MUSEUM\nCREDITS" : "CRÉDITS\nMUSÉE") : L.T("SUBVENTIONS\nONU", "UN\nGRANTS"), 14, Codex.Faint, TextAnchor.UpperLeft, FontStyle.Bold);
                 lbl.rectTransform.Place(new Vector2(0f, 1f), new Vector2(18f + i * 226f, -42f), new Vector2(210f, 36f));
                 var val = UI.Label(frame.transform, "", 46, i == 0 ? UI.Orange : UI.Blue, TextAnchor.UpperLeft, FontStyle.Bold);
                 val.rectTransform.Place(new Vector2(0f, 1f), new Vector2(16f + i * 226f, -76f), new Vector2(214f, 56f));
@@ -131,7 +131,7 @@ namespace MarsBloom
             const float w = 470f, h = 754f, gap = 8f, cardH = 140f;
             var frame = Codex.Frame(root, "Catalogue");
             frame.rectTransform.Place(new Vector2(0f, 1f), new Vector2(30f, -94f), new Vector2(w, h));
-            var head = Codex.TsoLine(frame.transform, "CATALOGUE ─── MACHINES", 15);
+            var head = Codex.TsoLine(frame.transform, (L.En ? "CATALOGUE ─── MACHINES" : "CATALOGUE ─── MACHINES"), 15);
             head.rectTransform.Place(new Vector2(0f, 1f), new Vector2(16f, -10f), new Vector2(w - 32f, 24f));
 
             var area = UI.Rect("Area", frame.transform);
@@ -199,7 +199,7 @@ namespace MarsBloom
             var frame = Codex.Frame(root, "File");
             frame.rectTransform.Place(new Vector2(1f, 1f), new Vector2(-30f, -94f), new Vector2(w, 790f));
             var ft = frame.transform;
-            var head = Codex.TsoLine(ft, "FICHE ─── COMMANDE", 15);
+            var head = Codex.TsoLine(ft, (L.En ? "SHEET ─── ORDER" : "FICHE ─── COMMANDE"), 15);
             head.rectTransform.Place(new Vector2(0f, 1f), new Vector2(16f, -10f), new Vector2(w - 32f, 24f));
 
             var big = UI.Rect("BigPicture", ft);
@@ -283,11 +283,11 @@ namespace MarsBloom
         {
             switch (d.id)
             {
-                case "cable_relay": return $"Câbles : portée {FuelNetwork.Range:0} m";
-                case "fuel_tank": return "Point de vidage de la cuve de minage · relaie les câbles";
-                case "fuel_station": return "Plein de la combinaison : 1,2 kg/s";
-                case LunarRover.Id: return $"Véhicule : {LunarRover.MaxSpeed:0} m/s · {LunarRover.MaxFuel:0} kg d'ergols";
-                case BubbleTurbine.Id: return $"Bulles géantes : +O₂ {d.rate * BubbleTurbine.O2PerN2:0.####} · +N₂ {d.rate} Pa/s · ni câble ni ergols";
+                case "cable_relay": return L.En ? $"Cables: reach {FuelNetwork.Range:0} m" : $"Câbles : portée {FuelNetwork.Range:0} m";
+                case "fuel_tank": return L.T("Point de vidage de la cuve de minage · relaie les câbles", "Mining tank drop-off point · relays cables");
+                case "fuel_station": return L.T("Plein de la combinaison : 1,2 kg/s", "Suit refuelling: 1.2 kg/s");
+                case LunarRover.Id: return (L.En ? $"Vehicle: {LunarRover.MaxSpeed:0} m/s · {LunarRover.MaxFuel:0} kg of propellant" : $"Véhicule : {LunarRover.MaxSpeed:0} m/s · {LunarRover.MaxFuel:0} kg d'ergols");
+                case BubbleTurbine.Id: return (L.En ? $"Giant bubbles: +O₂ {d.rate * BubbleTurbine.O2PerN2:0.####} · +N₂ {d.rate} Pa/s · no cable, no propellant" : $"Bulles géantes : +O₂ {d.rate * BubbleTurbine.O2PerN2:0.####} · +N₂ {d.rate} Pa/s · ni câble ni ergols");
             }
             string s = d.effect switch
             {
@@ -298,7 +298,7 @@ namespace MarsBloom
                 MachineEffect.AddH2O => $"+H₂O : {d.rate} Pa/s",
                 _ => $"+O₂ : {d.rate} Pa/s"
             };
-            if (d.fuel > 0f) s += $"  ·  ergols {d.fuel * 60f:0.##} kg/min";
+            if (d.fuel > 0f) s += (L.En ? $"  ·  propellant {d.fuel * 60f:0.##} kg/min" : $"  ·  ergols {d.fuel * 60f:0.##} kg/min");
             return s;
         }
 
@@ -348,7 +348,7 @@ namespace MarsBloom
                 ring.enabled = true;
             }
             if (!FuelNetwork.Reach(ghostPos, out var at))
-                return $"Trop loin du réseau : rien de branché à moins de {FuelNetwork.Range:0} m (pose un relais de câble entre les deux)";
+                return (L.En ? $"Too far from the network: nothing plugged in within {FuelNetwork.Range:0} m (put a cable relay in between)" : $"Trop loin du réseau : rien de branché à moins de {FuelNetwork.Range:0} m (pose un relais de câble entre les deux)");
             float len = Vector2.Distance(new Vector2(ghostPos.x, ghostPos.z), new Vector2(at.x, at.z));
             int m = Mathf.Clamp(Mathf.CeilToInt(len / 1.5f), 2, 40);
             link.positionCount = m + 1;
@@ -358,7 +358,7 @@ namespace MarsBloom
                 link.SetPosition(i, b.Ground(p.x, p.z) + Vector3.up * 0.35f);
             }
             link.enabled = true;
-            return UI.Col($"À brancher toi-même au réseau une fois livrée  ·  câble de {len:0} m possible", new Color(1f, 0.78f, 0.45f));
+            return UI.Col((L.En ? $"Plug it into the network yourself once delivered  ·  {len:0} m cable possible" : $"À brancher toi-même au réseau une fois livrée  ·  câble de {len:0} m possible"), new Color(1f, 0.78f, 0.45f));
         }
 
         // ------------------------------------------------------------------ open / pick / close
@@ -413,7 +413,7 @@ namespace MarsBloom
             fileDesc.text = UI.NoKeys(d.desc);
             fileGlow.color = new Color(d.color.r, d.color.g, d.color.b, 0.07f);
             var spec = Toy.Capsules[v];
-            capsuleName.text = $"CAPSULE\n{spec.name.ToUpperInvariant()}\n<color=#ffffff70>{spec.H:0.#} M · {spec.petals} PÉTALES</color>";
+            capsuleName.text = (L.En ? $"CAPSULE\n{spec.name.ToUpperInvariant()}\n<color=#ffffff70>{spec.H:0.#} M · {spec.petals} PETALS</color>" : $"CAPSULE\n{spec.name.ToUpperInvariant()}\n<color=#ffffff70>{spec.H:0.#} M · {spec.petals} PÉTALES</color>");
         }
 
         void Step(int dir)
@@ -486,10 +486,10 @@ namespace MarsBloom
         void Refresh()
         {
             var g = Game.I;
-            title.text = $"SOL {g.Data.sol:000}   <color=#ffffff55>·</color>   " + UI.Col($"LIAISON TERRE {(Mathf.Repeat(Time.unscaledTime, 1.6f) < 1.2f ? "●" : "○")}", UI.Blue);
+            title.text = $"SOL {g.Data.sol:000}   <color=#ffffff55>·</color>   " + UI.Col((L.En ? $"EARTH LINK {(Mathf.Repeat(Time.unscaledTime, 1.6f) < 1.2f ? "●" : "○")}" : $"LIAISON TERRE {(Mathf.Repeat(Time.unscaledTime, 1.6f) < 1.2f ? "●" : "○")}"), UI.Blue);
             balCredits.text = g.Data.credits.ToString();
             balSubsidies.text = g.Data.subsidies.ToString();
-            balErgols.text = $"ERGOLS  {g.Data.hydrogen:0.0} KG     RÉSEAU  {FuelNetwork.ConnectedCount("cable_relay")} RELAIS";
+            balErgols.text = (L.En ? $"PROPELLANT  {g.Data.hydrogen:0.0} KG     NETWORK  {FuelNetwork.ConnectedCount("cable_relay")} RELAYS" : $"ERGOLS  {g.Data.hydrogen:0.0} KG     RÉSEAU  {FuelNetwork.ConnectedCount("cable_relay")} RELAIS");
             foreach (var c in cards)
             {
                 var d = c.d;
@@ -498,7 +498,7 @@ namespace MarsBloom
                 bool locked = paid == 0 && !g.Maxed(d) && !d.requirement(g);
                 bool sel = d == def;
                 Color cur = d.currency == Currency.Credits ? UI.Orange : UI.Blue;
-                c.price.text = paid > 0 ? $"PAYÉE ×{paid}" : g.Maxed(d) ? "MAX" : locked ? "VERROUILLÉ" : $"{g.Price(d)} {(d.currency == Currency.Credits ? "CR" : "SUBV")}";
+                c.price.text = paid > 0 ? (L.En ? $"PAID ×{paid}" : $"PAYÉE ×{paid}") : g.Maxed(d) ? "MAX" : locked ? (L.En ? "LOCKED" : "VERROUILLÉ") : $"{g.Price(d)} {(d.currency == Currency.Credits ? "CR" : L.T("SUBV", "GRANTS"))}";
                 c.price.color = paid > 0 ? UI.Green : locked || g.Maxed(d) ? Codex.Faint : can ? cur : UI.Red;
                 c.bg.color = sel ? Codex.Selected : locked ? CardLocked : CardBg;
                 if (c.pic.texture) c.pic.color = locked ? new Color(0.4f, 0.42f, 0.45f, 0.75f) : Color.white;
@@ -509,12 +509,12 @@ namespace MarsBloom
             // the file of the one picked
             int p = CapsuleDrop.Prepaid(def.id);
             bool ok = g.CanBuy(def, out string why);
-            filePrice.text = p > 0 ? $"DÉJÀ PAYÉE ×{p}" : g.Maxed(def) ? "MAXIMUM ATTEINT"
-                : $"{g.Price(def)} {(def.currency == Currency.Credits ? "CRÉDITS" : "SUBVENTIONS")}";
+            filePrice.text = p > 0 ? (L.En ? $"ALREADY PAID ×{p}" : $"DÉJÀ PAYÉE ×{p}") : g.Maxed(def) ? (L.En ? "MAXIMUM REACHED" : "MAXIMUM ATTEINT")
+                : $"{g.Price(def)} {(def.currency == Currency.Credits ? L.T("CRÉDITS", "CREDITS") : L.T("SUBVENTIONS", "GRANTS"))}";
             filePrice.color = p > 0 ? UI.Green : ok ? (def.currency == Currency.Credits ? UI.Orange : UI.Blue) : UI.Red;
-            fileCount.text = p > 0 || ok ? $"LIVRÉES : {g.Level(def.id)}" : UI.Col((why ?? "").ToUpperInvariant(), UI.Red);
+            fileCount.text = p > 0 || ok ? (L.En ? $"DELIVERED: {g.Level(def.id)}" : $"LIVRÉES : {g.Level(def.id)}") : UI.Col((why ?? "").ToUpperInvariant(), UI.Red);
             int n = CapsuleDrop.Approaching;
-            approaching.text = n > 0 ? $"{n} CAPSULE{(n > 1 ? "S" : "")}\nEN APPROCHE" : "";
+            approaching.text = n > 0 ? (L.En ? $"{n} CAPSULE{(n > 1 ? "S" : "")}\nINBOUND" : $"{n} CAPSULE{(n > 1 ? "S" : "")}\nEN APPROCHE") : "";
         }
 
         void Controls(float dt)
@@ -578,7 +578,7 @@ namespace MarsBloom
             var ray = cam.ScreenPointToRay(Input.mousePosition);
             bool canPay = prepaid || Game.I.CanBuy(def, out _);
             string payWhy = "";
-            if (!canPay) { Game.I.CanBuy(def, out payWhy); payWhy ??= "Fonds insuffisants"; }
+            if (!canPay) { Game.I.CanBuy(def, out payWhy); payWhy ??= (L.En ? "Insufficient funds" : "Fonds insuffisants"); }
             if (!OverUi && Physics.Raycast(ray, out var hit, 1000f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.collider is TerrainCollider)
             {
                 ghost.SetActive(true);
@@ -593,8 +593,8 @@ namespace MarsBloom
                 foreach (var c in Physics.OverlapSphere(ghostPos + Vector3.up, Mathf.Max(1.6f, room), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                     if (c.GetComponentInParent<Machine>() || c.GetComponentInParent<DigSite>() || c.GetComponentInParent<IceRock>()) { free = false; break; }
                 valid = canPay && flat && farFromShip && clear && free && noCapsule;
-                why = !canPay ? payWhy : !clear ? "Tempête de poussière : la capsule ne peut pas s'y poser" : !flat ? "Terrain trop pentu"
-                    : !farFromShip ? "Trop près du vaisseau" : !noCapsule ? "Une capsule arrive déjà ici" : !free ? "Emplacement occupé" : "";
+                why = !canPay ? payWhy : !clear ? (L.En ? "Dust storm: the capsule can't land in it" : "Tempête de poussière : la capsule ne peut pas s'y poser") : !flat ? (L.En ? "Ground too steep" : "Terrain trop pentu")
+                    : !farFromShip ? (L.En ? "Too close to the lander" : "Trop près du vaisseau") : !noCapsule ? (L.En ? "A capsule is already landing here" : "Une capsule arrive déjà ici") : !free ? (L.En ? "Spot taken" : "Emplacement occupé") : "";
             }
             else
             {
@@ -619,9 +619,9 @@ namespace MarsBloom
                 }
                 else Sfx.Play(Sfx.Buy);
                 CapsuleDrop.Launch(def, ghostPos, ghost.transform.eulerAngles.y);
-                Game.I.Notify($"Commande transmise à la Terre : {def.name}. Capsule en approche !", def.currency == Currency.Credits ? UI.Orange : UI.Blue);
+                Game.I.Notify((L.En ? $"Order sent to Earth: {def.name}. Capsule inbound!" : $"Commande transmise à la Terre : {def.name}. Capsule en approche !"), def.currency == Currency.Credits ? UI.Orange : UI.Blue);
                 Game.I.Save();
-                flash = $"{def.name} : capsule en approche  —  tu peux commander la suite";
+                flash = (L.En ? $"{def.name}: capsule inbound  —  you can order the next one" : $"{def.name} : capsule en approche  —  tu peux commander la suite");
                 flashUntil = Time.unscaledTime + 3f;
             }
         }

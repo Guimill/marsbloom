@@ -100,9 +100,9 @@ namespace MarsBloom
             yield return FadeImage(black, Color.black, 1f, 0f, 1.6f);
 
             // ---- the visor reads the air
-            yield return Type(hud, "ANALYSE ATMOSPHÉRIQUE…\n" +
-                $"O₂ {Game.I.Pct(d.o2):0.0} %   N₂ {Game.I.Pct(d.n2):0.0} %   {Game.I.TemperatureC:0} °C   humidité {Game.I.Humidity:0} %\n" +
-                "<color=#7CFF8A><b>AIR RESPIRABLE</b></color>", 0.035f);
+            yield return Type(hud, (L.En ? "ATMOSPHERIC ANALYSIS…\n" : "ANALYSE ATMOSPHÉRIQUE…\n") +
+                (L.En ? $"O₂ {Game.I.Pct(d.o2):0.0} %   N₂ {Game.I.Pct(d.n2):0.0} %   {Game.I.TemperatureC:0} °C   humidity {Game.I.Humidity:0} %\n" : $"O₂ {Game.I.Pct(d.o2):0.0} %   N₂ {Game.I.Pct(d.n2):0.0} %   {Game.I.TemperatureC:0} °C   humidité {Game.I.Humidity:0} %\n") +
+                (L.En ? "<color=#7CFF8A><b>BREATHABLE AIR</b></color>" : "<color=#7CFF8A><b>AIR RESPIRABLE</b></color>"), 0.035f);
             yield return Wait(1.4f, () => Drift(look, eye));
 
             // ---- latches, pressure hiss, helmet off... and someone floats down out of the sky
@@ -281,13 +281,13 @@ namespace MarsBloom
             string text =
                 $"<size=110><color=#{UI.Hex(UI.Orange)}><b>MARS BLOOM</b></color></size>\n\n\n" +
                 $"{H("Conception & direction")}\nToi\n\n" +
-                $"{H("Programmation & intégration")}\nCréé avec l'aide de Claude (Anthropic)\n\n" +
-                $"{H("Modèles 3D")}\nMachines, vaisseau, rovers, épaves, plantes et arbres à bulles modelés en code\nRoches : scans Poly Haven (CC0)\nArtefacts : Stable Fast 3D via ComfyUI · Powered by Stability AI\n\n" +
-                $"{H("Moteur")}\nUnity {Application.unityVersion} · Universal Render Pipeline · glTFast\n\n" +
-                $"{H("Sons")}\nSynthétisés en temps réel par le jeu\n\n" +
-                $"{H("L'homme bulle")}\nLui-même\n\n\n\n" +
-                "<i>Mars respire. Elle fait même des bulles.</i>\n\n\n\n\n" +
-                "Merci d'avoir joué.";
+                (L.En ? $"{H("Programming & integration")}\nMade with the help of Claude (Anthropic)\n\n" : $"{H("Programmation & intégration")}\nCréé avec l'aide de Claude (Anthropic)\n\n") +
+                (L.En ? $"{H("3D models")}\nMachines, lander, rovers, wrecks, plants and bubble trees modelled in code\nRocks: Poly Haven scans (CC0)\nArtefacts: Stable Fast 3D via ComfyUI · Powered by Stability AI\n\n" : $"{H("Modèles 3D")}\nMachines, vaisseau, rovers, épaves, plantes et arbres à bulles modelés en code\nRoches : scans Poly Haven (CC0)\nArtefacts : Stable Fast 3D via ComfyUI · Powered by Stability AI\n\n") +
+                (L.En ? $"{H("Engine")}\nUnity {Application.unityVersion} · Universal Render Pipeline · glTFast\n\n" : $"{H("Moteur")}\nUnity {Application.unityVersion} · Universal Render Pipeline · glTFast\n\n") +
+                (L.En ? $"{H("Sounds")}\nSynthesised in real time by the game\n\n" : $"{H("Sons")}\nSynthétisés en temps réel par le jeu\n\n") +
+                (L.En ? $"{H("The bubble man")}\nHimself\n\n\n\n" : $"{H("L'homme bulle")}\nLui-même\n\n\n\n") +
+                (L.En ? "<i>Mars breathes. It even blows bubbles.</i>\n\n\n\n\n" : "<i>Mars respire. Elle fait même des bulles.</i>\n\n\n\n\n") +
+                (L.En ? "Thanks for playing." : "Merci d'avoir joué.");
             var roll = UI.Label(canvas.transform, text, 30, UI.Text, TextAnchor.UpperCenter);
             var r = roll.rectTransform;
             r.anchorMin = r.anchorMax = new Vector2(0.5f, 0f);

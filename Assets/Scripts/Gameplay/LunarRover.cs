@@ -97,10 +97,10 @@ namespace MarsBloom
         {
             get
             {
-                string fuel = $"ergols {S.fuel:0.0} / {MaxFuel:0} kg";
-                if (FuelNetwork.Carrying >= 0) return $"Rover d'exploration — [E] Brancher le câble (recharge)  ·  {fuel}";
-                if (pluggedFrom >= 0) return $"Rover d'exploration — recharge {fuel}  ·  [E] Débrancher";
-                return $"Rover d'exploration — [E] Monter  ·  {fuel}" + (S.fuel <= 0.01f ? "  " + UI.Col("· réservoir vide : branche-lui un câble", UI.Red) : "");
+                string fuel = (L.En ? $"propellant {S.fuel:0.0} / {MaxFuel:0} kg" : $"ergols {S.fuel:0.0} / {MaxFuel:0} kg");
+                if (FuelNetwork.Carrying >= 0) return (L.En ? $"Exploration rover — [E] Plug in the cable (recharge)  ·  {fuel}" : $"Rover d'exploration — [E] Brancher le câble (recharge)  ·  {fuel}");
+                if (pluggedFrom >= 0) return (L.En ? $"Exploration rover — recharging {fuel}  ·  [E] Unplug" : $"Rover d'exploration — recharge {fuel}  ·  [E] Débrancher");
+                return (L.En ? $"Exploration rover — [E] Get in  ·  {fuel}" : $"Rover d'exploration — [E] Monter  ·  {fuel}") + (S.fuel <= 0.01f ? "  " + UI.Col((L.En ? "· tank empty: plug a cable into it" : "· réservoir vide : branche-lui un câble"), UI.Red) : "");
             }
         }
         public bool HoldToUse => false;
@@ -112,10 +112,10 @@ namespace MarsBloom
             {
                 pluggedFrom = FuelNetwork.HandOver();
                 Sfx.Play(Sfx.CablePlug, 0.85f, 0.05f);
-                Game.I.Notify("Câble branché au rover : recharge en cours.", UI.Green);
+                Game.I.Notify((L.En ? "Cable plugged into the rover: recharging." : "Câble branché au rover : recharge en cours."), UI.Green);
                 return;
             }
-            if (pluggedFrom >= 0) { Unplug("Câble débranché du rover."); return; }
+            if (pluggedFrom >= 0) { Unplug((L.En ? "Cable unplugged from the rover." : "Câble débranché du rover.")); return; }
             var m = ToolBelt.I ? ToolBelt.I.GetComponent<PlayerMotor>() : null;
             if (!m || m.Vehicle) return;
             I = this;                                    // the one driven now (PIP boards it, the HUD reads it)
@@ -159,9 +159,9 @@ namespace MarsBloom
             if (pluggedFrom >= 0)
             {
                 Vector3 src = FuelNetwork.SourcePoint(pluggedFrom);
-                if (!FuelNetwork.SourceAlive(pluggedFrom)) Unplug("La source du câble n'est plus alimentée.");
+                if (!FuelNetwork.SourceAlive(pluggedFrom)) Unplug((L.En ? "The cable's source has no more power." : "La source du câble n'est plus alimentée."));
                 else if (Vector2.Distance(new Vector2(src.x, src.z), new Vector2(transform.position.x, transform.position.z)) > FuelNetwork.Range + 2f)
-                    Unplug("Le câble s'est arraché du rover.");
+                    Unplug((L.En ? "The cable was torn out of the rover." : "Le câble s'est arraché du rover."));
                 else
                 {
                     float take = Mathf.Min(Mathf.Min(MaxFuel - S.fuel, RefuelRate * dt), Game.I.Data.hydrogen);
@@ -169,7 +169,7 @@ namespace MarsBloom
                     {
                         S.fuel += take; Game.I.Data.hydrogen -= take;
                         Sfx.Charging(0.7f, S.fuel / MaxFuel);
-                        if (S.fuel >= MaxFuel - 0.001f) { Game.I.Notify("Rover plein d'ergols.", UI.Green); Sfx.Play(Sfx.ChargeDone, 0.5f, 0f); }
+                        if (S.fuel >= MaxFuel - 0.001f) { Game.I.Notify((L.En ? "Rover full of propellant." : "Rover plein d'ergols."), UI.Green); Sfx.Play(Sfx.ChargeDone, 0.5f, 0f); }
                     }
                 }
             }
@@ -184,14 +184,14 @@ namespace MarsBloom
                 jump = Input.GetKeyDown(KeyCode.Space);
                 if (Input.GetKeyDown(KeyCode.E) && Time.time - enteredAt > 0.3f) { GetOff(); return; }
             }
-            if (driver && pluggedFrom >= 0 && Mathf.Abs(throttle) > 0.1f) Unplug("Le câble s'est détaché du rover.");
+            if (driver && pluggedFrom >= 0 && Mathf.Abs(throttle) > 0.1f) Unplug((L.En ? "The cable came loose from the rover." : "Le câble s'est détaché du rover."));
 
             bool fuel = S.fuel > 0.001f;
             dryWarn -= dt;
             if (!fuel && driver && Mathf.Abs(throttle) > 0.1f && dryWarn <= 0f)
             {
                 dryWarn = 8f;
-                Game.I.Notify("Rover à sec : branche-lui un câble d'ergols (pris au vaisseau ou sur une machine branchée).", UI.Orange);
+                Game.I.Notify((L.En ? "Rover out of propellant: plug a propellant cable into it (taken from the lander or a plugged-in machine)." : "Rover à sec : branche-lui un câble d'ergols (pris au vaisseau ou sur une machine branchée)."), UI.Orange);
             }
             // the jetpack: one hop from the ground, never a flight
             if (jump && !airborne)
@@ -430,7 +430,7 @@ namespace MarsBloom
             get
             {
                 Color c = S.fuel < MaxFuel * 0.15f ? UI.Red : new Color(1f, 0.78f, 0.45f);
-                return $"ROVER  {Mathf.Abs(speed) * 3.6f:0} km/h   ·   " + UI.Col($"ergols {S.fuel:0.00} / {MaxFuel:0} kg", c)
+                return (L.En ? $"ROVER  {Mathf.Abs(speed) * 3.6f:0} km/h   ·   " : $"ROVER  {Mathf.Abs(speed) * 3.6f:0} km/h   ·   ") + UI.Col((L.En ? $"propellant {S.fuel:0.00} / {MaxFuel:0} kg" : $"ergols {S.fuel:0.00} / {MaxFuel:0} kg"), c)
 ;
             }
         }

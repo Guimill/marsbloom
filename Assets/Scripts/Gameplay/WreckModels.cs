@@ -264,8 +264,8 @@ namespace MarsBloom
             s.PaintBox(Orange, V(0f, 1.085f, -0.05f), V(1.5f, 0.035f, 2.1f));
             UNEmblem(s, V(-0.69f, 0.93f, -0.72f), Vector3.left, 0.14f);
 
-            LetterOn(s, b, "PERSÉVÉRANCE-B", V(1.5f, 0.95f, -0.52f), V(0f, 0.95f, -0.52f), 0.08f, Ink);
-            LetterOn(s, b, "ONU · 07", V(-1.5f, 0.95f, -0.3f), V(0f, 0.95f, -0.3f), 0.08f, Ink);
+            LetterOn(s, b, (L.En ? "PERSEVERANCE-B" : "PERSÉVÉRANCE-B"), V(1.5f, 0.95f, -0.52f), V(0f, 0.95f, -0.52f), 0.08f, Ink);
+            LetterOn(s, b, L.T("ONU · 07", "UN · 07"), V(-1.5f, 0.95f, -0.3f), V(0f, 0.95f, -0.3f), 0.08f, Ink);
             if (s.March(V(0.05f, 2.5f, -0.2f), V(0.05f, 0.5f, -0.2f), out var deck, out _)) beaconSpot = deck;   // the beacon on the deck
             Finish(s, "Sdf_Rover", b, "wreck_rover_b", 0.3f);
 
@@ -479,8 +479,8 @@ namespace MarsBloom
             UNEmblem(s, V(0f, 0.72f, rPatch), Quaternion.Euler(-slant, 0f, 0f) * Vector3.forward, 0.22f);
 
             // names along the cone on either side (it lies on its side: local +X faces the sky), letters upright
-            LetterOn(s, b, "ARÈS I", V(0f, 1.15f, 2.6f), V(0f, 1.15f, 0f), 0.2f, Ink, 90f);
-            LetterOn(s, b, "ONU", V(0f, 1.15f, -2.6f), V(0f, 1.15f, 0f), 0.2f, Ink, -90f);
+            LetterOn(s, b, (L.En ? "ARES I" : "ARÈS I"), V(0f, 1.15f, 2.6f), V(0f, 1.15f, 0f), 0.2f, Ink, 90f);
+            LetterOn(s, b, (L.En ? "UN" : "ONU"), V(0f, 1.15f, -2.6f), V(0f, 1.15f, 0f), 0.2f, Ink, -90f);
             Finish(s, "Sdf_AresCapsule", b, "wreck_ares1");
 
             // ---- round it: parachute shreds trailing from the nose and their lines, footprints to a lone helmet
@@ -580,7 +580,7 @@ namespace MarsBloom
 
             // the name on the cabinet door (beside its seam), the screen's text, the status light, the beacon on top
             LetterOn(s, b, "DEIMOS-LINK", V(0.57f, 0.72f, -1.3f), V(0.57f, 0.72f, -0.5f), 0.06f, Ink);
-            LetterOn(s, b, "TX > TERRE", V(0.52f, 0.3f, -1.3f), V(0.52f, 0.3f, -0.5f), 0.03f, new Color(0.05f, 0.2f, 0.08f));
+            LetterOn(s, b, (L.En ? "TX > EARTH" : "TX > TERRE"), V(0.52f, 0.3f, -1.3f), V(0.52f, 0.3f, -0.5f), 0.03f, new Color(0.05f, 0.2f, 0.08f));
             if (s.March(V(0.76f, 0.82f, -1.3f), V(0.76f, 0.82f, -0.5f), out var led, out var ln))
                 Toy.Ball(b, Glow(new Color(0.3f, 1f, 0.4f), 3f), led + ln * 0.01f, 0.05f).AddComponent<Blink>();
             if (s.March(V(0.78f, 2f, -0.45f), V(0.78f, 0f, -0.45f), out var cab, out _)) beaconSpot = cab;
@@ -707,7 +707,7 @@ namespace MarsBloom
             s.PaintBox(Soot, V(0f, 0f, -1.82f), V(2.2f, 2.2f, 0.45f));
 
             LetterOn(s, fwd, "KIRUNA-7", V(-2f, 0.15f, -0.3f), V(0f, 0.15f, -0.3f), 0.34f, Ink);
-            LetterOn(s, fwd, "SE-K7 · MINERAI", V(-2f, -0.3f, -0.3f), V(0f, -0.3f, -0.3f), 0.13f, Ink);
+            LetterOn(s, fwd, (L.En ? "SE-K7 · ORE" : "SE-K7 · MINERAI"), V(-2f, -0.3f, -0.3f), V(0f, -0.3f, -0.3f), 0.13f, Ink);
             Finish(s, "Sdf_CargoFwd", fwd, "wreck_kiruna_fwd", 0.3f);
 
             // ---- engine section: torn front, hollow, thrust plate, three hollow bells with bronze lips
@@ -761,7 +761,7 @@ namespace MarsBloom
                 for (int sz = -1; sz <= 1; sz += 2) c.Ball(Steel, V(sx * 0.58f, 0.38f, sz * 0.38f), 0.045f, 0.012f);
             c.CutBox(V(0.22f, 0.12f, 0.4f), V(0.4f, 0.14f, 0.03f), 0.01f, default, 0.004f, Dark);
             c.PaintBox(Dark, V(0f, -0.3f, 0f), V(1.3f, 0.08f, 0.9f));
-            LetterOn(c, n, "MINERAI", V(0.22f, 0.12f, 1f), V(0.22f, 0.12f, 0f), 0.09f, Ink);
+            LetterOn(c, n, (L.En ? "ORE" : "MINERAI"), V(0.22f, 0.12f, 1f), V(0.22f, 0.12f, 0f), 0.09f, Ink);
             Finish(c, "Sdf_Container", n, yellow ? "wreck_container_y" : "wreck_container", 0.3f);
         }
 
@@ -832,9 +832,9 @@ namespace MarsBloom
             UNEmblem(s, eq * V(0f, 1.35f, 0.8f), eq * Vector3.forward, 0.27f);
 
             // lettering along the stage (it lies on its side: local -Z faces the sky), the engraved plate
-            LetterOn(s, b, "HERMÈS", V(0f, 1.65f, -2f), V(0f, 1.65f, 0f), 0.3f, Ink, -90f);
-            LetterOn(s, b, "ONU", eq * V(0f, 2.1f, 2f), eq * V(0f, 2.1f, 0f), 0.24f, Ink, -90f);
-            LetterOn(s, b, "on reviendra", V(0f, 2.4f, -2f), V(0f, 2.4f, 0f), 0.06f, new Color(0.2f, 0.12f, 0.05f));
+            LetterOn(s, b, (L.En ? "HERMES" : "HERMÈS"), V(0f, 1.65f, -2f), V(0f, 1.65f, 0f), 0.3f, Ink, -90f);
+            LetterOn(s, b, (L.En ? "UN" : "ONU"), eq * V(0f, 2.1f, 2f), eq * V(0f, 2.1f, 0f), 0.24f, Ink, -90f);
+            LetterOn(s, b, (L.En ? "we'll be back" : "on reviendra"), V(0f, 2.4f, -2f), V(0f, 2.4f, 0f), 0.06f, new Color(0.2f, 0.12f, 0.05f));
             Finish(s, "Sdf_Stage", b, "wreck_hermes", 0.3f);
 
             // ---- debris thrown round it (no painted crater: a flat coloured disc reads as a plate on the ground)
@@ -890,8 +890,8 @@ namespace MarsBloom
 
             // name behind the vents, the side line, the error on the panel screen; the beacon on the hood
             LetterOn(s, b, "MOLE-3", V(1.6f, 1.0f, -0.1f), V(0f, 1.0f, -0.1f), 0.2f, Ink);
-            LetterOn(s, b, "FORAGE AUTONOME · ONU", V(-1.6f, 0.95f, -0.3f), V(0f, 0.95f, -0.3f), 0.07f, Ink);
-            LetterOn(s, b, "ERR 0x3F\nCAVITÉ", V(0.22f, 1.1f, -1.8f), V(0.22f, 1.1f, -0.5f), 0.035f, new Color(0.3f, 0.02f, 0.02f));
+            LetterOn(s, b, (L.En ? "AUTONOMOUS DRILL · UN" : "FORAGE AUTONOME · ONU"), V(-1.6f, 0.95f, -0.3f), V(0f, 0.95f, -0.3f), 0.07f, Ink);
+            LetterOn(s, b, (L.En ? "ERR 0x3F\nCAVITY" : "ERR 0x3F\nCAVITÉ"), V(0.22f, 1.1f, -1.8f), V(0.22f, 1.1f, -0.5f), 0.035f, new Color(0.3f, 0.02f, 0.02f));
             if (s.March(V(0.2f, 2.5f, -0.4f), V(0.2f, 0f, -0.4f), out var hood, out _)) beaconSpot = hood;
             Finish(s, "Sdf_DrillBase", b, "wreck_mole_base");
 

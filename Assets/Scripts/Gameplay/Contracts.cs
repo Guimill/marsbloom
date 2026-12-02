@@ -26,48 +26,48 @@ namespace MarsBloom
                 options.Add(() =>
                 {
                     float goal = Mathf.Max(2f, Mathf.Round(o2Rate * 150f));
-                    return Make(ContractType.ProduceO2, null, goal, $"Produire {goal:0.#} Pa d'O₂", Currency.Subsidies, 20f * scale);
+                    return Make(ContractType.ProduceO2, null, goal, (L.En ? $"Produce {goal:0.#} Pa of O₂" : $"Produire {goal:0.#} Pa d'O₂"), Currency.Subsidies, 20f * scale);
                 });
             if (!Has(ContractType.ProduceN2) && n2Rate > 0f)
                 options.Add(() =>
                 {
                     float goal = Mathf.Max(2f, Mathf.Round(n2Rate * 150f));
-                    return Make(ContractType.ProduceN2, null, goal, $"Libérer {goal:0.#} Pa de N₂", Currency.Subsidies, 20f * scale);
+                    return Make(ContractType.ProduceN2, null, goal, (L.En ? $"Release {goal:0.#} Pa of N₂" : $"Libérer {goal:0.#} Pa de N₂"), Currency.Subsidies, 20f * scale);
                 });
             // (no museum contracts: only the UN gives orders)
             if (!Has(ContractType.InstallMachines) && (d.credits >= 50 || d.subsidies >= 150 || d.stock.Exists(s => s.n > 0)))
                 options.Add(() =>
                 {
                     int n = R(1, 2);
-                    return Make(ContractType.InstallMachines, null, n, $"Installer {n} machine{(n > 1 ? "s" : "")}", Currency.Subsidies, 15f * n * scale);
+                    return Make(ContractType.InstallMachines, null, n, (L.En ? $"Install {n} machine{(n > 1 ? "s" : "")}" : $"Installer {n} machine{(n > 1 ? "s" : "")}"), Currency.Subsidies, 15f * n * scale);
                 });
             if (!Has(ContractType.CleanMachines) && machines >= 2)
                 options.Add(() =>
                 {
                     int n = Mathf.Min(machines, R(2, 4));
-                    return Make(ContractType.CleanMachines, null, n, $"Dépoussiérer {n} machines", Currency.Subsidies, 12f * n * scale);
+                    return Make(ContractType.CleanMachines, null, n, (L.En ? $"Dust off {n} machines" : $"Dépoussiérer {n} machines"), Currency.Subsidies, 12f * n * scale);
                 });
             if (!Has(ContractType.PlantSeeds) && g.Level("seedgun") > 0)
                 options.Add(() =>
                 {
                     int n = R(8, 20);
-                    return Make(ContractType.PlantSeeds, null, n, $"Planter {n} pousses au canon à graines", Currency.Subsidies, 4f * n * scale);
+                    return Make(ContractType.PlantSeeds, null, n, (L.En ? $"Plant {n} sprouts with the seed gun" : $"Planter {n} pousses au canon à graines"), Currency.Subsidies, 4f * n * scale);
                 });
             // (no "search the wreck X" contract: naming the wrecks and pinning them on the map spoiled the exploration;
             //  no "give treasures to the museum" either)
             if (!Has(ContractType.ClearCloud) && GasCloud.All.Count > 0)
-                options.Add(() => Make(ContractType.ClearCloud, null, 1, "Aspirer le nuage de gaz toxique", Currency.Subsidies, 50f * scale));
+                options.Add(() => Make(ContractType.ClearCloud, null, 1, (L.En ? "Vacuum up the toxic gas cloud" : "Aspirer le nuage de gaz toxique"), Currency.Subsidies, 50f * scale));
             if (!Has(ContractType.MineIce))
                 options.Add(() =>
                 {
                     int n = R(4, 12) * 10;
-                    return Make(ContractType.MineIce, null, n, $"Extraire {n} L d'eau de la glace", Currency.Subsidies, 0.6f * n * Mathf.Sqrt(scale));
+                    return Make(ContractType.MineIce, null, n, (L.En ? $"Extract {n} L of water from ice" : $"Extraire {n} L d'eau de la glace"), Currency.Subsidies, 0.6f * n * Mathf.Sqrt(scale));
                 });
             if (!Has(ContractType.RaiseTemp) && heatRate > 0f)
                 options.Add(() =>
                 {
                     float goal = Mathf.Max(0.5f, Mathf.Round(heatRate * 200f * 10f) / 10f);
-                    return Make(ContractType.RaiseTemp, null, goal, $"Réchauffer Mars de {goal:0.0} °C", Currency.Subsidies, 60f * scale);
+                    return Make(ContractType.RaiseTemp, null, goal, (L.En ? $"Warm Mars by {goal:0.0} °C" : $"Réchauffer Mars de {goal:0.0} °C"), Currency.Subsidies, 60f * scale);
                 });
 
             for (int tries = 0; tries < 10 && options.Count > 0; tries++)

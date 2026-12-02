@@ -61,8 +61,8 @@ namespace MarsBloom
             {
                 d.suitOnline = true;
                 d.suitErgols = -1f;         // a full suit tank to start with
-                Game.I.ShowBanner("SYSTÈME DE SURVIE EN LIGNE", "Ta combinaison fabrique désormais ton oxygène avec des ergols : surveille la jauge en bas à gauche. Pour la recharger, branche-la à une prise (cabine du vaisseau, ou la borne près de l'entrée de câble).", UI.Orange);
-                Game.I.Notify("Le vaisseau a redémarré son usine d'ergols (réacteur Sabatier) : +2,4 kg par sol, même la nuit.", new Color(1f, 0.8f, 0.5f));
+                Game.I.ShowBanner((L.En ? "LIFE SUPPORT ONLINE" : "SYSTÈME DE SURVIE EN LIGNE"), (L.En ? "Your suit now makes your oxygen from propellant: watch the gauge at the bottom left. To recharge it, plug it into a socket (the lander's cabin, or the post near the cable inlet)." : "Ta combinaison fabrique désormais ton oxygène avec des ergols : surveille la jauge en bas à gauche. Pour la recharger, branche-la à une prise (cabine du vaisseau, ou la borne près de l'entrée de câble)."), UI.Orange);
+                Game.I.Notify((L.En ? "The lander has restarted its propellant plant (Sabatier reactor): +2.4 kg per sol, even at night." : "Le vaisseau a redémarré son usine d'ergols (réacteur Sabatier) : +2,4 kg par sol, même la nuit."), new Color(1f, 0.8f, 0.5f));
                 SuitOnlineAt = Time.time;
             }
             if (d.suitOnline) Game.I.AddErgols(Game.ShipErgolsPerSol / SolLength * dt);
@@ -73,7 +73,7 @@ namespace MarsBloom
             {
                 d.dayTime -= 1f;
                 d.sol++;
-                Game.I.ShowBanner($"SOL {d.sol}", "Un nouveau jour se lève sur Mars.", UI.Orange);
+                Game.I.ShowBanner($"SOL {d.sol}", (L.En ? "A new day rises over Mars." : "Un nouveau jour se lève sur Mars."), UI.Orange);
             }
             float elev = Mathf.Sin((d.dayTime - 0.25f) * Mathf.PI * 2f) * 62f;
             sun.transform.rotation = Quaternion.Euler(Mathf.Max(elev, -10f), d.dayTime * 360f + 120f, 0f);
@@ -109,7 +109,7 @@ namespace MarsBloom
                         stormDir = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
                         stormPeak = Mathf.Lerp(1f, 0.35f, Game.I.TerraformIndex) * Random.Range(0.75f, 1f);
                         Sfx.Play(Sfx.Alarm, 0.55f, 0f);
-                        Game.I.ShowBanner("TEMPÊTE DE POUSSIÈRE EN APPROCHE", "Elle videra ta combinaison très vite ! Rentre dans le vaisseau et ferme le sas (panneau près de la porte). Après, elle déterre des trésors.", UI.Red);
+                        Game.I.ShowBanner((L.En ? "DUST STORM INCOMING" : "TEMPÊTE DE POUSSIÈRE EN APPROCHE"), (L.En ? "It will drain your suit very fast! Get into the lander and shut the hatch (panel by the door). Afterwards, it unearths treasures." : "Elle videra ta combinaison très vite ! Rentre dans le vaisseau et ferme le sas (panneau près de la porte). Après, elle déterre des trésors."), UI.Red);
                     }
                     break;
                 case StormState.Warning:
@@ -128,7 +128,7 @@ namespace MarsBloom
                         stormTimer = Random.Range(300f, 540f);
                         int n = Random.Range(3, 6);
                         DigSiteSpawner.I.SpawnBonus(n, player.position, 150f);
-                        Game.I.ShowBanner("LA TEMPÊTE SE CALME", $"Le vent a remué le régolithe : de nouveaux trésors affleurent, passe le scanner. Pense à dépoussiérer tes machines !", UI.Gold);
+                        Game.I.ShowBanner((L.En ? "THE STORM IS DYING DOWN" : "LA TEMPÊTE SE CALME"), (L.En ? $"The wind has stirred the regolith: new treasures are showing, sweep the scanner. Remember to dust off your machines!" : $"Le vent a remué le régolithe : de nouveaux trésors affleurent, passe le scanner. Pense à dépoussiérer tes machines !"), UI.Gold);
                     }
                     break;
             }
@@ -155,7 +155,7 @@ namespace MarsBloom
                 lastMajor = Time.time;
                 meteorEnd = Time.time + Random.Range(30f, 45f);
                 nextMeteor = Time.time + 2f;
-                Game.I.ShowBanner("PLUIE DE MÉTÉORITES", "Des fragments s'écrasent autour de toi : les points d'impact contiennent des météorites rares !", new Color(1f, 0.55f, 0.3f));
+                Game.I.ShowBanner((L.En ? "METEOR SHOWER" : "PLUIE DE MÉTÉORITES"), (L.En ? "Fragments are crashing around you: the impact points hold rare meteorites!" : "Des fragments s'écrasent autour de toi : les points d'impact contiennent des météorites rares !"), new Color(1f, 0.55f, 0.3f));
             }
             if (meteorEnd > 0f)
             {
@@ -195,7 +195,7 @@ namespace MarsBloom
                 p = World.I.Builder.Ground(q.x, q.z);
             }
             Signal = DigSiteSpawner.I.SpawnAt(p, GameDB.RandomDigCategory(), true);
-            Game.I.ShowBanner("SIGNAL ANCIEN DÉTECTÉ", "Il apparaît sur ta boussole et ta carte : une lueur dorée au sol marque l'endroit. Un trésor épique ou légendaire t'attend.", UI.Gold);
+            Game.I.ShowBanner((L.En ? "ANCIENT SIGNAL DETECTED" : "SIGNAL ANCIEN DÉTECTÉ"), (L.En ? "It shows on your compass and your map: a golden glow on the ground marks the spot. An epic or legendary treasure awaits you." : "Il apparaît sur ta boussole et ta carte : une lueur dorée au sol marque l'endroit. Un trésor épique ou légendaire t'attend."), UI.Gold);
             Sfx.Play(Sfx.Sonar, 0.8f, 0f);
         }
 
@@ -214,8 +214,8 @@ namespace MarsBloom
                                            Mathf.Clamp(player.position.z + off.y, 80f, WorldBuilder.Size - 80f));
             var c = GasCloud.Spawn(p + Vector3.up * 5f, co);
             lastMajor = Time.time;
-            Game.I.ShowBanner(co ? "NUAGE DE MONOXYDE DE CARBONE" : "POCHE DE CO₂ DÉGAZÉE",
-                (co ? "Il détruit l'oxygène que tu produis !" : "Elle relâche du CO₂ dans l'atmosphère !") + " Sors l'aspirateur atmosphérique (touche 3).", new Color(0.7f, 1f, 0.5f));
+            Game.I.ShowBanner(co ? (L.En ? "CARBON MONOXIDE CLOUD" : "NUAGE DE MONOXYDE DE CARBONE") : (L.En ? "CO₂ POCKET OUTGASSED" : "POCHE DE CO₂ DÉGAZÉE"),
+                (co ? (L.En ? "It destroys the oxygen you produce!" : "Il détruit l'oxygène que tu produis !") : (L.En ? "It releases CO₂ into the atmosphere!" : "Elle relâche du CO₂ dans l'atmosphère !")) + (L.En ? " Bring out the atmospheric vacuum (key 3)." : " Sors l'aspirateur atmosphérique (touche 3)."), new Color(0.7f, 1f, 0.5f));
         }
 
         public void ForceCloud() { cloudTimer = 0f; forcedCloud = true; }
@@ -248,9 +248,9 @@ namespace MarsBloom
             var d = Game.I.Data;
             int minutes = Mathf.FloorToInt(d.dayTime * 24f * 60f);
             string clock = $"Sol {d.sol} · {minutes / 60:00}:{minutes % 60:00}";
-            if (storm == StormState.Warning) return $"{clock}   ·   {UI.Col($"TEMPÊTE DANS {Mathf.CeilToInt(stormTimer)} s", UI.Red)}";
-            if (storm == StormState.Active) return $"{clock}   ·   {UI.Col("TEMPÊTE DE POUSSIÈRE", UI.Red)}";
-            if (meteorEnd > 0f) return $"{clock}   ·   {UI.Col("PLUIE DE MÉTÉORITES", UI.Orange)}";
+            if (storm == StormState.Warning) return (L.En ? $"{clock}   ·   {UI.Col($"STORM IN {Mathf.CeilToInt(stormTimer)} s", UI.Red)}" : $"{clock}   ·   {UI.Col($"TEMPÊTE DANS {Mathf.CeilToInt(stormTimer)} s", UI.Red)}");
+            if (storm == StormState.Active) return $"{clock}   ·   {UI.Col(L.T("TEMPÊTE DE POUSSIÈRE", "DUST STORM"), UI.Red)}";
+            if (meteorEnd > 0f) return $"{clock}   ·   {UI.Col(L.T("PLUIE DE MÉTÉORITES", "METEOR SHOWER"), UI.Orange)}";
             return clock + (Daylight < 0.3f ? "   ·   nuit" : "");
         }
     }

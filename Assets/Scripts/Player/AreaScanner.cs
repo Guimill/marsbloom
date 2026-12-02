@@ -128,7 +128,7 @@ namespace MarsBloom
                 Drape(aim, 0f, r, t => Mathf.Exp(-Mathf.Pow((t - 0.97f) / 0.03f, 2f)) + 0.06f * Mathf.Pow(t, 3f), (0.8f + 0.8f * charge) * beat, 0f);
                 hum -= dt;
                 if (hum <= 0f) { hum = 0.18f; Sfx.Play(Sfx.Beep, 0.08f + 0.12f * charge, 0.05f + charge * 0.4f); }
-                Hint = $"Zone de scan : {r:0.0} m — relâche pour scanner";
+                Hint = (L.En ? $"Scan area: {r:0.0} m — release to scan" : $"Zone de scan : {r:0.0} m — relâche pour scanner");
             }
             else if (charge > 0f)
             {
@@ -140,8 +140,8 @@ namespace MarsBloom
             else
             {
                 if (!pulsing) waveGo.SetActive(false);
-                Hint = hasAim ? $"Scanner de zone — vise le sol, maintiens le clic gauche pour élargir la zone (max {MaxRadius:0.0} m), relâche pour scanner"
-                              : "Scanner de zone — vise le sol";
+                Hint = hasAim ? (L.En ? $"Area scanner — aim at the ground, hold left click to widen the area (max {MaxRadius:0.0} m), release to scan" : $"Scanner de zone — vise le sol, maintiens le clic gauche pour élargir la zone (max {MaxRadius:0.0} m), relâche pour scanner")
+                              : (L.En ? "Area scanner — aim at the ground" : "Scanner de zone — vise le sol");
             }
         }
 
@@ -184,7 +184,7 @@ namespace MarsBloom
                 yield return null;
             }
             foreach (var s in pending) if (s) { s.Flag(); found++; }
-            Game.I.Notify(found > 0 ? $"Scan : {found} trouvaille(s) marquée(s) d'un drapeau" : "Scan : rien d'enfoui ici", found > 0 ? UI.Gold : UI.Dim);
+            Game.I.Notify(found > 0 ? (L.En ? $"Scan: {found} find(s) marked with a flag" : $"Scan : {found} trouvaille(s) marquée(s) d'un drapeau") : (L.En ? "Scan: nothing buried here" : "Scan : rien d'enfoui ici"), found > 0 ? UI.Gold : UI.Dim);
             if (found == 0) Sfx.Play(Sfx.Click, 0.4f, 0f);
             waveGo.SetActive(false);
             pulsing = false;

@@ -36,7 +36,7 @@ namespace MarsBloom
             {
                 var d = Drone.Create(transform, drones.Count);
                 drones.Add(d);
-                Game.I.Notify("Drone de prospection activé.", UI.Blue);
+                Game.I.Notify((L.En ? "Prospecting drone activated." : "Drone de prospection activé."), UI.Blue);
             }
         }
 
@@ -203,7 +203,7 @@ namespace MarsBloom
                     if (digTime >= 12f / (1f + 0.4f * Game.I.Level("excavator")))
                     {
                         target.CollectByDrone();
-                        Game.I.Notify($"{name} a terminé une fouille.", UI.Blue);
+                        Game.I.Notify((L.En ? $"{name} has finished a dig." : $"{name} a terminé une fouille."), UI.Blue);
                         target = null;
                         state = State.Follow;
                         beam.gameObject.SetActive(false);

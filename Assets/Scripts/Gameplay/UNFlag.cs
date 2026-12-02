@@ -311,7 +311,7 @@ namespace MarsBloom
             d.flagYaw = yaw;
             Spawn(ground, yaw, true);
             Sfx.Play(Sfx.Fanfare, 0.6f);
-            g.ShowBanner("MARS · MISSION DE L'ONU", $"Sol {d.sol} : le drapeau de l'ONU flotte sur Arcadia Planitia. Ton équipement arrive : pistolet à bulles (1), pioche (2), aspirateur (3), scanner de zone (4), bazooka à bulles (5).", UI.Blue);
+            g.ShowBanner((L.En ? "MARS · UN MISSION" : "MARS · MISSION DE L'ONU"), (L.En ? $"Sol {d.sol}: the UN flag flies over Arcadia Planitia. Your equipment is arriving: bubble pistol (1), pick (2), vacuum (3), area scanner (4), bubble bazooka (5)." : $"Sol {d.sol} : le drapeau de l'ONU flotte sur Arcadia Planitia. Ton équipement arrive : pistolet à bulles (1), pioche (2), aspirateur (3), scanner de zone (4), bazooka à bulles (5)."), UI.Blue);
             IntroSequence.Tutorial();
             g.RaiseChanged();
             g.Save();

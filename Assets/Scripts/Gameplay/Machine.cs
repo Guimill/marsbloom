@@ -64,9 +64,9 @@ namespace MarsBloom
             if (Living || Wind) return "";
             if (FuelNetwork.Carrying >= 0) return "  ·  " + FuelNetwork.PlugPrompt(this);
             if (OnNetwork)
-                return "  ·  " + UI.Col("branchée", UI.Green) + (GivesCables ? "  ·  [E] prendre un câble" : "") + (CanUnplug ? "  ·  [E maintenu] débrancher" : "");
-            if (FuelNetwork.HasFeed(this)) return "  ·  " + UI.Col("À L'ARRÊT : la machine qui l'alimente n'est plus branchée", UI.Red);
-            return "  ·  " + UI.Col("NON BRANCHÉE : prends un câble à la prise d'ergols, sur le flanc droit du vaisseau", UI.Red);
+                return "  ·  " + UI.Col((L.En ? "plugged in" : "branchée"), UI.Green) + (GivesCables ? (L.En ? "  ·  [E] take a cable" : "  ·  [E] prendre un câble") : "") + (CanUnplug ? (L.En ? "  ·  [hold E] unplug" : "  ·  [E maintenu] débrancher") : "");
+            if (FuelNetwork.HasFeed(this)) return "  ·  " + UI.Col((L.En ? "STOPPED: the machine feeding it is no longer plugged in" : "À L'ARRÊT : la machine qui l'alimente n'est plus branchée"), UI.Red);
+            return "  ·  " + UI.Col((L.En ? "NOT PLUGGED IN: take a cable from the propellant inlet, on the lander's right flank" : "NON BRANCHÉE : prends un câble à la prise d'ergols, sur le flanc droit du vaisseau"), UI.Red);
         }
 
         bool Dusty => !Living && !def.network && record.dust > 0.01f;
@@ -81,13 +81,13 @@ namespace MarsBloom
             switch (def.id)
             {
                 case "fuel_tank":
-                    return $"{def.name} — vide ici ta cuve de minage · réserve {g.Data.hydrogen:0.0} kg{CableLine()}";
+                    return (L.En ? $"{def.name} — empty your mining tank here · reserve {g.Data.hydrogen:0.0} kg{CableLine()}" : $"{def.name} — vide ici ta cuve de minage · réserve {g.Data.hydrogen:0.0} kg{CableLine()}");
                 case "fuel_station":
                     var motor = ToolBelt.I ? ToolBelt.I.GetComponent<PlayerMotor>() : null;
-                    string suit = motor ? $" · combinaison {motor.Fuel:0.00} / {motor.MaxFuel:0.0} kg" : "";
-                    return $"{def.name} — vise son tuyau (à gauche) pour brancher ta combinaison{suit}{CableLine()}";
+                    string suit = motor ? (L.En ? $" · suit {motor.Fuel:0.00} / {motor.MaxFuel:0.0} kg" : $" · combinaison {motor.Fuel:0.00} / {motor.MaxFuel:0.0} kg") : "";
+                    return (L.En ? $"{def.name} — aim at its hose (on the left) to plug in your suit{suit}{CableLine()}" : $"{def.name} — vise son tuyau (à gauche) pour brancher ta combinaison{suit}{CableLine()}");
                 default:
-                    return $"{def.name} — prolonge le réseau de {FuelNetwork.Range:0} m{CableLine()}";
+                    return (L.En ? $"{def.name} — extends the network by {FuelNetwork.Range:0} m{CableLine()}" : $"{def.name} — prolonge le réseau de {FuelNetwork.Range:0} m{CableLine()}");
             }
         }
 
@@ -96,9 +96,9 @@ namespace MarsBloom
         {
             var bt = GetComponent<BubbleTurbine>();
             float n2 = def.rate * Multiplier, o2 = n2 * BubbleTurbine.O2PerN2;
-            string wind = bt ? $" · vent {bt.WindSpeed:0.0} m/s · bulle {bt.Progress * 100f:0} %" : "";
-            string state = Dusty ? $" · {UI.Col($"film encrassé {record.dust * 100f:0} % — [E maintenu] nettoyer", UI.Red)}" : " · propre";
-            return $"{def.name} — +O₂ {o2:0.####} · +N₂ {n2:0.####} Pa/s en bulles géantes{wind}{state}";
+            string wind = bt ? (L.En ? $" · wind {bt.WindSpeed:0.0} m/s · bubble {bt.Progress * 100f:0} %" : $" · vent {bt.WindSpeed:0.0} m/s · bulle {bt.Progress * 100f:0} %") : "";
+            string state = Dusty ? (L.En ? $" · {UI.Col($"film clogged {record.dust * 100f:0} % — [hold E] clean", UI.Red)}" : $" · {UI.Col($"film encrassé {record.dust * 100f:0} % — [E maintenu] nettoyer", UI.Red)}") : " · propre";
+            return (L.En ? $"{def.name} — +O₂ {o2:0.####} · +N₂ {n2:0.####} Pa/s in giant bubbles{wind}{state}" : $"{def.name} — +O₂ {o2:0.####} · +N₂ {n2:0.####} Pa/s en bulles géantes{wind}{state}");
         }
 
         public string Prompt
@@ -115,15 +115,15 @@ namespace MarsBloom
                     MachineEffect.AddN2 => "+N₂",
                     MachineEffect.AddHeat => "+chaleur",
                     MachineEffect.AddWater => "+eau",
-                    MachineEffect.AddH2O => "eau → vapeur",
+                    MachineEffect.AddH2O => (L.En ? "water → vapour" : "eau → vapeur"),
                     _ => "+O₂"
                 };
                 string unit = def.effect == MachineEffect.AddHeat ? "°C/s" : def.effect == MachineEffect.AddWater ? "L/s" : "Pa/s";
-                if (!Powered) return $"{def.name} — à l'arrêt{CableLine()}";
-                if (def.fuel > 0f && !fueled) extra0 = " · " + UI.Col("SANS ERGOLS (40 %)", UI.Red);
-                else if (def.fuel > 0f) extra0 = " · ergols " + (def.fuel * 60f).ToString("0.##") + " kg/min";
-                string extra = Living ? $" · croissance {Grown * 100f:0} % · compost +N₂ {CompostRate:0.####} Pa/s"
-                    : Dusty ? $" · {UI.Col($"encrassé {record.dust * 100f:0} % — [E maintenu] nettoyer", UI.Red)}" : " · propre";
+                if (!Powered) return (L.En ? $"{def.name} — stopped{CableLine()}" : $"{def.name} — à l'arrêt{CableLine()}");
+                if (def.fuel > 0f && !fueled) extra0 = " · " + UI.Col((L.En ? "NO PROPELLANT (40 %)" : "SANS ERGOLS (40 %)"), UI.Red);
+                else if (def.fuel > 0f) extra0 = L.T(" · ergols ", " · propellant ") + (def.fuel * 60f).ToString("0.##") + " kg/min";
+                string extra = Living ? (L.En ? $" · growth {Grown * 100f:0} % · compost +N₂ {CompostRate:0.####} Pa/s" : $" · croissance {Grown * 100f:0} % · compost +N₂ {CompostRate:0.####} Pa/s")
+                    : Dusty ? (L.En ? $" · {UI.Col($"dusty {record.dust * 100f:0} % — [hold E] clean", UI.Red)}" : $" · {UI.Col($"encrassé {record.dust * 100f:0} % — [E maintenu] nettoyer", UI.Red)}") : " · propre";
                 return $"{def.name} — {verb} {def.rate * Multiplier:0.####} {unit}{extra0}{extra}{CableLine()}";
             }
         }

@@ -193,7 +193,7 @@ namespace MarsBloom
                     if (warnCooldown <= 0f)
                     {
                         warnCooldown = 8f;
-                        Game.I.Notify("Tempête de poussière trop dense : achète les lampes frontales (ONU) ou aspire la poussière (aspirateur) pour t'ouvrir un chemin.", UI.Orange);
+                        Game.I.Notify((L.En ? "Dust storm too thick: buy the headlamps (UN) or vacuum the dust (vacuum) to clear a path." : "Tempête de poussière trop dense : achète les lampes frontales (ONU) ou aspire la poussière (aspirateur) pour t'ouvrir un chemin."), UI.Orange);
                     }
                 }
             }

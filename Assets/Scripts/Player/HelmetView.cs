@@ -290,7 +290,7 @@ namespace MarsBloom
             shade.rectTransform.pivot = new Vector2(0.5f, 1f);
             shade.rectTransform.offsetMin = new Vector2(0f, -8f); shade.rectTransform.offsetMax = Vector2.zero;
             uvDown = UVFilter ? 1f : 0f;
-            uvLabel = UI.Label(overlay.transform, "FILTRE UV  [V]", 15, new Color(1f, 0.85f, 0.4f, 0.8f), TextAnchor.UpperLeft, FontStyle.Bold);
+            uvLabel = UI.Label(overlay.transform, (L.En ? "UV FILTER  [V]" : "FILTRE UV  [V]"), 15, new Color(1f, 0.85f, 0.4f, 0.8f), TextAnchor.UpperLeft, FontStyle.Bold);
             uvLabel.rectTransform.Place(new Vector2(0f, 1f), new Vector2(56f, -280f), new Vector2(240f, 22f));
             flareRoot = UI.Rect("Flare", overlay.transform);
             flareRoot.anchorMin = flareRoot.anchorMax = Vector2.zero;

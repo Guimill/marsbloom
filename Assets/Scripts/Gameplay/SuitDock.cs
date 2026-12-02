@@ -10,7 +10,7 @@ namespace MarsBloom
     public class SuitDock : MonoBehaviour, IInteractable
     {
         public Vector3 socketLocal;
-        public string label = "Prise de combinaison";
+        public string label = (L.En ? "Suit socket" : "Prise de combinaison");
         public Machine station;              // a refuelling station: it must be plugged into the network
         public float rate = 0.15f;           // kg/s
 
@@ -24,10 +24,10 @@ namespace MarsBloom
             {
                 var m = Motor;
                 if (!m) return label;
-                if (m.Plugged == this) return $"{label} — [E] Débrancher la combinaison  <color=#ffcc80>({m.Fuel:0.00} / {m.MaxFuel:0.0} kg)</color>";
-                if (!Available) return $"{label} — " + UI.Col("la station n'est pas branchée au réseau d'ergols", UI.Red);
-                string empty = Game.I.Data.hydrogen < 0.05f ? "  " + UI.Col("· réserves d'ergols vides", UI.Red) : "";
-                return $"{label} — [E] Brancher la combinaison{empty}";
+                if (m.Plugged == this) return (L.En ? $"{label} — [E] Unplug the suit  <color=#ffcc80>({m.Fuel:0.00} / {m.MaxFuel:0.0} kg)</color>" : $"{label} — [E] Débrancher la combinaison  <color=#ffcc80>({m.Fuel:0.00} / {m.MaxFuel:0.0} kg)</color>");
+                if (!Available) return $"{label} — " + UI.Col((L.En ? "the station isn't plugged into the propellant network" : "la station n'est pas branchée au réseau d'ergols"), UI.Red);
+                string empty = Game.I.Data.hydrogen < 0.05f ? "  " + UI.Col((L.En ? "· propellant reserves empty" : "· réserves d'ergols vides"), UI.Red) : "";
+                return (L.En ? $"{label} — [E] Plug in the suit{empty}" : $"{label} — [E] Brancher la combinaison{empty}");
             }
         }
         public bool HoldToUse => false;
@@ -68,7 +68,7 @@ namespace MarsBloom
             col.size = new Vector3(0.75f, 0.8f, 0.3f);
             var d = t.gameObject.AddComponent<SuitDock>();
             d.socketLocal = new Vector3(0.08f, -0.32f, -0.15f);
-            d.label = "Prise de combinaison du vaisseau";
+            d.label = (L.En ? "Lander suit socket" : "Prise de combinaison du vaisseau");
             return d;
         }
 
@@ -96,7 +96,7 @@ namespace MarsBloom
             col.size = new Vector3(0.5f, 1.6f, 0.5f);
             var d = t.gameObject.AddComponent<SuitDock>();
             d.socketLocal = new Vector3(0.1f, 0.86f, -0.17f);
-            d.label = "Borne de recharge du vaisseau";
+            d.label = (L.En ? "Lander charging post" : "Borne de recharge du vaisseau");
             return d;
         }
 
@@ -111,7 +111,7 @@ namespace MarsBloom
             var d = t.gameObject.AddComponent<SuitDock>();
             d.station = station;
             d.socketLocal = new Vector3(0f, -0.08f, -0.04f);
-            d.label = "Station de recharge";
+            d.label = (L.En ? "Charging station" : "Station de recharge");
             d.rate = 0.2f;
             return d;
         }

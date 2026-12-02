@@ -96,9 +96,9 @@ namespace MarsBloom
             var panel = UI.Panel(root, "Atmosphere", UI.PanelBg).MissionFrame();
             panel.rectTransform.Place(new Vector2(0, 1), new Vector2(52, -50), new Vector2(420, 190));
             UI.VList(panel.transform, 2, new RectOffset(20, 20, 12, 12));
-            indexText = Row(panel.transform, "Terraformation", UI.Gold, out indexFill);
-            o2Text = Row(panel.transform, "Oxygène O₂", new Color(0.5f, 0.85f, 1f), out o2Fill);
-            n2Text = Row(panel.transform, "Azote N₂", new Color(0.85f, 0.75f, 1f), out n2Fill);
+            indexText = Row(panel.transform, (L.En ? "Terraforming" : "Terraformation"), UI.Gold, out indexFill);
+            o2Text = Row(panel.transform, (L.En ? "Oxygen O₂" : "Oxygène O₂"), new Color(0.5f, 0.85f, 1f), out o2Fill);
+            n2Text = Row(panel.transform, (L.En ? "Nitrogen N₂" : "Azote N₂"), new Color(0.85f, 0.75f, 1f), out n2Fill);
             tempText = UI.Label(panel.transform, "", 18, UI.Text, TextAnchor.MiddleLeft);
             UI.Size(tempText, -1, 26);
         }
@@ -122,7 +122,7 @@ namespace MarsBloom
             // The UN contracts live in the journal [J]; only their count is recalled here.
             var panel = UI.Panel(root, "Contracts", UI.PanelBg).MissionFrame();
             panel.rectTransform.Place(new Vector2(1, 1), new Vector2(-52, -190), new Vector2(380, 176));
-            var title = UI.Label(panel.transform, "ORDRES DE MISSION", 16, UI.Gold, TextAnchor.UpperLeft, FontStyle.Bold);
+            var title = UI.Label(panel.transform, (L.En ? "MISSION ORDERS" : "ORDRES DE MISSION"), 16, UI.Gold, TextAnchor.UpperLeft, FontStyle.Bold);
             title.rectTransform.Stretch(16, 0, 16, 8);
             contractsText = UI.Label(panel.transform, "", 15, UI.Text, TextAnchor.UpperLeft);
             contractsText.rectTransform.Stretch(16, 6, 16, 30);
@@ -208,7 +208,7 @@ namespace MarsBloom
             suitEdge.effectDistance = new Vector2(1f, -1f);
             Codex.Brackets(suitBg.transform, 16f);
             var t = suitBg.transform;
-            suitHead = UI.Label(t, "ERGOLS · SURVIE", 13, new Color(1f, 0.7f, 0.4f), TextAnchor.UpperLeft, FontStyle.Bold);
+            suitHead = UI.Label(t, (L.En ? "PROPELLANT · LIFE SUPPORT" : "ERGOLS · SURVIE"), 13, new Color(1f, 0.7f, 0.4f), TextAnchor.UpperLeft, FontStyle.Bold);
             suitHead.font = Codex.Mono;
             suitHead.rectTransform.Place(new Vector2(0f, 1f), new Vector2(14f, -8f), new Vector2(230f, 18f));
             suitStatus = UI.Label(t, "", 13, UI.Text, TextAnchor.UpperRight, FontStyle.Bold);
@@ -292,30 +292,30 @@ namespace MarsBloom
                 int s = Mathf.CeilToInt(motor.Reserve);
                 suitPct.text = $"{s / 60}:{s % 60:00}";
                 suitPct.color = blink ? red : new Color(1f, 0.6f, 0.5f);
-                suitUnit.text = "O₂ DE SECOURS";
-                suitStatus.text = UI.Col("RENTRE AU VAISSEAU !", red);
+                suitUnit.text = (L.En ? "EMERGENCY O₂" : "O₂ DE SECOURS");
+                suitStatus.text = UI.Col((L.En ? "GET BACK TO THE LANDER!" : "RENTRE AU VAISSEAU !"), red);
             }
             else
             {
                 suitPct.text = booting ? $"{Mathf.Min(100, Mathf.FloorToInt(boot / 2f * 100f))}%" : $"{Mathf.RoundToInt(k * 100f)}%";
                 suitPct.color = main;
-                suitUnit.text = "COMBINAISON";
+                suitUnit.text = (L.En ? "SUIT" : "COMBINAISON");
                 float secs = motor.Fuel / (PlayerMotor.LifeRate * motor.Drain);
                 bool cabinStorm = motor.StormExposed && ShipInterior.I && ShipInterior.I.Inside;
                 suitStatus.text = booting ? UI.Col("INITIALISATION…", amber)
-                    : cabinStorm ? UI.Col("FERME LE SAS !", blink ? red : UI.Text)
-                    : motor.Jetting ? UI.Col("JETPACK  -0,2 KG/S", blink ? amber : UI.Text)
+                    : cabinStorm ? UI.Col((L.En ? "SHUT THE HATCH!" : "FERME LE SAS !"), blink ? red : UI.Text)
+                    : motor.Jetting ? UI.Col((L.En ? "JETPACK  -0.2 KG/S" : "JETPACK  -0,2 KG/S"), blink ? amber : UI.Text)
                     : motor.Refuelling ? UI.Col("RECHARGE  ▲", cyan)
-                    : motor.Sealed ? UI.Col("CABINE FERMÉE", cyan)
-                    : motor.Plugged ? UI.Col(d.hydrogen < 0.05f ? "RÉSERVES VIDES" : "BRANCHÉE · PLEINE", d.hydrogen < 0.05f ? red : cyan)
+                    : motor.Sealed ? UI.Col((L.En ? "CABIN SEALED" : "CABINE FERMÉE"), cyan)
+                    : motor.Plugged ? UI.Col(d.hydrogen < 0.05f ? (L.En ? "RESERVES EMPTY" : "RÉSERVES VIDES") : (L.En ? "PLUGGED IN · FULL" : "BRANCHÉE · PLEINE"), d.hydrogen < 0.05f ? red : cyan)
                     : UI.Col($"AUTONOMIE {Mathf.FloorToInt(secs / 60f)}:{Mathf.FloorToInt(secs % 60f):00}", low ? red : UI.Text);
             }
             // what the suit is fighting, and how much faster it burns its ergols for it
             string hz = motor.AtBase ? "" : motor.HazardText;
-            suitHead.text = booting || motor.AtBase ? "ERGOLS · SURVIE"
-                : UI.Col($"CONSO ×{motor.Drain:0.0}", motor.Drain > 4f ? (blink ? red : new Color(1f, 0.6f, 0.5f)) : motor.Drain > 1.5f ? amber : UI.Text);
+            suitHead.text = booting || motor.AtBase ? (L.En ? "PROPELLANT · LIFE SUPPORT" : "ERGOLS · SURVIE")
+                : UI.Col((L.En ? $"USE ×{motor.Drain:0.0}" : $"CONSO ×{motor.Drain:0.0}"), motor.Drain > 4f ? (blink ? red : new Color(1f, 0.6f, 0.5f)) : motor.Drain > 1.5f ? amber : UI.Text);
             // second line: what multiplies the consumption right now (or the base's reserve when nothing does)
-            suitLine.text = $"{motor.Fuel:0.00} / {motor.MaxFuel:0.0} KG   <color=#ffffff80>VAISSEAU {d.hydrogen:0.0}</color>\n" +
+            suitLine.text = (L.En ? $"{motor.Fuel:0.00} / {motor.MaxFuel:0.0} KG   <color=#ffffff80>LANDER {d.hydrogen:0.0}</color>\n" : $"{motor.Fuel:0.00} / {motor.MaxFuel:0.0} KG   <color=#ffffff80>VAISSEAU {d.hydrogen:0.0}</color>\n") +
                 (hz != "" ? UI.Col(hz, new Color(1f, 0.65f, 0.45f)) : $"<color=#ffffff80>AIR {motor.AirC:0} °C</color>");
         }
 
@@ -369,22 +369,22 @@ namespace MarsBloom
             UI.SetFill(o2Fill, o2 / GameDB.WinO2);
             UI.SetFill(n2Fill, n2 / GameDB.WinN2);
             float temp = g.SurfaceTempC;
-            tempText.text = UI.Col($"{temp:0} °C", temp >= 0f ? UI.Green : temp > -30f ? UI.Gold : UI.Blue) + $" <size=13><color=#ffffff70>moy. {g.TemperatureC:0}</color></size>" +
-                $"   <color=#ffffff88>·</color>   humidité {g.Humidity:0.0} %   <color=#ffffff88>·</color>   {g.PressureKPa:0.00} kPa";
+            tempText.text = UI.Col($"{temp:0} °C", temp >= 0f ? UI.Green : temp > -30f ? UI.Gold : UI.Blue) + (L.En ? $" <size=13><color=#ffffff70>avg. {g.TemperatureC:0}</color></size>" : $" <size=13><color=#ffffff70>moy. {g.TemperatureC:0}</color></size>") +
+                (L.En ? $"   <color=#ffffff88>·</color>   humidity {g.Humidity:0.0} %   <color=#ffffff88>·</color>   {g.PressureKPa:0.00} kPa" : $"   <color=#ffffff88>·</color>   humidité {g.Humidity:0.0} %   <color=#ffffff88>·</color>   {g.PressureKPa:0.00} kPa");
             bool full = g.CarryRoom <= 0.01f;
-            resourcesText.text = $"{UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))} d'eau   ·   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))} d'ergols"
-                + $"   ·   cuve {UI.Col($"{d.carried:0} / {g.CarryCapacity:0} L", full ? UI.Orange : new Color(0.55f, 0.85f, 1f))}";
+            resourcesText.text = (L.En ? $"{UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))} of water   ·   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))} of propellant" : $"{UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))} d'eau   ·   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))} d'ergols")
+                + (L.En ? $"   ·   tank {UI.Col($"{d.carried:0} / {g.CarryCapacity:0} L", full ? UI.Orange : new Color(0.55f, 0.85f, 1f))}" : $"   ·   cuve {UI.Col($"{d.carried:0} / {g.CarryCapacity:0} L", full ? UI.Orange : new Color(0.55f, 0.85f, 1f))}");
             indexText.text = $"{g.TerraformIndex * 100f:0.0} %";
             UI.SetFill(indexFill, g.TerraformIndex);
 
-            creditsText.text = $"{d.credits}  <size=16>CRÉDITS MUSÉE</size>";
-            subsText.text = $"{d.subsidies}  <size=16>SUBVENTIONS ONU</size>";
+            creditsText.text = (L.En ? $"{d.credits}  <size=16>MUSEUM CREDITS</size>" : $"{d.credits}  <size=16>CRÉDITS MUSÉE</size>");
+            subsText.text = (L.En ? $"{d.subsidies}  <size=16>UN GRANTS</size>" : $"{d.subsidies}  <size=16>SUBVENTIONS ONU</size>");
 
             if (EventDirector.I) statusText.text = EventDirector.I.Status;
             var csb = new StringBuilder();
             var steps = Objectives.Steps;
             int cur = d.objective;
-            if (cur >= steps.Count) csb.Append("<i>Toutes les missions sont accomplies.</i>\n");
+            if (cur >= steps.Count) csb.Append((L.En ? "<i>All missions are accomplished.</i>\n" : "<i>Toutes les missions sont accomplies.</i>\n"));
             for (int i = cur; i < steps.Count && i < cur + 3; i++)
             {
                 var st = steps[i];
@@ -395,7 +395,7 @@ namespace MarsBloom
                 }
                 else csb.Append($"<color=#ffffff66>   {i + 1}. {st.title}</color>\n");
             }
-            if (d.contracts.Count > 0) csb.Append($"<size=13><color=#7fc8ff>Contrats ONU : {d.contracts.Count} en cours — carnet [J]</color></size>");
+            if (d.contracts.Count > 0) csb.Append((L.En ? $"<size=13><color=#7fc8ff>UN contracts: {d.contracts.Count} in progress — logbook [J]</color></size>" : $"<size=13><color=#7fc8ff>Contrats ONU : {d.contracts.Count} en cours — carnet [J]</color></size>"));
             contractsText.text = csb.ToString();
             // quest news: the panel's first line for a few seconds, blinking briefly
             if (Time.time < questUntil)
@@ -431,7 +431,7 @@ namespace MarsBloom
             if (p == "" && FuelNetwork.Carrying >= 0)
             {
                 float len = FuelNetwork.CarryLength;
-                p = UI.Col($"CÂBLE EN MAIN  {len:0} / {FuelNetwork.Range:0} m", len > FuelNetwork.Range ? UI.Red : new Color(1f, 0.78f, 0.45f));
+                p = UI.Col((L.En ? $"CABLE IN HAND  {len:0} / {FuelNetwork.Range:0} m" : $"CÂBLE EN MAIN  {len:0} / {FuelNetwork.Range:0} m"), len > FuelNetwork.Range ? UI.Red : new Color(1f, 0.78f, 0.45f));
             }
             // no tool hints at all (no hand-holding): only the [E] prompt of what you are looking at.
             // One exception, once per game: the UN flag of the first mission says where it can go.

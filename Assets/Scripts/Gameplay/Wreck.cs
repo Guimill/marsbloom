@@ -10,13 +10,13 @@ namespace MarsBloom
 
         public static readonly List<Def> Defs = new List<Def>
         {
-            new Def { id = "beagle3", name = "Sonde Beagle 3", lore = "Le parachute ne s'est jamais ouvert. Ses carottes de forage sont intactes." },
-            new Def { id = "rover_b", name = "Rover Persévérance-B", lore = "Il a roulé 42 km avant que la poussière ne bloque ses roues." },
-            new Def { id = "ares1", name = "Capsule de la mission Arès I", lore = "Première tentative avec équipage. L'ONU préfère ne pas en parler." },
-            new Def { id = "deimos", name = "Station relais Deimos-Link", lore = "Son antenne pointe toujours vers la Terre. Elle émet encore." },
-            new Def { id = "kiruna", name = "Cargo minier Kiruna-7", lore = "Un vaisseau minier privé, porté disparu depuis 2071." },
-            new Def { id = "hermes", name = "Étage de fusée Hermès", lore = "Tombé d'orbite. Quelqu'un a gravé « on reviendra » sur la coque." },
-            new Def { id = "mole", name = "Foreuse autonome Mole-3", lore = "Elle creusait vers une immense cavité quand elle s'est arrêtée." },
+            new Def { id = "beagle3", name = (L.En ? "Beagle 3 probe" : "Sonde Beagle 3"), lore = (L.En ? "The parachute never opened. Its drill cores are intact." : "Le parachute ne s'est jamais ouvert. Ses carottes de forage sont intactes.") },
+            new Def { id = "rover_b", name = (L.En ? "Perseverance-B rover" : "Rover Persévérance-B"), lore = (L.En ? "It drove 42 km before the dust jammed its wheels." : "Il a roulé 42 km avant que la poussière ne bloque ses roues.") },
+            new Def { id = "ares1", name = (L.En ? "Ares I mission capsule" : "Capsule de la mission Arès I"), lore = (L.En ? "The first crewed attempt. The UN would rather not talk about it." : "Première tentative avec équipage. L'ONU préfère ne pas en parler.") },
+            new Def { id = "deimos", name = (L.En ? "Deimos-Link relay station" : "Station relais Deimos-Link"), lore = (L.En ? "Its antenna still points at Earth. It is still transmitting." : "Son antenne pointe toujours vers la Terre. Elle émet encore.") },
+            new Def { id = "kiruna", name = (L.En ? "Kiruna-7 mining freighter" : "Cargo minier Kiruna-7"), lore = (L.En ? "A private mining ship, missing since 2071." : "Un vaisseau minier privé, porté disparu depuis 2071.") },
+            new Def { id = "hermes", name = (L.En ? "Hermes rocket stage" : "Étage de fusée Hermès"), lore = (L.En ? "Fell from orbit. Someone scratched \"we'll be back\" into the hull." : "Tombé d'orbite. Quelqu'un a gravé « on reviendra » sur la coque.") },
+            new Def { id = "mole", name = (L.En ? "Mole-3 autonomous drill" : "Foreuse autonome Mole-3"), lore = (L.En ? "It was digging towards a huge cavity when it stopped." : "Elle creusait vers une immense cavité quand elle s'est arrêtée.") },
         };
 
         public static readonly List<Wreck> All = new List<Wreck>();
@@ -24,7 +24,7 @@ namespace MarsBloom
         ParticleSystem smoke;
 
         bool Searched => Game.I.Data.searchedWrecks.Contains(def.id);
-        public string Prompt => Searched ? $"{def.name} — déjà fouillée" : $"[E maintenu] Fouiller l'épave : {def.name}";
+        public string Prompt => Searched ? (L.En ? $"{def.name} — already searched" : $"{def.name} — déjà fouillée") : (L.En ? $"[Hold E] Search the wreck: {def.name}" : $"[E maintenu] Fouiller l'épave : {def.name}");
         public bool HoldToUse => !Searched;
         public float HoldDuration => 3f / (1f + 0.4f * Game.I.Level("excavator"));
         public bool Available => !Searched;
@@ -88,7 +88,7 @@ namespace MarsBloom
             int subs = Mathf.RoundToInt(Random.Range(30f, 80f) * scale);
             g.Data.credits += credits;
             g.Data.subsidies += subs;
-            g.ShowBanner(def.name, $"« {def.lore} »  ·  +{credits} crédits  ·  +{subs} subventions", UI.Gold);
+            g.ShowBanner(def.name, (L.En ? $"\"{def.lore}\"  ·  +{credits} credits  ·  +{subs} grants" : $"« {def.lore} »  ·  +{credits} crédits  ·  +{subs} subventions"), UI.Gold);
 
             // Black boxes often contain a rare sample.
             var pool = GameDB.Treasures.FindAll(t => t.rarity >= Rarity.Rare && t.category != TreasureCategory.Meteorite);

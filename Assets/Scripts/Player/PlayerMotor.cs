@@ -129,11 +129,11 @@ namespace MarsBloom
             get
             {
                 var l = new System.Collections.Generic.List<string>();
-                if (TempFactor > 1.6f) l.Add($"FROID ×{TempFactor:0.0}");
-                if (StormMult > 1.2f) l.Add($"TEMPÊTE ×{StormMult:0.0}");
-                if (MurkMult > 1.2f) l.Add($"POUSSIÈRE ×{MurkMult:0.0}");
-                if (GasMult > 1.2f) l.Add($"GAZ ×{GasMult:0.0}");
-                if (HeatMult > 1.2f) l.Add($"CHALEUR ×{HeatMult:0.0}");
+                if (TempFactor > 1.6f) l.Add((L.En ? $"COLD ×{TempFactor:0.0}" : $"FROID ×{TempFactor:0.0}"));
+                if (StormMult > 1.2f) l.Add((L.En ? $"STORM ×{StormMult:0.0}" : $"TEMPÊTE ×{StormMult:0.0}"));
+                if (MurkMult > 1.2f) l.Add((L.En ? $"DUST ×{MurkMult:0.0}" : $"POUSSIÈRE ×{MurkMult:0.0}"));
+                if (GasMult > 1.2f) l.Add((L.En ? $"GAS ×{GasMult:0.0}" : $"GAZ ×{GasMult:0.0}"));
+                if (HeatMult > 1.2f) l.Add((L.En ? $"HEAT ×{HeatMult:0.0}" : $"CHALEUR ×{HeatMult:0.0}"));
                 return string.Join(" · ", l);
             }
         }
@@ -142,12 +142,12 @@ namespace MarsBloom
         {
             float cold = TempFactor - 1f, storm = StormMult - 1f, murk = MurkMult - 1f, gas = GasMult - 1f, heat = HeatMult - 1f;
             float max = Mathf.Max(cold, storm, murk, gas, heat);
-            if (max < 0.4f) return "à court d'ergols, loin du vaisseau";
-            if (max == storm) return "pris dans une tempête de poussière";
-            if (max == murk) return "perdu dans la poussière";
-            if (max == gas) return "asphyxié dans un nuage de gaz";
-            if (max == heat) return "terrassé par la chaleur";
-            return "par un froid de " + Mathf.RoundToInt(AirC) + " °C";
+            if (max < 0.4f) return (L.En ? "out of propellant, far from the lander" : "à court d'ergols, loin du vaisseau");
+            if (max == storm) return (L.En ? "caught in a dust storm" : "pris dans une tempête de poussière");
+            if (max == murk) return (L.En ? "lost in the dust" : "perdu dans la poussière");
+            if (max == gas) return (L.En ? "suffocated in a gas cloud" : "asphyxié dans un nuage de gaz");
+            if (max == heat) return (L.En ? "struck down by the heat" : "terrassé par la chaleur");
+            return (L.En ? "in a cold of " : "par un froid de ") + Mathf.RoundToInt(AirC) + " °C";
         }
 
         // ---- plugged into a socket (SuitDock): a hose to the suit, the base's ergols flow in
@@ -163,8 +163,8 @@ namespace MarsBloom
             if (!d) return;
             Plugged = d;
             Sfx.Play(Sfx.Clink, 0.6f, 0.05f);
-            Game.I.Notify(Game.I.Data.hydrogen < 0.05f ? "Combinaison branchée… mais les réserves d'ergols du vaisseau sont vides."
-                : "Combinaison branchée : recharge en cours.", Game.I.Data.hydrogen < 0.05f ? UI.Orange : UI.Green);
+            Game.I.Notify(Game.I.Data.hydrogen < 0.05f ? (L.En ? "Suit plugged in… but the lander's propellant reserves are empty." : "Combinaison branchée… mais les réserves d'ergols du vaisseau sont vides.")
+                : (L.En ? "Suit plugged in: recharging." : "Combinaison branchée : recharge en cours."), Game.I.Data.hydrogen < 0.05f ? UI.Orange : UI.Green);
         }
 
         public void Unplug(string why)
@@ -300,7 +300,7 @@ namespace MarsBloom
             Refuelling = false;
             if (Plugged)
             {
-                if (!Plugged.Available) Unplug("La station n'est plus alimentée : combinaison débranchée.");
+                if (!Plugged.Available) Unplug((L.En ? "The station has no more power: suit unplugged." : "La station n'est plus alimentée : combinaison débranchée."));
                 else
                 {
                     // the hose holds the commander within 2,5 m of the socket ([E] at the socket to unplug)
@@ -315,11 +315,11 @@ namespace MarsBloom
                         cc.Move(pull);
                         float outward = vel.x * hn.x + vel.z * hn.z;
                         if (outward > 0f) { vel.x -= hn.x * outward; vel.z -= hn.z * outward; }
-                        if (hoseWarn <= 0f) { hoseWarn = 6f; Game.I.Notify("Le tuyau d'ergols te retient : débranche-toi à la prise [E] pour partir.", UI.Orange); }
+                        if (hoseWarn <= 0f) { hoseWarn = 6f; Game.I.Notify((L.En ? "The propellant hose is holding you back: unplug yourself at the socket [E] to leave." : "Le tuyau d'ergols te retient : débranche-toi à la prise [E] pour partir."), UI.Orange); }
                     }
                     float take = Mathf.Min(Mathf.Min(MaxFuel - Fuel, dt * Plugged.rate), Game.I.Data.hydrogen);
                     if (take > 0f) { Fuel += take; Game.I.Data.hydrogen -= take; Refuelling = true; }
-                    if (wasRefuelling && !Refuelling && Fuel >= MaxFuel - 0.001f) Game.I.Notify("Combinaison pleine.", UI.Green);
+                    if (wasRefuelling && !Refuelling && Fuel >= MaxFuel - 0.001f) Game.I.Notify((L.En ? "Suit full." : "Combinaison pleine."), UI.Green);
                 }
             }
             // the pressurised (sealed) cabin is the only place the suit needs nothing; plugged in, the base feeds it
@@ -345,7 +345,7 @@ namespace MarsBloom
             // empty tank away from shelter: a minute of emergency oxygen, then death
             if (Suffocating && !Dying)
             {
-                if (Reserve >= ReserveTime) Game.I.Notify("ERGOLS ÉPUISÉS : oxygène de secours, 30 secondes ! Branche-toi à une prise ou ferme-toi dans le vaisseau.", UI.Red);
+                if (Reserve >= ReserveTime) Game.I.Notify((L.En ? "PROPELLANT EXHAUSTED: emergency oxygen, 30 seconds! Plug into a socket or shut yourself in the lander." : "ERGOLS ÉPUISÉS : oxygène de secours, 30 secondes ! Branche-toi à une prise ou ferme-toi dans le vaisseau."), UI.Red);
                 Reserve = Mathf.Max(0f, Reserve - dt * (StormExposed ? 1.5f : 1f));
                 if (Reserve <= 0f) Death.Begin(this, DeathCause());
             }
@@ -366,7 +366,7 @@ namespace MarsBloom
             }
 
             Jetting = input && !Vehicle && HasJetpack && !grounded && airTime > 0.25f && Input.GetButton("Jump") && Fuel > 0f;
-            if (Jetting && Plugged) Unplug("Décollage : le tuyau s'est détaché.");
+            if (Jetting && Plugged) Unplug((L.En ? "Take-off: the hose came loose." : "Décollage : le tuyau s'est détaché."));
             if (Jetting)
             {
                 float lvl = Game.I.Level("jetpack");
@@ -377,8 +377,8 @@ namespace MarsBloom
             if (input && HasJetpack && !grounded && Input.GetButtonDown("Jump") && Fuel <= 0.01f && emptyWarn <= 0f)
             {
                 emptyWarn = 10f;
-                Game.I.Notify(Game.I.Data.hydrogen < 0.05f ? "Combinaison à sec et réserves vides : de la glace dans la trémie du vaisseau, puis le bouton ERGOLS."
-                    : "Combinaison à sec : branche-la à une prise (cabine, borne du vaisseau ou station de recharge).", UI.Orange);
+                Game.I.Notify(Game.I.Data.hydrogen < 0.05f ? (L.En ? "Suit dry and reserves empty: ice into the lander's hopper, then the PROPELLANT button." : "Combinaison à sec et réserves vides : de la glace dans la trémie du vaisseau, puis le bouton ERGOLS.")
+                    : (L.En ? "Suit dry: plug it into a socket (cabin, lander post or charging station)." : "Combinaison à sec : branche-la à une prise (cabine, borne du vaisseau ou station de recharge)."), UI.Orange);
             }
             var em = jetFx.emission;
             em.rateOverTime = Jetting ? 90f : 0f;
@@ -421,8 +421,8 @@ namespace MarsBloom
                     if (leashWarn <= 0f)
                     {
                         leashWarn = 8f;
-                        if (Rover.I) Rover.I.Say("Bip ! Pas plus loin, commandant : ta combinaison tourne sur sa charge d'usine. Il nous faut d'abord des ergols : de la glace, vite !");
-                        else Game.I.Notify("Trop loin du vaisseau : il faut d'abord fabriquer des ergols (glace → ergols).", UI.Orange);
+                        if (Rover.I) Rover.I.Say((L.En ? "Beep! No further, commander: your suit is running on its factory charge. We need propellant first: ice, quickly!" : "Bip ! Pas plus loin, commandant : ta combinaison tourne sur sa charge d'usine. Il nous faut d'abord des ergols : de la glace, vite !"));
+                        else Game.I.Notify((L.En ? "Too far from the lander: you need to make propellant first (ice → propellant)." : "Trop loin du vaisseau : il faut d'abord fabriquer des ergols (glace → ergols)."), UI.Orange);
                     }
                 }
             }

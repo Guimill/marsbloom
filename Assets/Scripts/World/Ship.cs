@@ -27,7 +27,7 @@ namespace MarsBloom
 
     public class ShipTerminal : MonoBehaviour, IInteractable
     {
-        public string Prompt => "[E] Terminal de bord — musée, équipement, commande Terre";
+        public string Prompt => (L.En ? "[E] Ship terminal — museum, equipment, Earth order" : "[E] Terminal de bord — musée, équipement, commande Terre");
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
         public void Interact()
@@ -117,12 +117,12 @@ namespace MarsBloom
             if (Blocked())
             {
                 Sfx.Play(Sfx.Zap, 0.4f);
-                Game.I.Notify("Quelqu'un est sur la rampe : fermeture du sas bloquée.", UI.Orange);
+                Game.I.Notify((L.En ? "Someone is on the ramp: hatch closing blocked." : "Quelqu'un est sur la rampe : fermeture du sas bloquée."), UI.Orange);
                 return;
             }
             target = 0f;
             Sfx.Play(Sfx.Clink, 0.35f, 0.05f);                // the lever's clack
-            Game.I.Notify("Fermeture du sas : la cabine est à l'abri de la poussière.", UI.Orange);
+            Game.I.Notify((L.En ? "Hatch closing: the cabin is safe from the dust." : "Fermeture du sas : la cabine est à l'abri de la poussière."), UI.Orange);
         }
 
         public void Open()
@@ -162,7 +162,7 @@ namespace MarsBloom
                         autoRetry = 0f;
                         target = 0f;
                         Sfx.Play(Sfx.Alarm, 0.3f, 0f);
-                        Game.I.Notify(night ? "La nuit tombe : le sas se ferme automatiquement." : "Tempête en approche : le sas se ferme automatiquement.", UI.Orange);
+                        Game.I.Notify(night ? (L.En ? "Night is falling: the hatch closes automatically." : "La nuit tombe : le sas se ferme automatiquement.") : (L.En ? "Storm incoming: the hatch closes automatically." : "Tempête en approche : le sas se ferme automatiquement."), UI.Orange);
                     }
                 }
             }
@@ -171,7 +171,7 @@ namespace MarsBloom
             {
                 target = 1f;
                 Sfx.Play(Sfx.Zap, 0.35f);
-                Game.I.Notify("Quelqu'un sur la rampe : le sas se rouvre.", UI.Orange);
+                Game.I.Notify((L.En ? "Someone on the ramp: the hatch reopens." : "Quelqu'un sur la rampe : le sas se rouvre."), UI.Orange);
             }
             // the lever swings to its new position first (down = shut, up = open)
             leverAngle = Mathf.MoveTowards(leverAngle, target <= 0f ? -140f : 50f, Time.deltaTime * 420f);
@@ -185,7 +185,7 @@ namespace MarsBloom
             {
                 if (target <= 0f) Sfx.Play(Sfx.HatchClunk, 0.6f, 0.03f);      // shut home: clunk, latches, pressure
                 else Sfx.Play(Sfx.Thud, 0.45f, 0.05f);                          // the ramp's foot on the ground
-                if (target <= 0f) Game.I.Notify("Sas fermé et pressurisé.", UI.Green);
+                if (target <= 0f) Game.I.Notify((L.En ? "Hatch shut and pressurised." : "Sas fermé et pressurisé."), UI.Green);
                 Refresh();
             }
         }
@@ -214,8 +214,8 @@ namespace MarsBloom
             {
                 var h = ShipHatch.I;
                 if (!h) return "";
-                if (h.Moving) return h.Shutting ? "Fermeture du sas…" : "Ouverture du sas…";
-                return h.Closed ? "Sas du vaisseau — ouvrir" : "Sas du vaisseau — fermer";
+                if (h.Moving) return h.Shutting ? (L.En ? "Hatch closing…" : "Fermeture du sas…") : (L.En ? "Hatch opening…" : "Ouverture du sas…");
+                return h.Closed ? (L.En ? "Lander hatch — open" : "Sas du vaisseau — ouvrir") : (L.En ? "Lander hatch — close" : "Sas du vaisseau — fermer");
             }
         }
         public bool HoldToUse => false;
@@ -265,10 +265,10 @@ namespace MarsBloom
             {
                 var h = ShipHatch.I;
                 if (!h) return "";
-                if (h.Moving) return h.Shutting ? "Fermeture du sas…" : "Ouverture du sas…";
+                if (h.Moving) return h.Shutting ? (L.En ? "Hatch closing…" : "Fermeture du sas…") : (L.En ? "Hatch opening…" : "Ouverture du sas…");
                 bool storm = EventDirector.I && EventDirector.I.Storm > 0.05f;
-                return h.Closed ? "Sas fermé — [E] Ouvrir le sas"
-                    : "[E] Fermer le sas" + (storm ? UI.Col("  — TEMPÊTE : seule la cabine fermée protège !", UI.Red) : "  — abri contre les tempêtes de poussière");
+                return h.Closed ? (L.En ? "Hatch shut — [E] Open the hatch" : "Sas fermé — [E] Ouvrir le sas")
+                    : (L.En ? "[E] Shut the hatch" : "[E] Fermer le sas") + (storm ? UI.Col((L.En ? "  — STORM: only the sealed cabin protects you!" : "  — TEMPÊTE : seule la cabine fermée protège !"), UI.Red) : (L.En ? "  — shelter from dust storms" : "  — abri contre les tempêtes de poussière"));
             }
         }
         public bool HoldToUse => false;
@@ -283,7 +283,7 @@ namespace MarsBloom
 
     public class HatchRamp : MonoBehaviour, IInteractable
     {
-        public string Prompt => ShipHatch.I && ShipHatch.I.Closed && !(ShipInterior.I && ShipInterior.I.Inside) ? "Sas du vaisseau — [E] Ouvrir" : "";
+        public string Prompt => ShipHatch.I && ShipHatch.I.Closed && !(ShipInterior.I && ShipInterior.I.Inside) ? (L.En ? "Lander hatch — [E] Open" : "Sas du vaisseau — [E] Ouvrir") : "";
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
         public void Interact()
@@ -348,7 +348,7 @@ namespace MarsBloom
             var collar = Art.Prim(PrimitiveType.Cylinder, "ButtonCollar", t, Toy.Rubber, new Vector3(0f, well, -0.093f), new Vector3(0.13f, 0.008f, 0.13f), false, face);
             var lamp = Art.Prim(PrimitiveType.Sphere, "HatchLamp", t, Toy.Dark, new Vector3(-0.1f, 2.14f, -0.122f), new Vector3(0.032f, 0.032f, 0.02f), false);
             foreach (var g in new[] { cap, collar, lamp }) Art.NoShadows(g);
-            WaterStation.Label(t, "SAS", new Vector3(0.05f, 2.14f, -0.123f), HatchButton.Col, Quaternion.identity, 0.009f);
+            WaterStation.Label(t, (L.En ? "HATCH" : "SAS"), new Vector3(0.05f, 2.14f, -0.123f), HatchButton.Col, Quaternion.identity, 0.009f);
             var col = t.gameObject.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, y, -0.07f);
             col.size = new Vector3(0.5f, 0.66f, 0.16f);

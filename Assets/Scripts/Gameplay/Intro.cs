@@ -53,7 +53,7 @@ namespace MarsBloom
             var dmain = dust.main; dmain.maxParticles = 1500;
 
             Sfx.Play(Sfx.Whoosh, 0.8f, 0f);
-            Game.I.ShowBanner("MARS BLOOM", "Organisation des Nations Ultra-pétillantes  ·  Sol 1  ·  Arcadia Planitia", UI.Orange);
+            Game.I.ShowBanner("MARS BLOOM", (L.En ? "Ultra-fizzy Nations  ·  Sol 1  ·  Arcadia Planitia" : "Organisation des Nations Ultra-pétillantes  ·  Sol 1  ·  Arcadia Planitia"), UI.Orange);
 
             const float descent = 11f;
             bool skip = false;
@@ -101,7 +101,7 @@ namespace MarsBloom
 
             if (!skip)
             {
-                Game.I.ShowBanner("CONTACT CONFIRMÉ", "Atterrissage réussi au bord du cratère de glace, la raison de cette base. Déploiement des panneaux solaires et de la rampe.", UI.Gold);
+                Game.I.ShowBanner((L.En ? "CONTACT CONFIRMED" : "CONTACT CONFIRMÉ"), (L.En ? "Successful landing on the edge of the ice crater, the reason for this base. Deploying the solar panels and the ramp." : "Atterrissage réussi au bord du cratère de glace, la raison de cette base. Déploiement des panneaux solaires et de la rampe."), UI.Gold);
                 // camera frames the hatch while the lander unfolds
                 Vector3 doorView = final + new Vector3(9f, 4.5f, -17f);
                 const float unfold = 4.5f;
@@ -163,14 +163,14 @@ namespace MarsBloom
             if (!g.Data.flagPlanted)
             {
                 // the first mission alone on screen: the rest of the tutorial comes once the flag stands
-                g.ShowBanner("PREMIÈRE MISSION", "Sors du vaisseau et plante le drapeau de l'ONU sur le sol martien, où tu veux.", UI.Blue);
+                g.ShowBanner((L.En ? "FIRST MISSION" : "PREMIÈRE MISSION"), (L.En ? "Step out of the lander and plant the UN flag in the Martian ground, wherever you like." : "Sors du vaisseau et plante le drapeau de l'ONU sur le sol martien, où tu veux."), UI.Blue);
                 return;
             }
-            g.ShowBanner("BIENVENUE SUR MARS", "Ton lanceur lâche des bulles d'O₂ et de N₂, qui éclatent dans l'atmosphère.", UI.Orange);
+            g.ShowBanner((L.En ? "WELCOME TO MARS" : "BIENVENUE SUR MARS"), (L.En ? "Your launcher releases O₂ and N₂ bubbles, which burst into the atmosphere." : "Ton lanceur lâche des bulles d'O₂ et de N₂, qui éclatent dans l'atmosphère."), UI.Orange);
             // (the water mission is now explained by PIP, the rover)
-            g.ShowBanner("FOUILLE LE SOL", "Les fossiles sont enfouis : le scanner de zone les marque d'un drapeau, il ne reste qu'à fouiller.", UI.Gold);
-            g.ShowBanner("TON VAISSEAU", "Monte la rampe pour entrer dans le vaisseau : ta collection y est exposée et le terminal ouvre le musée et l'ONU.", UI.Blue);
-            g.ShowBanner("ORDRES DE MISSION", "Ta prochaine étape est en haut à droite. Les contrats de l'ONU sont dans le carnet [J].", UI.Gold);
+            g.ShowBanner((L.En ? "DIG THE GROUND" : "FOUILLE LE SOL"), (L.En ? "Fossils are buried: the area scanner marks them with a flag, then you just have to dig." : "Les fossiles sont enfouis : le scanner de zone les marque d'un drapeau, il ne reste qu'à fouiller."), UI.Gold);
+            g.ShowBanner((L.En ? "YOUR LANDER" : "TON VAISSEAU"), (L.En ? "Walk up the ramp to enter the lander: your collection is on display there and the terminal opens the museum and the UN." : "Monte la rampe pour entrer dans le vaisseau : ta collection y est exposée et le terminal ouvre le musée et l'ONU."), UI.Blue);
+            g.ShowBanner((L.En ? "MISSION ORDERS" : "ORDRES DE MISSION"), (L.En ? "Your next step is at the top right. The UN contracts are in the logbook [J]." : "Ta prochaine étape est en haut à droite. Les contrats de l'ONU sont dans le carnet [J]."), UI.Gold);
         }
     }
 }

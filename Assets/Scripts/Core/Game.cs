@@ -20,14 +20,14 @@ namespace MarsBloom
         /// The UN's one-line remarks on each report: polite, bureaucratic, faintly worrying.
         static readonly string[] UnNotes =
         {
-            "L'ONU est satisfaite. Pour l'instant.",
-            "L'ONU vous remercie d'être toujours en vie. C'est noté.",
-            "Votre dossier a été mis à jour. Il est épais.",
-            "Merci de votre contribution. Elle a été jugée « acceptable ».",
-            "Rappel : chaque subvention dépensée est une subvention bien dépensée. Sauf exceptions.",
-            "Le comité vous adresse ses encouragements les plus réglementaires.",
-            "Votre performance se situe dans la moyenne des commandants encore actifs.",
-            "Aucun incident signalé. Le comité est presque déçu.",
+            (L.En ? "The UN is satisfied. For now." : "L'ONU est satisfaite. Pour l'instant."),
+            (L.En ? "The UN thanks you for still being alive. Duly noted." : "L'ONU vous remercie d'être toujours en vie. C'est noté."),
+            (L.En ? "Your file has been updated. It is thick." : "Votre dossier a été mis à jour. Il est épais."),
+            (L.En ? "Thank you for your contribution. It was rated \"acceptable\"." : "Merci de votre contribution. Elle a été jugée « acceptable »."),
+            (L.En ? "Reminder: every grant spent is a grant well spent. Exceptions apply." : "Rappel : chaque subvention dépensée est une subvention bien dépensée. Sauf exceptions."),
+            (L.En ? "The committee sends you its most regulation-compliant encouragement." : "Le comité vous adresse ses encouragements les plus réglementaires."),
+            (L.En ? "Your performance is in the average of commanders still active." : "Votre performance se situe dans la moyenne des commandants encore actifs."),
+            (L.En ? "No incident reported. The committee is almost disappointed." : "Aucun incident signalé. Le comité est presque déçu."),
         };
         static string SavePath => Path.Combine(Application.persistentDataPath, "marsbloom_save.json");
 
@@ -173,7 +173,7 @@ namespace MarsBloom
             if (CarryRoom <= 0.01f && fullWarn <= 0f)
             {
                 fullWarn = 20f;
-                Notify($"Cuve de minage pleine ({CarryCapacity:0} L) : vide-la à la trémie, sur le flanc droit du vaisseau, ou à un réservoir d'ergols. Plus grande cuve à la boutique.", UI.Orange);
+                Notify((L.En ? $"Mining tank full ({CarryCapacity:0} L): empty it into the hopper, on the lander's right flank, or into a propellant tank. Bigger tank at the shop." : $"Cuve de minage pleine ({CarryCapacity:0} L) : vide-la à la trémie, sur le flanc droit du vaisseau, ou à un réservoir d'ergols. Plus grande cuve à la boutique."), UI.Orange);
             }
         }
 
@@ -208,7 +208,7 @@ namespace MarsBloom
             if (Data.carried <= 0.001f)
             {
                 Data.carried = 0f;
-                Notify($"Cuve de minage vidée dans la trémie : +{unloaded:0} L d'eau dans les réserves. Les boutons de la station la changent en ergols ou en vapeur.", new Color(0.55f, 0.85f, 1f));
+                Notify((L.En ? $"Mining tank emptied into the hopper: +{unloaded:0} L of water in the reserves. The station's buttons turn it into propellant or vapour." : $"Cuve de minage vidée dans la trémie : +{unloaded:0} L d'eau dans les réserves. Les boutons de la station la changent en ergols ou en vapeur."), new Color(0.55f, 0.85f, 1f));
                 unloaded = 0f;
                 Changed?.Invoke();
             }
@@ -226,7 +226,7 @@ namespace MarsBloom
         {
             if (kg <= 0f) return;
             if (Data.nitrateMined <= 0f)
-                ShowBanner("AZOTE LIBÉRÉ !", "Les blocs de nitrates relâchent du N₂ dans l'atmosphère quand tu les brises.", new Color(0.8f, 1f, 0.6f));
+                ShowBanner((L.En ? "NITROGEN RELEASED!" : "AZOTE LIBÉRÉ !"), (L.En ? "Nitrate blocks release N₂ into the atmosphere when you break them." : "Les blocs de nitrates relâchent du N₂ dans l'atmosphère quand tu les brises."), new Color(0.8f, 1f, 0.6f));
             Data.nitrateMined += kg;
             Apply(MachineEffect.AddN2, kg * 0.2f);
         }
@@ -311,7 +311,7 @@ namespace MarsBloom
                 if (grant > 0)
                 {
                     Data.subsidies += grant;
-                    Notify($"Rapport à l'ONU : +{grant} subventions. {UnNotes[UnityEngine.Random.Range(0, UnNotes.Length)]}", UI.Blue);
+                    Notify((L.En ? $"Report to the UN: +{grant} grants. {UnNotes[UnityEngine.Random.Range(0, UnNotes.Length)]}" : $"Rapport à l'ONU : +{grant} subventions. {UnNotes[UnityEngine.Random.Range(0, UnNotes.Length)]}"), UI.Blue);
                     Sfx.Play(Sfx.Coin);
                     Changed?.Invoke();
                 }
@@ -321,7 +321,7 @@ namespace MarsBloom
             if (!Data.plantsAnnounced && Pct(Data.o2) >= GameDB.PlantsO2)
             {
                 Data.plantsAnnounced = true;
-                ShowBanner("L'ONU LIVRE LES PLANTES", $"{GameDB.PlantsO2:0} % d'oxygène : lanceur de graines OGM et arbres disponibles.", UI.Green);
+                ShowBanner((L.En ? "THE UN DELIVERS PLANTS" : "L'ONU LIVRE LES PLANTES"), (L.En ? $"{GameDB.PlantsO2:0} % oxygen: GMO seed launcher and trees available." : $"{GameDB.PlantsO2:0} % d'oxygène : lanceur de graines OGM et arbres disponibles."), UI.Green);
                 Sfx.Play(Sfx.Fanfare);
             }
 
@@ -343,7 +343,7 @@ namespace MarsBloom
                 if (c != null)
                 {
                     Data.contracts.Add(c);
-                    QuestNotify("Nouveau contrat : " + c.title, c.currency == Currency.Credits ? UI.Orange : UI.Blue);
+                    QuestNotify((L.En ? "New contract: " : "Nouveau contrat : ") + c.title, c.currency == Currency.Credits ? UI.Orange : UI.Blue);
                     Changed?.Invoke();
                 }
             }
@@ -351,7 +351,7 @@ namespace MarsBloom
             if (!Data.won && Pct(Data.o2) >= GameDB.WinO2 && Pct(Data.n2) >= GameDB.WinN2 && TemperatureC >= GameDB.WinTemp && Humidity >= GameDB.WinHumidity)
             {
                 Data.won = true;
-                ShowBanner("MARS EST RESPIRABLE !", "Tu as terraformé la planète rouge. Elle est bleue maintenant.", UI.Gold);
+                ShowBanner((L.En ? "MARS IS BREATHABLE!" : "MARS EST RESPIRABLE !"), (L.En ? "You terraformed the red planet. It's blue now." : "Tu as terraformé la planète rouge. Elle est bleue maintenant."), UI.Gold);
                 Sfx.Play(Sfx.Fanfare);
                 Save();
             }
@@ -377,7 +377,7 @@ namespace MarsBloom
                 Data.contractsDone++;
                 Data.contracts.RemoveAt(i);
                 contractCooldown = 8f;
-                QuestNotify($"Contrat réussi : {c.title}  +{c.reward} {(c.currency == Currency.Credits ? "crédits" : "subventions")}",
+                QuestNotify((L.En ? $"Contract fulfilled: {c.title}  +{c.reward} {(c.currency == Currency.Credits ? "credits" : "grants")}" : $"Contrat réussi : {c.title}  +{c.reward} {(c.currency == Currency.Credits ? "crédits" : "subventions")}"),
                     c.currency == Currency.Credits ? UI.Orange : UI.Blue);
                 Sfx.Play(Sfx.Fanfare, 0.7f);
                 Changed?.Invoke();
@@ -402,13 +402,13 @@ namespace MarsBloom
                 Data.unlocksSeen.Add(d.id);
                 if (silent) continue;
                 fresh ??= d; n++;
-                string where = d.kind == ItemKind.Placeable || d.kind == ItemKind.Comet || d.kind == ItemKind.Nuke ? "COMMANDE TERRE" : "ÉQUIPEMENT";
-                QuestNotify($"Nouveau à commander : {d.name}  ({where})", UI.Gold);
+                string where = d.kind == ItemKind.Placeable || d.kind == ItemKind.Comet || d.kind == ItemKind.Nuke ? (L.En ? "EARTH ORDER" : "COMMANDE TERRE") : (L.En ? "EQUIPMENT" : "ÉQUIPEMENT");
+                QuestNotify((L.En ? $"New to order: {d.name}  ({where})" : $"Nouveau à commander : {d.name}  ({where})"), UI.Gold);
             }
             if (fresh == null) return;
             Sfx.Play(Sfx.Coin, 0.4f, 0.3f);
-            if (Rover.I) Rover.I.Say(n > 1 ? $"L'ONU débloque {n} nouveautés, dont : {fresh.name}. Va voir au terminal !"
-                                           : $"Nouveau au catalogue : {fresh.name}. Ça pourrait servir !");
+            if (Rover.I) Rover.I.Say(n > 1 ? (L.En ? $"The UN unlocks {n} new items, including: {fresh.name}. Go and see at the terminal!" : $"L'ONU débloque {n} nouveautés, dont : {fresh.name}. Va voir au terminal !")
+                                           : (L.En ? $"New in the catalogue: {fresh.name}. Could come in handy!" : $"Nouveau au catalogue : {fresh.name}. Ça pourrait servir !"));
         }
 
         void CheckMilestones()
@@ -426,7 +426,7 @@ namespace MarsBloom
             {
                 int r = GameDB.O2Reward(Data.o2Milestone);
                 Data.subsidies += r;
-                ShowBanner($"O₂ {GameDB.O2Milestones[Data.o2Milestone]:0.##} %", $"Palier atteint ! L'ONU t'accorde {r} subventions.", UI.Blue);
+                ShowBanner($"O₂ {GameDB.O2Milestones[Data.o2Milestone]:0.##} %", (L.En ? $"Milestone reached! The UN awards you {r} grants." : $"Palier atteint ! L'ONU t'accorde {r} subventions."), UI.Blue);
                 Data.o2Milestone++;
                 Sfx.Play(Sfx.Fanfare, 0.6f);
                 Changed?.Invoke();
@@ -435,7 +435,7 @@ namespace MarsBloom
             {
                 int r = GameDB.N2Reward(Data.n2Milestone);
                 Data.subsidies += r;
-                ShowBanner($"N₂ {GameDB.N2Milestones[Data.n2Milestone]:0.##} %", $"Palier atteint ! L'ONU t'accorde {r} subventions.", UI.Blue);
+                ShowBanner($"N₂ {GameDB.N2Milestones[Data.n2Milestone]:0.##} %", (L.En ? $"Milestone reached! The UN awards you {r} grants." : $"Palier atteint ! L'ONU t'accorde {r} subventions."), UI.Blue);
                 Data.n2Milestone++;
                 Sfx.Play(Sfx.Fanfare, 0.6f);
                 Changed?.Invoke();
@@ -460,9 +460,9 @@ namespace MarsBloom
         public bool CanBuy(ItemDef d, out string reason)
         {
             reason = null;
-            if (Maxed(d)) { reason = "Niveau max"; return false; }
+            if (Maxed(d)) { reason = (L.En ? "Max level" : "Niveau max"); return false; }
             if (!d.requirement(this)) { reason = "Requis : " + d.requirementText; return false; }
-            if (Balance(d.currency) < Price(d)) { reason = "Fonds insuffisants"; return false; }
+            if (Balance(d.currency) < Price(d)) { reason = (L.En ? "Insufficient funds" : "Fonds insuffisants"); return false; }
             return true;
         }
 
@@ -488,10 +488,10 @@ namespace MarsBloom
                     CometSequence.Launch(d.id == "ammonia_asteroid");
                     break;
                 default:
-                    if (d.id == OrbitalScan.BombId) { Data.orbitBombs++; Notify($"Bombe orbitale en stock : {Data.orbitBombs}", UI.Blue); }
+                    if (d.id == OrbitalScan.BombId) { Data.orbitBombs++; Notify((L.En ? $"Orbital bomb in stock: {Data.orbitBombs}" : $"Bombe orbitale en stock : {Data.orbitBombs}"), UI.Blue); }
                     else if (d.id == "bazooka")
-                        ShowBanner("BAZOOKA À BULLES", "Il est dans ta ceinture d'outils.", UI.Orange);
-                    else Notify($"{d.name} — niveau {Level(d.id)}", d.currency == Currency.Credits ? UI.Orange : UI.Blue);
+                        ShowBanner((L.En ? "BUBBLE BAZOOKA" : "BAZOOKA À BULLES"), (L.En ? "It's on your tool belt." : "Il est dans ta ceinture d'outils."), UI.Orange);
+                    else Notify(L.En ? $"{d.name} — level {Level(d.id)}" : $"{d.name} — niveau {Level(d.id)}", d.currency == Currency.Credits ? UI.Orange : UI.Blue);
                     break;
             }
             Changed?.Invoke();
@@ -506,7 +506,7 @@ namespace MarsBloom
             bool isNew = !Data.discovered.Contains(t.id);
             if (isNew) Data.discovered.Add(t.id);
             ShowBanner((isNew ? "NOUVEAU ! " : "") + t.name,
-                $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} crédits au musée",
+                (L.En ? $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} credits at the museum" : $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} crédits au musée"),
                 GameDB.RarityColor[(int)t.rarity]);
             Progress(ContractType.FindCategory, 1f, ((int)t.category).ToString());
             Changed?.Invoke();

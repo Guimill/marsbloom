@@ -112,8 +112,8 @@ namespace MarsBloom
             Ensure();
             Carrying = from;
             Sfx.Play(Sfx.CableTake, 0.6f, 0.08f);
-            Game.I.Notify(from == Ship ? $"Câble d'ergols en main : tire-le jusqu'à une machine (32 m max) et [E] pour la brancher. [R] : lâcher."
-                : "Câble en main depuis cette machine : [E] sur une autre machine pour la brancher. [R] : lâcher.", new Color(1f, 0.78f, 0.45f));
+            Game.I.Notify(from == Ship ? (L.En ? $"Propellant cable in hand: pull it to a machine (32 m max) and [E] to plug it in. [R]: drop." : $"Câble d'ergols en main : tire-le jusqu'à une machine (32 m max) et [E] pour la brancher. [R] : lâcher.")
+                : (L.En ? "Cable in hand from this machine: [E] on another machine to plug it in. [R]: drop." : "Câble en main depuis cette machine : [E] sur une autre machine pour la brancher. [R] : lâcher."), new Color(1f, 0.78f, 0.45f));
         }
 
         public static void DropCable(string why = null)
@@ -128,12 +128,12 @@ namespace MarsBloom
         public static string PlugPrompt(Machine m)
         {
             if (Carrying < 0 || !m) return null;
-            if (!NeedsCable(m.def)) return "Une plante n'a pas besoin de câble";
-            if (Carrying == m.record.uid) return "[E] Ranger le câble";
-            if (HasFeed(m)) return UI.Col("Déjà branchée", UI.Green) + "  ·  [R] lâcher le câble";
-            if (WouldLoop(Carrying, m.record.uid)) return UI.Col("Cette machine alimente déjà la source du câble", UI.Red);
+            if (!NeedsCable(m.def)) return (L.En ? "A plant doesn't need a cable" : "Une plante n'a pas besoin de câble");
+            if (Carrying == m.record.uid) return (L.En ? "[E] Stow the cable" : "[E] Ranger le câble");
+            if (HasFeed(m)) return UI.Col((L.En ? "Already plugged in" : "Déjà branchée"), UI.Green) + (L.En ? "  ·  [R] drop the cable" : "  ·  [R] lâcher le câble");
+            if (WouldLoop(Carrying, m.record.uid)) return UI.Col((L.En ? "This machine already feeds the cable's source" : "Cette machine alimente déjà la source du câble"), UI.Red);
             float len = Flat(m.transform.position - CarryOrigin);
-            return len > Range + 2f ? UI.Col($"Câble trop court : {len:0} m (32 m max)", UI.Red) : $"[E] Brancher le câble ici  <color=#ffcc80>({len:0} m)</color>";
+            return len > Range + 2f ? UI.Col((L.En ? $"Cable too short: {len:0} m (32 m max)" : $"Câble trop court : {len:0} m (32 m max)"), UI.Red) : (L.En ? $"[E] Plug the cable in here  <color=#ffcc80>({len:0} m)</color>" : $"[E] Brancher le câble ici  <color=#ffcc80>({len:0} m)</color>");
         }
 
         /// [E] on machine m with a cable in hand.
@@ -148,7 +148,7 @@ namespace MarsBloom
             Carrying = -1;
             Sfx.Play(Sfx.CablePlug, 0.85f, 0.05f);
             Sfx.Play(Sfx.Hiss, 0.35f, 0.1f);
-            Game.I.Notify($"{m.def.name} branchée au réseau d'ergols", UI.Green);
+            Game.I.Notify((L.En ? $"{m.def.name} plugged into the propellant network" : $"{m.def.name} branchée au réseau d'ergols"), UI.Green);
             Game.I.Save();
             if (I) I.timer = 0f;
         }
@@ -160,7 +160,7 @@ namespace MarsBloom
             int n = Links.RemoveAll(l => l.to == m.record.uid);
             if (n == 0) return;
             Sfx.Play(Sfx.CableUnplug, 0.7f, 0.1f);
-            Game.I.Notify($"{m.def.name} débranchée : elle s'arrête (et ce qu'elle alimentait aussi).", UI.Orange);
+            Game.I.Notify((L.En ? $"{m.def.name} unplugged: it stops (and so does whatever it was feeding)." : $"{m.def.name} débranchée : elle s'arrête (et ce qu'elle alimentait aussi)."), UI.Orange);
             Game.I.Save();
             if (I) I.timer = 0f;
         }
@@ -191,7 +191,7 @@ namespace MarsBloom
                 if (any && d.cables.Count == 0)
                 {
                     d.cablesIntro = true;
-                    Game.I.ShowBanner("BRANCHE TES MACHINES", "Une machine ne tourne que branchée au réseau d'ergols : [E] sur la prise d'ergols, sur le flanc droit du vaisseau, pour prendre un câble.", new Color(1f, 0.78f, 0.45f));
+                    Game.I.ShowBanner((L.En ? "PLUG IN YOUR MACHINES" : "BRANCHE TES MACHINES"), (L.En ? "A machine only runs when plugged into the propellant network: [E] on the propellant inlet, on the lander's right flank, to take a cable." : "Une machine ne tourne que branchée au réseau d'ergols : [E] sur la prise d'ergols, sur le flanc droit du vaisseau, pour prendre un câble."), new Color(1f, 0.78f, 0.45f));
                 }
             }
 
@@ -199,7 +199,7 @@ namespace MarsBloom
             if (Carrying >= 0)
             {
                 if (Carrying != Ship && !Find(Carrying)) DropCable();
-                else if (CarryLength > Range + 6f) DropCable($"Le câble s'est décroché : trop loin ({Range:0} m max).");
+                else if (CarryLength > Range + 6f) DropCable((L.En ? $"The cable came loose: too far ({Range:0} m max)." : $"Le câble s'est décroché : trop loin ({Range:0} m max)."));
                 else if (Input.GetKeyDown(KeyCode.R) && !UI.Blocking && ToolBelt.I && !(ToolBelt.I.Target is Machine)) DropCable();
             }
 
@@ -435,8 +435,8 @@ namespace MarsBloom
     /// The cable inlet under the lander: [E] takes a cable (or puts back the one in hand).
     public class CableInlet : MonoBehaviour, IInteractable
     {
-        public string Prompt => FuelNetwork.Carrying >= 0 ? "[E] Ranger le câble"
-            : $"Prise d'ergols du vaisseau — [E] Prendre un câble ({FuelNetwork.Range:0} m)";
+        public string Prompt => FuelNetwork.Carrying >= 0 ? (L.En ? "[E] Stow the cable" : "[E] Ranger le câble")
+            : (L.En ? $"Lander propellant inlet — [E] Take a cable ({FuelNetwork.Range:0} m)" : $"Prise d'ergols du vaisseau — [E] Prendre un câble ({FuelNetwork.Range:0} m)");
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
 

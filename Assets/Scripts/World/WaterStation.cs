@@ -104,7 +104,8 @@ namespace MarsBloom
             btn.lit = Art.Emissive(Color.Lerp(c, Color.white, 0.35f), c * 7f);
             btn.color = c;
             // its name over it, on the console (read from the front)
-            Label(t, ergols ? "ERGOLS" : "H₂O", at + new Vector3(0f, 0.13f, 0.05f), c);
+            Label(t, ergols ? (L.En ? "PROPELLANT" : "ERGOLS") : "H₂O", at + new Vector3(0f, 0.13f, 0.05f), c, null,
+                ergols && L.En ? 0.0085f : 0.011f);                                  // (the longer English word, smaller)
         }
 
         static Material textMat;
@@ -153,7 +154,7 @@ namespace MarsBloom
         {
             var g = Game.I;
             float w = Mathf.Min(Batch, g.Data.water);
-            if (w < 0.5f) { Sfx.Play(Sfx.Zap, 0.3f); g.Notify("Plus d'eau dans les réserves : verse de la glace dans la trémie.", UI.Orange); return; }
+            if (w < 0.5f) { Sfx.Play(Sfx.Zap, 0.3f); g.Notify((L.En ? "No water left in the reserves: pour ice into the hopper." : "Plus d'eau dans les réserves : verse de la glace dans la trémie."), UI.Orange); return; }
             flow = 1.5f;
             Vector3 top = transform.TransformPoint(new Vector3(-0.38f, 6.4f, 0.8f));
             if (ergols)
@@ -163,14 +164,14 @@ namespace MarsBloom
                 Juice.Puff(top, Vector3.up, new Color(1f, 0.8f, 0.5f, 0.6f), 10, 1.5f);
                 Juice.Flash(top, ErgolsCol, 2f, 0.15f);
                 Sfx.Play(Sfx.Charge, 0.25f, 0.05f);
-                g.Notify($"ERGOLS : {w:0} L d'eau → +{g.Data.hydrogen - before:0.0} kg d'ergols, et de l'O₂ dans l'air.", ErgolsCol);
+                g.Notify((L.En ? $"PROPELLANT: {w:0} L of water → +{g.Data.hydrogen - before:0.0} kg of propellant, and O₂ into the air." : $"ERGOLS : {w:0} L d'eau → +{g.Data.hydrogen - before:0.0} kg d'ergols, et de l'O₂ dans l'air."), ErgolsCol);
             }
             else
             {
                 g.Vaporise(w);
                 Juice.Puff(top, Vector3.up, new Color(1f, 1f, 1f, 0.7f), 24, 3f);
                 Sfx.Play(Sfx.Hiss, 0.35f, 0.1f);
-                g.Notify($"H₂O : {w:0} L d'eau partent en vapeur dans l'air.", H2OCol);
+                g.Notify((L.En ? $"H₂O: {w:0} L of water turn to vapour in the air." : $"H₂O : {w:0} L d'eau partent en vapeur dans l'air."), H2OCol);
             }
         }
 
@@ -189,9 +190,9 @@ namespace MarsBloom
             get
             {
                 var d = Game.I.Data;
-                string what = ergols ? "ERGOLS — l'eau devient des ergols" : "H₂O — l'eau part en vapeur dans l'air";
-                string detail = ergols ? $"{d.hydrogen:0.0} kg d'ergols" : $"humidité {Game.I.Humidity:0.0} %";
-                return $"{what} · {UI.Col($"{d.water:0} L d'eau", new Color(0.55f, 0.85f, 1f))} en réserve · {detail}";
+                string what = ergols ? (L.En ? "PROPELLANT — water becomes propellant" : "ERGOLS — l'eau devient des ergols") : (L.En ? "H₂O — water turns to vapour in the air" : "H₂O — l'eau part en vapeur dans l'air");
+                string detail = ergols ? (L.En ? $"{d.hydrogen:0.0} kg of propellant" : $"{d.hydrogen:0.0} kg d'ergols") : (L.En ? $"humidity {Game.I.Humidity:0.0} %" : $"humidité {Game.I.Humidity:0.0} %");
+                return (L.En ? $"{what} · {UI.Col($"{d.water:0} L of water", new Color(0.55f, 0.85f, 1f))} in reserve · {detail}" : $"{what} · {UI.Col($"{d.water:0} L d'eau", new Color(0.55f, 0.85f, 1f))} en réserve · {detail}");
             }
         }
         public bool HoldToUse => false;

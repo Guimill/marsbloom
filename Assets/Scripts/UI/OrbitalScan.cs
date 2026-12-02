@@ -23,7 +23,7 @@ namespace MarsBloom
         public static int ClosedFrame = -1;
         public const string BombId = "orbital_bomb";
 
-        static readonly string[] KindName = { "EAU", "AZOTE", "ARTEFACTS" };
+        static readonly string[] KindName = { (L.En ? "WATER" : "EAU"), (L.En ? "NITROGEN" : "AZOTE"), (L.En ? "ARTEFACTS" : "ARTEFACTS") };
         static readonly Color[] KindColor = { new Color(0.45f, 0.85f, 1f), new Color(0.55f, 1f, 0.45f), new Color(1f, 0.8f, 0.3f) };
         struct Lobe { public Vector3 dir; public float width, amp; }
         readonly List<Lobe>[] lobes = { new List<Lobe>(), new List<Lobe>(), new List<Lobe>() };
@@ -212,7 +212,7 @@ namespace MarsBloom
             var c = HUD.CreateCanvas("OrbitalScan", 16);
             canvas = c.gameObject;
             var root = canvas.transform;
-            Codex.Header(root, "FRAPPE ORBITALE  <size=18><color=#ffffff88>//  SATELLITE RELAIS ONU · MARS ENTIÈRE</color></size>");
+            Codex.Header(root, (L.En ? "ORBITAL STRIKE  <size=18><color=#ffffff88>//  UN RELAY SATELLITE · ALL OF MARS</color></size>" : "FRAPPE ORBITALE  <size=18><color=#ffffff88>//  SATELLITE RELAIS ONU · MARS ENTIÈRE</color></size>"));
 
             // the round reticle and its centre dot, on the middle of the globe; the scan wave grows out of it
             reticle = UI.Rect("Reticle", root);
@@ -248,7 +248,7 @@ namespace MarsBloom
             // the three signal traces, bottom centre: what lies under the reticle while scanning
             var graph = Codex.Frame(root, "Signals");
             graph.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 48f), new Vector2(980f, 168f));
-            var head = Codex.TsoLine(graph.transform, "SPECTROMÈTRE ─── SIGNAUX SOUS LE RÉTICULE", 15);
+            var head = Codex.TsoLine(graph.transform, (L.En ? "SPECTROMETER ─── SIGNALS UNDER THE RETICLE" : "SPECTROMÈTRE ─── SIGNAUX SOUS LE RÉTICULE"), 15);
             head.rectTransform.Place(new Vector2(0f, 1f), new Vector2(16f, -8f), new Vector2(900f, 22f));
             const float rowH = 56f, barW = 8f;
             for (int k = 0; k < Shown; k++)
@@ -300,7 +300,7 @@ namespace MarsBloom
             UI.MenuOpen = true;
             UI.UpdateCursor();
             Sfx.Play(Sfx.Whoosh, 0.4f, 0.1f);
-            Say("LIAISON ÉTABLIE.");
+            Say((L.En ? "LINK ESTABLISHED." : "LIAISON ÉTABLIE."));
         }
 
         /// Lifts the picture (an off-centre projection: the camera still looks straight at the planet, so the point
@@ -453,9 +453,9 @@ namespace MarsBloom
                     if (flagObjs[flag]) Destroy(flagObjs[flag]);
                     flagObjs.RemoveAt(flag);
                     Sfx.Play(Sfx.Click, 0.4f);
-                    Say("SONDE RAPPELÉE.");
+                    Say((L.En ? "PROBE RECALLED." : "SONDE RAPPELÉE."));
                 }
-                else if (D.orbitFlagDirs.Count >= MaxFlags) { Sfx.Play(Sfx.Zap, 0.3f); Say($"{MaxFlags} SONDES AU PLUS : RAPPELLES-EN UNE."); }
+                else if (D.orbitFlagDirs.Count >= MaxFlags) { Sfx.Play(Sfx.Zap, 0.3f); Say((L.En ? $"{MaxFlags} PROBES AT MOST: RECALL ONE." : $"{MaxFlags} SONDES AU PLUS : RAPPELLES-EN UNE.")); }
                 else
                 {
                     D.orbitFlagDirs.Add(under);
@@ -464,7 +464,7 @@ namespace MarsBloom
                     StartCoroutine(Land(fo.transform));
                     shake = Mathf.Max(shake, 0.15f);
                     Sfx.Play(Sfx.Clink, 0.5f, 0.1f);
-                    Say("SONDE DE MARQUAGE POSÉE.");
+                    Say((L.En ? "MARKER PROBE DEPLOYED." : "SONDE DE MARQUAGE POSÉE."));
                 }
                 Game.I.Save();
             }
@@ -489,14 +489,14 @@ namespace MarsBloom
                 }
             }
 
-            bombsText.text = $"BOMBES  {D.orbitBombs}\n<size=15><color=#ffffff80>sondes de marquage {D.orbitFlagDirs.Count}/{MaxFlags}</color></size>";
+            bombsText.text = (L.En ? $"BOMBS  {D.orbitBombs}\n<size=15><color=#ffffff80>marker probes {D.orbitFlagDirs.Count}/{MaxFlags}</color></size>" : $"BOMBES  {D.orbitBombs}\n<size=15><color=#ffffff80>sondes de marquage {D.orbitFlagDirs.Count}/{MaxFlags}</color></size>");
             var bombDef = GameDB.Item(BombId);
             if (bombDef != null && buyButton)
             {
                 bool can = Game.I.CanBuy(bombDef, out _);
                 buyButton.interactable = can;
-                buyLabel.text = can ? $"ACHETER UNE BOMBE   {Game.I.Price(bombDef)} SUBV."
-                    : $"ACHETER UNE BOMBE   <color=#ff8a70>{Game.I.Price(bombDef)} SUBV.</color>";
+                buyLabel.text = can ? (L.En ? $"BUY A BOMB   {Game.I.Price(bombDef)} GRANTS" : $"ACHETER UNE BOMBE   {Game.I.Price(bombDef)} SUBV.")
+                    : (L.En ? $"BUY A BOMB   <color=#ff8a70>{Game.I.Price(bombDef)} GRANTS</color>" : $"ACHETER UNE BOMBE   <color=#ff8a70>{Game.I.Price(bombDef)} SUBV.</color>");
             }
             punch = Mathf.MoveTowards(punch, 0f, dt * 4f);
             spinAngle -= dt * (20f + 140f * scanK);
@@ -513,7 +513,7 @@ namespace MarsBloom
             }
             readPunch = Mathf.MoveTowards(readPunch, 0f, dt * 3f);
             readout.rectTransform.localScale = Vector3.one * (1f + 0.18f * readPunch * readPunch);
-            if (flag >= 0) readout.text = UI.Col(D.orbitBombs > 0 ? "CIBLE MARQUÉE" : "CIBLE MARQUÉE — AUCUNE BOMBE", new Color(1f, 0.55f, 0.2f));
+            if (flag >= 0) readout.text = UI.Col(D.orbitBombs > 0 ? (L.En ? "TARGET MARKED" : "CIBLE MARQUÉE") : (L.En ? "TARGET MARKED — NO BOMB" : "CIBLE MARQUÉE — AUCUNE BOMBE"), new Color(1f, 0.55f, 0.2f));
             else if (scanK > 0.05f)
             {
                 string a = UI.Col($"{KindName[0]} {shown[0] * 100f:0} %", KindColor[0]), b = UI.Col($"{KindName[1]} {shown[1] * 100f:0} %", KindColor[1]);
@@ -603,7 +603,7 @@ namespace MarsBloom
         /// A bomb on a flag: it yields what the fields hold there, and spends the ground round it.
         void Strike(int flag)
         {
-            if (D.orbitBombs <= 0) { Sfx.Play(Sfx.Zap, 0.3f); Say("AUCUNE BOMBE : COMMANDE-EN À L'ONU."); return; }
+            if (D.orbitBombs <= 0) { Sfx.Play(Sfx.Zap, 0.3f); Say((L.En ? "NO BOMB: ORDER ONE FROM THE UN." : "AUCUNE BOMBE : COMMANDE-EN À L'ONU.")); return; }
             Vector3 dir = D.orbitFlagDirs[flag];
             D.orbitFlagDirs.RemoveAt(flag);
             if (flagObjs[flag]) Destroy(flagObjs[flag]);
@@ -616,15 +616,15 @@ namespace MarsBloom
         {
             var def = GameDB.Item(BombId);
             if (def == null) return;
-            if (!Game.I.Buy(def)) { Sfx.Play(Sfx.Zap, 0.3f); Say("PAS ASSEZ DE SUBVENTIONS."); return; }
-            Say($"BOMBE LIVRÉE AU SATELLITE. EN STOCK : {D.orbitBombs}.");
+            if (!Game.I.Buy(def)) { Sfx.Play(Sfx.Zap, 0.3f); Say((L.En ? "NOT ENOUGH GRANTS." : "PAS ASSEZ DE SUBVENTIONS.")); return; }
+            Say((L.En ? $"BOMB DELIVERED TO THE SATELLITE. IN STOCK: {D.orbitBombs}." : $"BOMBE LIVRÉE AU SATELLITE. EN STOCK : {D.orbitBombs}."));
             punch = 1f;
         }
 
         /// A bomb straight down on a point of the planet (a flag, or the reticle while scanning).
         void StrikeAt(Vector3 dir)
         {
-            if (D.orbitBombs <= 0) { Sfx.Play(Sfx.Zap, 0.3f); Say("AUCUNE BOMBE : COMMANDE-EN À L'ONU."); return; }
+            if (D.orbitBombs <= 0) { Sfx.Play(Sfx.Zap, 0.3f); Say((L.En ? "NO BOMB: ORDER ONE FROM THE UN." : "AUCUNE BOMBE : COMMANDE-EN À L'ONU.")); return; }
             var g = Game.I;
             var d = D;
             float water = Field(0, dir), nitro = Field(1, dir), art = Field(2, dir);
@@ -644,11 +644,11 @@ namespace MarsBloom
                 var pool = GameDB.Treasures.FindAll(t => t.rarity >= Rarity.Rare);
                 var t = pool[Random.Range(0, pool.Count)];
                 g.AddTreasure(t);
-                found = $" ARTEFACT DÉTERRÉ : {t.name.ToUpperInvariant()}.";
+                found = (L.En ? $" ARTEFACT UNEARTHED: {t.name.ToUpperInvariant()}." : $" ARTEFACT DÉTERRÉ : {t.name.ToUpperInvariant()}.");
                 Sfx.Play(Sfx.Fanfare, 0.5f);
             }
-            Say(water + nitro + art < 0.08f ? "FRAPPE DANS LE VIDE : RIEN À CET ENDROIT."
-                : $"FRAPPE : +{kept:0.0} PA DE VAPEUR, +{pa:0} PA D'AZOTE.{found}");
+            Say(water + nitro + art < 0.08f ? (L.En ? "STRIKE INTO THE VOID: NOTHING AT THIS SPOT." : "FRAPPE DANS LE VIDE : RIEN À CET ENDROIT.")
+                : (L.En ? $"STRIKE: +{kept:0.0} PA OF VAPOUR, +{pa:0} PA OF NITROGEN.{found}" : $"FRAPPE : +{kept:0.0} PA DE VAPEUR, +{pa:0} PA D'AZOTE.{found}"));
             g.RaiseChanged();
             g.Save();
         }

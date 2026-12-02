@@ -138,8 +138,8 @@ namespace MarsBloom
             var ray = new Ray(cam.transform.position, cam.transform.forward);
             bool ok = Physics.Raycast(ray, out var hit, UNFlag.Reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                       && hit.collider is TerrainCollider && hit.normal.y > 0.75f;
-            if (ShipInterior.I && ShipInterior.I.Inside) { PlacementHint = "Sors du vaisseau pour planter le drapeau de l'ONU"; return; }
-            PlacementHint = ok ? "[Clic gauche] Planter le drapeau de l'ONU ici" : "Vise le sol martien pour planter le drapeau";
+            if (ShipInterior.I && ShipInterior.I.Inside) { PlacementHint = (L.En ? "Step out of the lander to plant the UN flag" : "Sors du vaisseau pour planter le drapeau de l'ONU"); return; }
+            PlacementHint = ok ? (L.En ? "[Left click] Plant the UN flag here" : "[Clic gauche] Planter le drapeau de l'ONU ici") : (L.En ? "Aim at the Martian ground to plant the flag" : "Vise le sol martien pour planter le drapeau");
             if (!ok || !Input.GetMouseButtonDown(0)) return;
             Vector3 face = -cam.transform.forward; face.y = 0f;
             float yaw = face.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(face).eulerAngles.y - 90f : 0f;   // the cloth shows its face to the planter
@@ -294,7 +294,7 @@ namespace MarsBloom
         // the mining laser's five models (shop levels 1-5), from the hand cutter to the heavy plasma lance: each one
         // its own machine, with a fatter, hotter beam (red, orange, yellow, white, blue-white), more power and reach;
         // the two lances also melt the ice round the spot they hit (the blocks next to it in the quarry)
-        public static readonly string[] LaserNames = { "", "Mk I · découpeur", "Mk II · foreuse", "Mk III · fondeuse", "Mk IV · lance thermique", "Mk V · lance à plasma" };
+        public static readonly string[] LaserNames = { "", (L.En ? "Mk I · cutter" : "Mk I · découpeur"), (L.En ? "Mk II · drill" : "Mk II · foreuse"), (L.En ? "Mk III · melter" : "Mk III · fondeuse"), (L.En ? "Mk IV · thermal lance" : "Mk IV · lance thermique"), (L.En ? "Mk V · plasma lance" : "Mk V · lance à plasma") };
         static float LaserSize(int l) => 0.6f * (l >= 5 ? 0.86f : l >= 4 ? 0.92f : 1f);      // (the long lances a bit smaller in the view)
         static float LaserPower(int l) => 6f * Mathf.Pow(1.65f, Mathf.Max(0, l - 1)) * Game.ModK("mod_laser_power", 0.12f);   // litres a second: 6 to 44
         static float LaserReach(int l) => (12f + 4f * l) * Game.ModK("mod_laser_reach", 0.1f);
@@ -312,18 +312,18 @@ namespace MarsBloom
             if (hitSomething) ice = hit.collider.GetComponentInParent<IceRock>();
             // the bare ice of the crater's slopes: the ground itself is the ice lens
             if (hitSomething && !ice && hit.collider is TerrainCollider && World.I && World.I.Builder.IceAt(hit.point) > 0.45f) ice = IceRock.CraterIce;
-            PlacementHint = ice ? $"{ice.Label}   ·   [clic gauche maintenu] {(laser ? (ice.nitrate ? "désagréger au laser" : "faire fondre au laser") + " " + LaserNames[Mathf.Clamp(lvl, 1, 5)] : "piocher")}"
-                                : laser ? "Vise un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) (portée " + range.ToString("0") + " m)" : "Approche-toi d'un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) et pioche";
+            PlacementHint = ice ? (L.En ? $"{ice.Label}   ·   [hold left click] {(laser ? (ice.nitrate ? "break up with the laser" : "melt with the laser") + " " + LaserNames[Mathf.Clamp(lvl, 1, 5)] : "mine")}" : $"{ice.Label}   ·   [clic gauche maintenu] {(laser ? (ice.nitrate ? "désagréger au laser" : "faire fondre au laser") + " " + LaserNames[Mathf.Clamp(lvl, 1, 5)] : "piocher")}")
+                                : laser ? (L.En ? "Aim at an ice block (blue-grey) or a nitrate block (yellow-green) (reach " : "Vise un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) (portée ") + range.ToString("0") + " m)" : (L.En ? "Walk up to an ice block (blue-grey) or a nitrate block (yellow-green) and mine it" : "Approche-toi d'un bloc de glace (bleu-gris) ou de nitrates (jaune-vert) et pioche");
 
             if (ice && !ice.nitrate && Game.I.CarryRoom <= 0f)
-                PlacementHint = UI.Col($"Cuve de minage pleine ({Game.I.CarryCapacity:0} L) : vide-la à la trémie du vaisseau ou à un réservoir d'ergols", UI.Orange);
+                PlacementHint = UI.Col((L.En ? $"Mining tank full ({Game.I.CarryCapacity:0} L): empty it into the lander's hopper or a propellant tank" : $"Cuve de minage pleine ({Game.I.CarryCapacity:0} L) : vide-la à la trémie du vaisseau ou à un réservoir d'ergols"), UI.Orange);
             bool use = Input.GetMouseButton(0) || DevHoldFire;
             if (!laser) { PickSwing(use, ice, hitSomething, hit); return; }
             // a bubble in the beam's way (even one still being blown in a wind turbine's ring): the laser bursts it
             float bubble = SoapInBeam(ray, hitSomething ? hit.distance : range, out int which, out var turbine, out bool looseOne);
             if (bubble >= 0f)
             {
-                PlacementHint = "Bulle de savon   ·   [clic gauche] l'éclater au laser";
+                PlacementHint = (L.En ? "Soap bubble   ·   [left click] pop it with the laser" : "Bulle de savon   ·   [clic gauche] l'éclater au laser");
                 if (use)
                 {
                     LaserUse(true, null, false, hit, ray, bubble, lvl);
@@ -503,8 +503,8 @@ namespace MarsBloom
                 float d = Vector3.Distance(c.transform.position, transform.position) - c.radius;
                 if (d < nd) { nd = d; nearest = c; }
             }
-            PlacementHint = target ? $"{target.Name} — {target.amount * 100f:0} %   ·   [clic gauche maintenu] aspirer (vise le cœur du nuage)"
-                : nearest ? $"{nearest.Name} à {Mathf.Max(0f, nd):0} m — approche-toi et vise-le (portée {range:0} m)" : "Aspirateur atmosphérique — aucun nuage de gaz pour l'instant";
+            PlacementHint = target ? (L.En ? $"{target.Name} — {target.amount * 100f:0} %   ·   [hold left click] vacuum (aim at the heart of the cloud)" : $"{target.Name} — {target.amount * 100f:0} %   ·   [clic gauche maintenu] aspirer (vise le cœur du nuage)")
+                : nearest ? (L.En ? $"{nearest.Name} {Mathf.Max(0f, nd):0} m away — get closer and aim at it (reach {range:0} m)" : $"{nearest.Name} à {Mathf.Max(0f, nd):0} m — approche-toi et vise-le (portée {range:0} m)") : (L.En ? "Atmospheric vacuum — no gas cloud for now" : "Aspirateur atmosphérique — aucun nuage de gaz pour l'instant");
 
             bool use = Input.GetMouseButton(0) || DevHoldFire;
             fanSpin = Mathf.MoveTowards(fanSpin, use ? 1f : 0.05f, Time.deltaTime * (use ? 2.5f : 0.7f));
@@ -530,7 +530,7 @@ namespace MarsBloom
                 {
                     gas = new Color(0.62f, 0.42f, 0.3f);
                     mouth = 2.2f * wide;
-                    PlacementHint = "Tempête de poussière — [clic gauche maintenu] aspire-la pour t'ouvrir un chemin (il se referme lentement)";
+                    PlacementHint = (L.En ? "Dust storm — [hold left click] suck it up to clear a path (it slowly closes again)" : "Tempête de poussière — [clic gauche maintenu] aspire-la pour t'ouvrir un chemin (il se referme lentement)");
                 }
                 vortex.Tick(use, nz, from, mouth, gas, target || (dust && use), tier);
                 if (suckLoop)
@@ -690,8 +690,8 @@ namespace MarsBloom
             if (sel == SeedGun && !Game.I.Data.seedInfoShown)
             {
                 Game.I.Data.seedInfoShown = true;
-                Game.I.ShowBanner("LANCEUR DE GRAINES OGM",
-                    "Graines génétiquement modifiées par l'ONU pour Mars : elles résistent au froid, aux UV et au sol salé, germent dans le régolithe et absorbent le CO₂.", UI.Green);
+                Game.I.ShowBanner((L.En ? "GMO SEED LAUNCHER" : "LANCEUR DE GRAINES OGM"),
+                    (L.En ? "Seeds genetically modified by the UN for Mars: they resist cold, UV and salty soil, sprout in the regolith and absorb CO₂." : "Graines génétiquement modifiées par l'ONU pour Mars : elles résistent au froid, aux UV et au sol salé, germent dans le régolithe et absorbent le CO₂."), UI.Green);
             }
             if (sel == FlagTool) FlagUse();
             else if (sel == BubbleToy) FireBubbles();
