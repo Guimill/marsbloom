@@ -8,15 +8,14 @@ namespace MarsBloom
     /// The loading screen, while the game builds its world and sculpts its models at launch (GameBootstrap runs the
     /// work in short slices, the heavy maths on the processor's other cores, and reports here between them):
     /// MARS BLOOM over a dark Martian glow with soap bubbles drifting up across it (in front of the title), the suit's
-    /// own gauge recharging (the same segments, the same cyan sweep), and PIP's radio console where his messages
-    /// scroll by, typed one letter at a time. Everything moves on unscaled time (the game is frozen behind it); at
-    /// the end it fades out over the title screen.
+    /// own gauge recharging (the same segments, the same cyan sweep), and under it one line at a time, one of PIP's
+    /// silly remarks, cross-fading to the next every few seconds. Everything moves on unscaled time (the game is frozen
+    /// behind it); at the end it fades out over the title screen.
     public class LoadingScreen : MonoBehaviour
     {
         public static LoadingScreen I;
         const int Segs = 20;                  // as the suit's gauge
         const int BubbleCount = 16;
-        const int FeedLines = 5;
 
         Canvas canvas;
         CanvasGroup group;
@@ -28,12 +27,11 @@ namespace MarsBloom
         float[] bubblePhase, bubbleX;
         float shown, target;
 
-        // PIP's console
-        Text[] feed;
-        readonly List<string> lines = new List<string>();
-        string typing = "";
-        float typed, nextLine;
+        // PIP's remarks, one line at a time
+        Text jokeText;
+        float jokeTimer, jokeFade;
         int jokeIndex;
+        const float JokeTime = 5.5f, FadeTime = 0.45f;
 
         static readonly string[] JokesFr =
         {
@@ -172,10 +170,11 @@ namespace MarsBloom
 
             BuildBubbles(root);          // after the title: they drift across it, in front
             BuildGauge(root);
-            BuildConsole(root);
+            jokeText = UI.Label(root, "", 22, UI.Text, TextAnchor.MiddleCenter, FontStyle.Italic);
+            jokeText.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(1500f, 64f));
 
             jokeIndex = Random.Range(0, JokesFr.Length);
-            NextLine();
+            NextJoke();
             Set(0f, L.T("Préparation de la mission", "Preparing the mission"));
             Animate(0f);
         }
@@ -256,41 +255,14 @@ namespace MarsBloom
             stepText.rectTransform.Place(new Vector2(0f, 1f), new Vector2(128f, -82f), new Vector2(270f, 30f));
         }
 
-        /// PIP's radio console (as in the game): a cyan header, a dark teal body where his lines scroll up.
-        void BuildConsole(Transform root)
-        {
-            var box = UI.Panel(root, "PipConsole", new Color(0.03f, 0.2f, 0.24f, 0.82f));
-            box.sprite = null;
-            box.raycastTarget = false;
-            box.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(940f, 150f));
-            var header = UI.Panel(box.transform, "Header", new Color(0.36f, 0.82f, 0.9f, 0.95f));
-            header.sprite = null;
-            header.rectTransform.Place(new Vector2(0f, 1f), Vector2.zero, new Vector2(940f, 22f));
-            var ht = UI.Label(header.transform, L.T(" PIP-01 ─ LIAISON RADIO ─ CANAL 07 ─ PENDANT LE CHARGEMENT", " PIP-01 ─ RADIO LINK ─ CHANNEL 07 ─ WHILE LOADING"), 13, new Color(0.03f, 0.15f, 0.18f), TextAnchor.MiddleLeft, FontStyle.Bold);
-            ht.font = Codex.Mono;
-            ht.rectTransform.Stretch(6f, 0f, 6f, 0f);
-            feed = new Text[FeedLines];
-            for (int i = 0; i < FeedLines; i++)
-            {
-                var l = UI.Label(box.transform, "", 15, new Color(0.62f, 1f, 0.78f), TextAnchor.UpperLeft);
-                l.font = Codex.Mono;
-                l.horizontalOverflow = HorizontalWrapMode.Overflow;
-                l.rectTransform.Place(new Vector2(0f, 1f), new Vector2(12f, -28f - i * 24f), new Vector2(916f, 22f));
-                feed[i] = l;
-            }
-        }
-
         // ------------------------------------------------------------------ animation
 
-        void NextLine()
+        void NextJoke()
         {
             var jokes = L.En ? JokesEn : JokesFr;
-            if (typing.Length > 0) lines.Add(typing);
-            while (lines.Count > FeedLines - 1) lines.RemoveAt(0);
-            typing = "PIP> " + jokes[jokeIndex % jokes.Length];
+            jokeText.text = jokes[jokeIndex % jokes.Length];
             jokeIndex++;
-            typed = 0f;
-            nextLine = 3.6f;
+            jokeTimer = JokeTime;
         }
 
         void Update() => Animate(Mathf.Min(Time.unscaledDeltaTime, 0.1f));
@@ -307,26 +279,13 @@ namespace MarsBloom
             pct.text = $"{Mathf.RoundToInt(shown * 100f)}%";
             status.text = shown >= 0.999f ? UI.Col(L.T("PRÊT", "READY"), cyan) : UI.Col(L.T("CHARGEMENT  ▲", "LOADING  ▲"), cyan);
 
-            // PIP types his line, then the next one pushes it up
-            typed += dt * 42f;
-            nextLine -= dt;
-            if (nextLine <= 0f && typed >= typing.Length) NextLine();
-            for (int i = 0; i < FeedLines; i++)
-            {
-                if (i < lines.Count)
-                {
-                    feed[i].text = lines[i];
-                    feed[i].color = new Color(0.62f, 1f, 0.78f, 0.35f + 0.5f * (i + 1f) / FeedLines);
-                }
-                else if (i == lines.Count)
-                {
-                    int n = Mathf.Min(typing.Length, Mathf.FloorToInt(typed));
-                    bool caret = Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.45f;
-                    feed[i].text = typing.Substring(0, n) + (caret ? "█" : " ");
-                    feed[i].color = new Color(0.75f, 1f, 0.85f, 1f);
-                }
-                else feed[i].text = "";
-            }
+            // PIP's remark: shown a few seconds, then it fades out and the next one fades in
+            jokeTimer -= dt;
+            if (jokeTimer <= 0f) NextJoke();
+            jokeFade = Mathf.Min(Mathf.Clamp01((JokeTime - jokeTimer) / FadeTime), Mathf.Clamp01(jokeTimer / FadeTime));
+            var jc = UI.Text;
+            jc.a *= jokeFade;
+            jokeText.color = jc;
 
             // the bubbles rise, sway and wrap round
             for (int i = 0; i < bubbles.Length; i++)
