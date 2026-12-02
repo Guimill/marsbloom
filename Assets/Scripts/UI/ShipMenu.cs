@@ -311,7 +311,7 @@ namespace MarsBloom
         /// (subsidies). Machines are not here: they are ordered from COMMANDE TERRE.
         void BuildShop()
         {
-            header.text = "Équipement  <size=20><color=#ffffff99>· Musée de Mars (crédits) et Nations unies (subventions)</color></size>";
+            header.text = "Équipement  <size=20><color=#ffffff99>· Musée de Mars (crédits) et Nations Ultra-pétillantes (subventions)</color></size>";
             var wrap = UI.Rect("Wrap", content);
             wrap.Stretch();
             var intro = UI.Label(wrap, "Le musée finance des outils avec les crédits de tes ventes. " +

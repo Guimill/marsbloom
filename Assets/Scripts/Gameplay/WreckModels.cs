@@ -370,7 +370,7 @@ namespace MarsBloom
             Toy.Box(tip, Dark, Vector3.zero, V(0.055f, 0.016f, 0.3f), 0.006f);
         }
 
-        /// The UN emblem painted on a surface: a blue field with the white globe ring.
+        /// The ONU emblem painted on a surface, simplified: a blue field with the white ring of its bubble.
         static void UNEmblem(Sdf s, Vector3 c, Vector3 normal, float size)
         {
             var rot = Quaternion.LookRotation(normal, Mathf.Abs(normal.y) > 0.95f ? Vector3.forward : Vector3.up);

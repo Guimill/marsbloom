@@ -53,7 +53,7 @@ namespace MarsBloom
             var dmain = dust.main; dmain.maxParticles = 1500;
 
             Sfx.Play(Sfx.Whoosh, 0.8f, 0f);
-            Game.I.ShowBanner("MARS BLOOM", "Mission de terraformation de l'ONU  ·  Sol 1  ·  Arcadia Planitia", UI.Orange);
+            Game.I.ShowBanner("MARS BLOOM", "Organisation des Nations Ultra-pétillantes  ·  Sol 1  ·  Arcadia Planitia", UI.Orange);
 
             const float descent = 11f;
             bool skip = false;
