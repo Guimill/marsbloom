@@ -39,6 +39,8 @@ namespace MarsBloom
             return true;
         }
 
+        PlayerMotor motorCached;
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -46,7 +48,8 @@ namespace MarsBloom
             var g = Game.I;
             if (!g || UI.Title || IntroSequence.Playing || UI.Cinematic || !Rover.I) return;
             var belt = ToolBelt.I;
-            var motor = belt ? belt.GetComponent<PlayerMotor>() : null;
+            if (!motorCached && belt) motorCached = belt.GetComponent<PlayerMotor>();
+            var motor = motorCached;
             if (!motor || motor.Dying) return;
             carryTime = FuelNetwork.Carrying >= 0 ? carryTime + dt : 0f;
             bool inside = ShipInterior.I && ShipInterior.I.Inside;

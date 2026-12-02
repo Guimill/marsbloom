@@ -16,6 +16,9 @@ namespace MarsBloom
         ParticleSystem.Particle[] buf = new ParticleSystem.Particle[Max];
         LineRenderer[] ribbons, rings;
         float spawnAcc, power, spin, ringPhase;
+        readonly Gradient ribbonGrad = new Gradient();
+        readonly GradientColorKey[] ribbonCols = new GradientColorKey[2];
+        readonly GradientAlphaKey[] ribbonAlphas = new GradientAlphaKey[3];
 
         public static VacuumVortex Create()
         {
@@ -199,10 +202,13 @@ namespace MarsBloom
                     lr.SetPosition(j, Vector3.Lerp(nozzle, from, t * power) + (u * Mathf.Cos(a) + w * Mathf.Sin(a)) * r);
                 }
                 float alpha = (0.3f + 0.06f * tier) * power;
-                var g = new Gradient();
-                g.SetKeys(new[] { new GradientColorKey(new Color(0.95f, 0.97f, 1f), 0f), new GradientColorKey(hasTarget ? gas : new Color(0.9f, 0.75f, 0.6f), 1f) },
-                    new[] { new GradientAlphaKey(alpha, 0f), new GradientAlphaKey(alpha * 0.8f, 0.6f), new GradientAlphaKey(0f, 1f) });
-                lr.colorGradient = g;
+                ribbonCols[0] = new GradientColorKey(new Color(0.95f, 0.97f, 1f), 0f);
+                ribbonCols[1] = new GradientColorKey(hasTarget ? gas : new Color(0.9f, 0.75f, 0.6f), 1f);
+                ribbonAlphas[0] = new GradientAlphaKey(alpha, 0f);
+                ribbonAlphas[1] = new GradientAlphaKey(alpha * 0.8f, 0.6f);
+                ribbonAlphas[2] = new GradientAlphaKey(0f, 1f);
+                ribbonGrad.SetKeys(ribbonCols, ribbonAlphas);
+                lr.colorGradient = ribbonGrad;
             }
 
             // pulses of air (turbines only): rings drawn from the funnel's mouth into the nozzle, speeding up and

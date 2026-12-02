@@ -29,6 +29,10 @@ namespace MarsBloom
         Text contractsText, statusText;
         Transform hotbar;
         string hotbarSig;
+        // the texts that change slowly are rebuilt ten times a second (not every frame: no garbage, the same look)
+        float nextText;
+        readonly StringBuilder textSb = new StringBuilder(256), sigSb = new StringBuilder(128);
+        PlayerMotor motorCached;
         readonly List<(Image bg, Text key, Text count, RawImage pic, GameObject frame)> hotbarSlots = new List<(Image, Text, Text, RawImage, GameObject)>();
         Text prompt, scanner, hint, countdown;
         Image holdBack; RectTransform holdFill;
@@ -360,14 +364,22 @@ namespace MarsBloom
             var g = Game.I;
             var d = g.Data;
             root.gameObject.SetActive(!UI.MenuOpen && !UI.Title);
-            foreach (Transform c in root)
+            for (int ci = 0; ci < root.childCount; ci++)
+            {
+                var c = root.GetChild(ci);
                 if (c != bannerGroup.transform && c.gameObject.activeSelf == UI.Cinematic) c.gameObject.SetActive(!UI.Cinematic);
+            }
 
             float o2 = g.Pct(d.o2), n2 = g.Pct(d.n2);
-            o2Text.text = $"{Fmt(o2)} %  <size=16><color=#ffffff88>/ {GameDB.WinO2:0} %</color></size>";
-            n2Text.text = $"{Fmt(n2)} %  <size=16><color=#ffffff88>/ {GameDB.WinN2:0} %</color></size>";
             UI.SetFill(o2Fill, o2 / GameDB.WinO2);
             UI.SetFill(n2Fill, n2 / GameDB.WinN2);
+            UI.SetFill(indexFill, g.TerraformIndex);
+            bool slow = Time.unscaledTime >= nextText;
+            if (slow)
+            {
+            nextText = Time.unscaledTime + 0.1f;
+            o2Text.text = $"{Fmt(o2)} %  <size=16><color=#ffffff88>/ {GameDB.WinO2:0} %</color></size>";
+            n2Text.text = $"{Fmt(n2)} %  <size=16><color=#ffffff88>/ {GameDB.WinN2:0} %</color></size>";
             float temp = g.SurfaceTempC;
             tempText.text = UI.Col($"{temp:0} °C", temp >= 0f ? UI.Green : temp > -30f ? UI.Gold : UI.Blue) + (L.En ? $" <size=13><color=#ffffff70>avg. {g.TemperatureC:0}</color></size>" : $" <size=13><color=#ffffff70>moy. {g.TemperatureC:0}</color></size>") +
                 (L.En ? $"   <color=#ffffff88>·</color>   humidity {g.Humidity:0.0} %   <color=#ffffff88>·</color>   {g.PressureKPa:0.00} kPa" : $"   <color=#ffffff88>·</color>   humidité {g.Humidity:0.0} %   <color=#ffffff88>·</color>   {g.PressureKPa:0.00} kPa");
@@ -375,13 +387,12 @@ namespace MarsBloom
             resourcesText.text = (L.En ? $"{UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))} of water   ·   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))} of propellant" : $"{UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))} d'eau   ·   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))} d'ergols")
                 + (L.En ? $"   ·   tank {UI.Col($"{d.carried:0} / {g.CarryCapacity:0} L", full ? UI.Orange : new Color(0.55f, 0.85f, 1f))}" : $"   ·   cuve {UI.Col($"{d.carried:0} / {g.CarryCapacity:0} L", full ? UI.Orange : new Color(0.55f, 0.85f, 1f))}");
             indexText.text = $"{g.TerraformIndex * 100f:0.0} %";
-            UI.SetFill(indexFill, g.TerraformIndex);
 
             creditsText.text = (L.En ? $"{d.credits}  <size=16>MUSEUM CREDITS</size>" : $"{d.credits}  <size=16>CRÉDITS MUSÉE</size>");
             subsText.text = (L.En ? $"{d.subsidies}  <size=16>UN GRANTS</size>" : $"{d.subsidies}  <size=16>SUBVENTIONS ONU</size>");
 
             if (EventDirector.I) statusText.text = EventDirector.I.Status;
-            var csb = new StringBuilder();
+            var csb = textSb.Clear();
             var steps = Objectives.Steps;
             int cur = d.objective;
             if (cur >= steps.Count) csb.Append((L.En ? "<i>All missions are accomplished.</i>\n" : "<i>Toutes les missions sont accomplies.</i>\n"));
@@ -403,13 +414,18 @@ namespace MarsBloom
                 bool on = Time.time > questUntil - 6f || Mathf.Repeat(Time.time, 0.3f) < 0.2f;
                 contractsText.text = (on ? UI.Col("► " + questMsg, questColor) : "") + System.Environment.NewLine + contractsText.text;
             }
+            }
 
-            // hotbar
+            // hotbar (its pictures change with the slots and these upgrades: checked with the slow texts)
             var belt = ToolBelt.I;
-            var sig = new StringBuilder();
-            foreach (var s in belt.Slots) sig.Append(s).Append(',');
-            sig.Append(g.Level("laser")).Append(',').Append(g.Level("vacuum_up")).Append(',').Append(ToolBelt.WandKeyForLevel());   // the pictures change with these upgrades
-            if (sig.ToString() != hotbarSig) { hotbarSig = sig.ToString(); RebuildHotbar(); }
+            if (slow || hotbarSlots.Count != belt.Slots.Count)
+            {
+                var sig = sigSb.Clear();
+                foreach (var s in belt.Slots) sig.Append(s).Append(',');
+                sig.Append(g.Level("laser")).Append(',').Append(g.Level("vacuum_up")).Append(',').Append(ToolBelt.WandKeyForLevel());
+                string sigNow = sig.ToString();
+                if (sigNow != hotbarSig) { hotbarSig = sigNow; RebuildHotbar(); }
+            }
             for (int i = 0; i < hotbarSlots.Count && i < belt.Slots.Count; i++)
             {
                 string id = belt.Slots[i];
@@ -421,8 +437,11 @@ namespace MarsBloom
                 pic.color = !pic.texture ? Color.clear : sel ? Color.white : new Color(1f, 1f, 1f, 0.72f);
                 ((RectTransform)bg.transform).localScale = Vector3.one * (sel ? 1.08f : 1f);
                 // a number only where it matters to play (the capsules left in the seed gun)
-                count.text = id == ToolBelt.SeedGun ? $"{Mathf.FloorToInt(Gadgets.I.Seeds)}/{Gadgets.I.SeedMax}" : "";
-                if (!pic.texture && count.text == "") count.text = id;       // (no picture could be made: at least the tool's id)
+                if (slow)
+                {
+                    count.text = id == ToolBelt.SeedGun ? $"{Mathf.FloorToInt(Gadgets.I.Seeds)}/{Gadgets.I.SeedMax}" : "";
+                    if (!pic.texture && count.text == "") count.text = id;   // (no picture could be made: at least the tool's id)
+                }
             }
 
             // prompts
@@ -443,8 +462,8 @@ namespace MarsBloom
             // the scanner, the signal, wrecks and gas clouds are shown on the minimap (blips, coloured arrows)
             scanner.text = "";
 
-            var motor = belt.GetComponent<PlayerMotor>();
-            UpdateSuitGauge(motor);
+            if (!motorCached) motorCached = belt.GetComponent<PlayerMotor>();
+            UpdateSuitGauge(motorCached);
 
             countdown.text = NukeSequence.Running && NukeSequence.Countdown > 0f ? $"IMPACT  {NukeSequence.Countdown:0.0}" : "";
 

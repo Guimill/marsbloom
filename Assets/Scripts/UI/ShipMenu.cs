@@ -104,9 +104,9 @@ namespace MarsBloom
             foreach (Transform c in content) Destroy(c.gameObject);
             if (tab == Tab.UN) tab = current = Tab.Museum;
             if (source == Source.Ship) TabButton((L.En ? "MUSEUM · SELL" : "MUSÉE · VENDRE"), Tab.Sell, UI.Orange);
+            if (source == Source.Ship) TabButton((L.En ? "SUITS" : "COMBINAISONS"), Tab.Suits, new Color(0.45f, 0.95f, 0.85f));
             if (source != Source.Remote) TabButton((L.En ? "EQUIPMENT" : "ÉQUIPEMENT"), Tab.Museum, UI.Orange);
             if (source != Source.Remote) OrderTab();
-            if (source == Source.Ship) TabButton((L.En ? "SUITS" : "COMBINAISONS"), Tab.Suits, new Color(0.45f, 0.95f, 0.85f));
             if (source == Source.Ship && !Game.I.Data.endingSeen) OrbitTab();      // (no orbital scanner after the ending)
             // (the catalogue now lives in the journal, [Tab]; the machines in COMMANDE TERRE)
 

@@ -141,13 +141,17 @@ namespace MarsBloom
             globe = new GameObject("Globe").transform;
             globe.SetParent(root, false);
             var mat = new Material(Shader.Find("MarsBloom/MenuPlanet") ?? Shader.Find("Universal Render Pipeline/Unlit"));
-            mat.SetTexture("_MainTex", TitleScreen.MarsTexture());
-            mat.SetTexture("_BaseMap", TitleScreen.MarsTexture());
+            MakeSurface();
+            mat.SetTexture("_MainTex", surface);
+            mat.SetTexture("_BaseMap", surface);
+            mat.SetTexture("_HeightMap", relief);
+            mat.SetFloat("_HeightScale", 1f);
             mat.SetVector("_LightDir", new Vector3(-0.55f, 0.35f, -0.75f).normalized);
             Art.MeshObject("Mars", globe, TitleScreen.SphereMesh(128, 64), mat, Vector3.zero, Vector3.one * Radius);
             markers = new GameObject("Markers").transform;
             markers.SetParent(globe, false);
-            foreach (var s in D.orbitStrikes) Scar(s, DominantColor(s), false);
+            foreach (var s in D.orbitStrikes) Dig(s, DominantColor(s));
+            ApplySurface();
             foreach (var f in D.orbitFlagDirs) flagObjs.Add(PlantFlag(f));
 
             BuildUI();
@@ -653,17 +657,112 @@ namespace MarsBloom
             g.Save();
         }
 
-        /// The mark a strike leaves on the globe: a small dark crater rimmed in the colour of what was there (and, at
-        /// the strike, the blast).
+        /// The mark a strike leaves: a crater dug into the planet itself (its relief lit by the planet's light as the
+        /// globe turns), and at the strike the blast, the crater appearing under the flash.
         void Scar(Vector3 dir, Color c, bool flash)
         {
-            var at = dir * Radius * 1.002f;
-            var rot = Quaternion.FromToRotation(Vector3.up, dir);
-            var rim = Art.Prim(PrimitiveType.Cylinder, "ScarRim", markers, Art.Emissive(c * 0.4f, c * 1.2f), at, new Vector3(0.75f, 0.02f, 0.75f), false, rot);
-            var hole = Art.Prim(PrimitiveType.Cylinder, "Scar", markers, Art.Lit(new Color(0.12f, 0.07f, 0.05f), 0.1f), at + dir * 0.01f, new Vector3(0.55f, 0.02f, 0.55f), false, rot);
-            Destroy(rim.GetComponent<Collider>());
-            Destroy(hole.GetComponent<Collider>());
-            if (flash) StartCoroutine(GlobeBlast(dir, c));
+            if (flash) StartCoroutine(DigUnderFlash(dir, c));
+            else { Dig(dir, c); ApplySurface(); }
+        }
+
+        System.Collections.IEnumerator DigUnderFlash(Vector3 dir, Color c)
+        {
+            StartCoroutine(GlobeBlast(dir, c));
+            yield return new WaitForSecondsRealtime(0.12f);
+            Dig(dir, c);
+            ApplySurface();
+        }
+
+        // ------------------------------------------------------------------ the craters
+
+        Texture2D surface, relief;
+        Color32[] surfacePx;
+        float[] heights;
+        const int MapW = 1024, MapH = 512;
+        const float CraterR = 0.058f;         // radians (about 3.3 degrees of arc): the bowl's radius
+
+        /// This game's Mars: a copy of the title map (which stays untouched) and a flat height map.
+        void MakeSurface()
+        {
+            var src = TitleScreen.MarsTexture();
+            surfacePx = src.GetPixels32();
+            Destroy(src);
+            surface = new Texture2D(MapW, MapH, TextureFormat.RGB24, true) { name = "OrbitMars", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp, anisoLevel = 4 };
+            relief = new Texture2D(MapW, MapH, TextureFormat.RHalf, false, true) { name = "OrbitRelief", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            heights = new float[MapW * MapH];
+        }
+
+        void ApplySurface()
+        {
+            surface.SetPixels32(surfacePx);
+            surface.Apply(true);
+            var hp = new Color[heights.Length];
+            for (int i = 0; i < hp.Length; i++) hp[i] = new Color(heights[i], 0f, 0f, 1f);
+            relief.SetPixels(hp);
+            relief.Apply(false);
+        }
+
+        static Vector3 MapDir(float lat, float lon) => new Vector3(Mathf.Cos(lat) * Mathf.Cos(lon), Mathf.Sin(lat), Mathf.Cos(lat) * Mathf.Sin(lon));
+
+        /// Digs one crater where a bomb fell (dir: the globe's frame, the same as the map's sphere): a bowl with a
+        /// raised rim and a small central peak, its outline a little irregular; on the map a dark scorched floor,
+        /// a pale blanket of ejecta streaked with rays, faintly tinted by what was there (frost, nitrate salts or
+        /// the glint of metal).
+        void Dig(Vector3 dir, Color kind)
+        {
+            dir.Normalize();
+            float clat = Mathf.Asin(Mathf.Clamp(dir.y, -1f, 1f));
+            float clon = Mathf.Atan2(dir.z, dir.x);
+            if (clon < 0f) clon += Mathf.PI * 2f;
+            var e0 = Vector3.Cross(Vector3.up, dir);
+            e0 = e0.sqrMagnitude < 1e-4f ? Vector3.right : e0.normalized;
+            var e1 = Vector3.Cross(dir, e0);
+            var rnd = new System.Random(Mathf.RoundToInt(dir.x * 9973f) ^ Mathf.RoundToInt(dir.y * 7919f) * 31 ^ Mathf.RoundToInt(dir.z * 6007f) * 17);
+            float ph1 = (float)rnd.NextDouble() * 6.283f, ph2 = (float)rnd.NextDouble() * 6.283f, rayPh = (float)rnd.NextDouble() * 6.283f;
+            int rays = 7 + rnd.Next(5);
+            const float Depth = 0.016f, RimH = 0.0045f, Reach = 2.6f;
+            Color frost = Color.Lerp(new Color(0.9f, 0.86f, 0.8f), kind, 0.35f);
+
+            float span = CraterR * Reach;
+            int y0 = Mathf.Max(0, (int)((clat - span + Mathf.PI / 2f) / Mathf.PI * MapH) - 1);
+            int y1 = Mathf.Min(MapH - 1, (int)((clat + span + Mathf.PI / 2f) / Mathf.PI * MapH) + 1);
+            float lspan = span / Mathf.Max(0.12f, Mathf.Cos(clat));
+            int xs = (int)((clon - lspan) / (Mathf.PI * 2f) * MapW) - 1, xe = (int)((clon + lspan) / (Mathf.PI * 2f) * MapW) + 1;
+            for (int y = y0; y <= y1; y++)
+            {
+                float lat = (y + 0.5f) / MapH * Mathf.PI - Mathf.PI / 2f;
+                for (int xx = xs; xx <= xe; xx++)
+                {
+                    int x = ((xx % MapW) + MapW) % MapW;
+                    float lon = (x + 0.5f) / MapW * Mathf.PI * 2f;
+                    var p = MapDir(lat, lon);
+                    float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(p, dir), -1f, 1f));
+                    if (ang > span) continue;
+                    float th = Mathf.Atan2(Vector3.Dot(p, e1), Vector3.Dot(p, e0));
+                    float r = CraterR * (1f + 0.07f * Mathf.Sin(3f * th + ph1) + 0.04f * Mathf.Sin(7f * th + ph2));
+                    float u = ang / r;                                              // 0 centre, 1 rim
+                    // the relief (planet radii)
+                    float h = u < 1f ? -Depth * (1f - u * u) + RimH * Mathf.Exp(-(u - 1f) * (u - 1f) / 0.03f)
+                                     : RimH / (u * u * u) * Mathf.Clamp01((Reach - u) / 0.6f);
+                    h += 0.22f * Depth * Mathf.Exp(-u * u / 0.025f);               // the central peak
+                    int k = y * MapW + x;
+                    heights[k] += h;
+                    // the colours
+                    Color col = surfacePx[k];
+                    if (u < 1f)
+                        col *= Mathf.Lerp(0.74f, 0.97f, u);                                         // scorched floor (the relief does the rest)
+                    else
+                    {
+                        float ray = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(th * rays + rayPh + 0.6f * Mathf.Sin(th * 3f))), 10f);
+                        float blanket = Mathf.Exp(-(u - 1f) * 2f) * 0.5f + ray * Mathf.Exp(-(u - 1f) * 1.1f) * 0.35f;
+                        blanket *= Mathf.Clamp01((Reach - u) / 0.5f);
+                        Color pale = col * 1.25f * 0.8f + frost * 0.2f;                          // the ground thrown out, paler
+                        col = Color.Lerp(col, pale, blanket * 0.5f);
+                        col *= 1f + 0.12f * Mathf.Exp(-(u - 1f) * (u - 1f) / 0.02f);              // the rim's crest
+                    }
+                    surfacePx[k] = col;
+                }
+            }
         }
 
         /// A launch seen from orbit (Mars is small: it shows). A white flash, a shock ring racing over the ground, sparks

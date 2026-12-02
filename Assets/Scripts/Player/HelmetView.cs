@@ -226,6 +226,7 @@ namespace MarsBloom
         }
         readonly List<(Image img, float along, float size, Color color)> flare = new List<(Image, float, float, Color)>();
         Light sun;
+        float nextCanvasSearch, nextSunSearch;   // (the scene searches: twice a second at most, until found)
 
         /// Something dusty happened at `pos` (digging, a pick or laser hit...): grains land on the visor if it was close.
         public static void Kick(Vector3 pos, float count)
@@ -371,7 +372,9 @@ namespace MarsBloom
             // the main camera no longer draws the UI layer; the visor canvases are handed to the UI camera
             var main = Settings.GameCamera ? Settings.GameCamera : Camera.main;
             if (main && (main.cullingMask & (1 << UILayer)) != 0) main.cullingMask &= ~(1 << UILayer);
-            if (moved.Count < OnVisor.Length)
+            if (moved.Count < OnVisor.Length && Time.unscaledTime >= nextCanvasSearch)
+            {
+                nextCanvasSearch = Time.unscaledTime + 0.5f;
                 foreach (var name in OnVisor)
                 {
                     var go = GameObject.Find(name);
@@ -384,6 +387,7 @@ namespace MarsBloom
                     go.layer = UILayer;
                     moved.Add(c);
                 }
+            }
         }
 
         void OnDestroy()
@@ -472,7 +476,11 @@ namespace MarsBloom
             UpdateStormAndGas(on, dt, inside, cam);
 
             // lens flare on the Sun
-            if (!sun) { var tv = FindAnyObjectByType<TerraformVisuals>(); if (tv) sun = tv.sun; }
+            if (!sun && Time.unscaledTime >= nextSunSearch)
+            {
+                nextSunSearch = Time.unscaledTime + 0.5f;
+                var tv = FindAnyObjectByType<TerraformVisuals>(); if (tv) sun = tv.sun;
+            }
             float fk = 0f;
             Vector2 vp = Vector2.zero;
             if (on && sun && cam && !inside)
