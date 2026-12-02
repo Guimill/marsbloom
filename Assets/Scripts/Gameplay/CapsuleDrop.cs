@@ -93,7 +93,7 @@ namespace MarsBloom
             var spec = Toy.Capsules[v];
             var parts = Toy.Capsule(v, transform);
             float R = spec.R;
-            var upright = Quaternion.Euler(0f, yaw, 0f);
+            var upright = Machine.OnGround(target, yaw, Mathf.Max(1.3f, R * 0.8f));      // it lands on its legs, on the slope
 
             // ---- entry: a long slanted fall, heat shield first, glowing
             Vector3 side = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;

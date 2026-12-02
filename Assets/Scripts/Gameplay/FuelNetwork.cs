@@ -105,11 +105,28 @@ namespace MarsBloom
         static Transform Player => ToolBelt.I ? ToolBelt.I.transform : null;
         public static float CarryLength => Player ? Flat(Player.position - CarryOrigin) : 0f;
 
-        public static bool CanTakeFrom(Machine m) => m && Linked(m) && NeedsCable(m.def);
+        public static bool CanTakeFrom(Machine m) => m && Linked(m) && NeedsCable(m.def) && HasFreePort(m.record.uid);
+
+        /// Cables one source (the lander's inlet, a relay, a tank) can feed: four.
+        public const int MaxCables = 4;
+        public static int CablesFrom(int from)
+        {
+            int n = 0;
+            foreach (var l in Links) if (l.from == from) n++;
+            return n;
+        }
+        public static bool HasFreePort(int from) => CablesFrom(from) < MaxCables;
 
         public static void TakeCable(int from)
         {
             Ensure();
+            if (!HasFreePort(from))
+            {
+                Sfx.Play(Sfx.Zap, 0.4f);
+                Game.I.Notify(L.T($"Plus de prise libre : {MaxCables} câbles au maximum par point. Pose un relais pour aller plus loin.",
+                                  $"No free socket: {MaxCables} cables at most per point. Place a relay to go further."), UI.Orange);
+                return;
+            }
             Carrying = from;
             Sfx.Play(Sfx.CableTake, 0.6f, 0.08f);
             Game.I.Notify(from == Ship ? (L.En ? $"Propellant cable in hand: pull it to a machine (32 m max) and [E] to plug it in. [R]: drop." : $"Câble d'ergols en main : tire-le jusqu'à une machine (32 m max) et [E] pour la brancher. [R] : lâcher.")
@@ -450,11 +467,24 @@ namespace MarsBloom
     /// The cable inlet under the lander: [E] takes a cable (or puts back the one in hand).
     public class CableInlet : MonoBehaviour, IInteractable, ICableKeys
     {
-        public void CableKeys(System.Collections.Generic.List<(string key, string label)> k) =>
-            k.Add(("E", FuelNetwork.Carrying >= 0 ? L.T("ranger le câble", "stow the cable") : L.T("prendre un câble", "take a cable")));
+        public void CableKeys(System.Collections.Generic.List<(string key, string label)> k)
+        {
+            if (FuelNetwork.Carrying >= 0) k.Add(("E", L.T("ranger le câble", "stow the cable")));
+            else if (FuelNetwork.HasFreePort(FuelNetwork.Ship)) k.Add(("E", L.T("prendre un câble", "take a cable")));
+        }
 
-        public string Prompt => FuelNetwork.Carrying >= 0 ? (L.En ? "[E] Stow the cable" : "[E] Ranger le câble")
-            : (L.En ? $"Lander propellant inlet — [E] Take a cable ({FuelNetwork.Range:0} m)" : $"Prise d'ergols du vaisseau — [E] Prendre un câble ({FuelNetwork.Range:0} m)");
+        public string Prompt
+        {
+            get
+            {
+                if (FuelNetwork.Carrying >= 0) return L.En ? "[E] Stow the cable" : "[E] Ranger le câble";
+                int n = FuelNetwork.CablesFrom(FuelNetwork.Ship);
+                string count = UI.Col(L.T($"câbles {n}/{FuelNetwork.MaxCables}", $"cables {n}/{FuelNetwork.MaxCables}"), n < FuelNetwork.MaxCables ? UI.Text : UI.Orange);
+                return n < FuelNetwork.MaxCables
+                    ? L.T($"Prise d'ergols du vaisseau — [E] Prendre un câble ({FuelNetwork.Range:0} m)  ·  {count}", $"Lander propellant inlet — [E] Take a cable ({FuelNetwork.Range:0} m)  ·  {count}")
+                    : L.T($"Prise d'ergols du vaisseau — toutes les prises sont prises  ·  {count}  ·  pose un relais", $"Lander propellant inlet — every socket is taken  ·  {count}  ·  place a relay");
+            }
+        }
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
 

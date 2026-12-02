@@ -24,7 +24,8 @@ namespace MarsBloom
                 // living things ramp up as they grow; machines lose output when dusty
                 if (Living) return Mathf.Lerp(def.id == "sprout" ? 0.1f : 0.25f, 1f, Grown);
                 return Efficiency * (1f + 0.2f * Game.I.Level("catalyst"))     // UN catalysts: +20 % per level
-                       * GameDB.UpgradeK(def.id);                                 // its own output upgrades: +25 % per rank
+                       * GameDB.UpgradeK(def.id)                                  // its own output upgrades: +25 % per rank
+                       * CraterK;
             }
         }
 
@@ -65,7 +66,9 @@ namespace MarsBloom
             if (Living || Wind) return "";
             if (FuelNetwork.Carrying >= 0) return "  ·  " + FuelNetwork.PlugPrompt(this);
             if (OnNetwork)
-                return "  ·  " + UI.Col((L.En ? "plugged in" : "branchée"), UI.Green);
+                return "  ·  " + UI.Col((L.En ? "plugged in" : "branchée"), UI.Green)
+                     + (GivesCables ? "  ·  " + UI.Col(L.T($"câbles {FuelNetwork.CablesFrom(record.uid)}/{FuelNetwork.MaxCables}", $"cables {FuelNetwork.CablesFrom(record.uid)}/{FuelNetwork.MaxCables}"),
+                                                      FuelNetwork.HasFreePort(record.uid) ? UI.Text : UI.Orange) : "");
             if (FuelNetwork.HasFeed(this)) return "  ·  " + UI.Col((L.En ? "STOPPED: the machine feeding it is no longer plugged in" : "À L'ARRÊT : la machine qui l'alimente n'est plus branchée"), UI.Red);
             return "  ·  " + UI.Col((L.En ? "NOT PLUGGED IN: take a cable from the propellant inlet, on the lander's right flank" : "NON BRANCHÉE : prends un câble à la prise d'ergols, sur le flanc droit du vaisseau"), UI.Red);
         }
@@ -177,6 +180,22 @@ namespace MarsBloom
             if (Living) return;
             if (FuelNetwork.Carrying >= 0) FuelNetwork.DropCable();
             else if (CanUnplug) FuelNetwork.Unplug(this);
+        }
+
+        // ---- the ice crater: the machines that work the ice (the permafrost extractor, the ice electrolyser) sit
+        // right on the great ice lens there, and give five times as much. Nothing in the game says so: it is for
+        // whoever runs relays all the way down there and notices the numbers.
+        float craterK = -1f;
+        float CraterK
+        {
+            get
+            {
+                if (craterK >= 0f) return craterK;
+                bool iceWork = def.id == "permafrost" || def.id == "electrolyser";
+                Vector2 p = new Vector2(transform.position.x, transform.position.z);
+                craterK = iceWork && Vector2.Distance(p, WorldBuilder.LakeCenter) < WorldBuilder.LakeRadius ? 5f : 1f;
+                return craterK;
+            }
         }
 
         // ---- blows: hit long enough with the pick or the laser, a machine breaks apart
@@ -361,13 +380,30 @@ namespace MarsBloom
             Toy.VariantSeed = rec.uid;                     // a tree keeps its shape from one session to the next
             var go = BuildModel(def, parent, out Transform spin, out Transform grow);
             Toy.VariantSeed = 0;
-            go.transform.SetPositionAndRotation(rec.pos, Quaternion.Euler(0f, rec.yaw, 0f));
+            // standing on the ground as it lies: tilted with the slope (plants grow straight up)
+            bool living = def.id == "tree" || def.id == "sprout";
+            go.transform.SetPositionAndRotation(rec.pos, living ? Quaternion.Euler(0f, rec.yaw, 0f) : OnGround(rec.pos, rec.yaw));
             var m = go.AddComponent<Machine>();
             m.def = def;
             m.record = rec;
             m.spinner = spin;
             m.growth = grow;
             return m;
+        }
+
+        /// A machine's rotation on the ground: its yaw, tilted with the slope averaged under its footprint.
+        public static Quaternion OnGround(Vector3 pos, float yaw, float radius = 1.3f)
+        {
+            var b = WorldBuilder.Current ?? (World.I ? World.I.Builder : null);
+            if (b == null) return Quaternion.Euler(0f, yaw, 0f);
+            Vector3 n = b.Normal(pos.x, pos.z);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * Mathf.PI / 3f;
+                n += b.Normal(pos.x + Mathf.Cos(a) * radius, pos.z + Mathf.Sin(a) * radius);
+            }
+            n.Normalize();
+            return Quaternion.FromToRotation(Vector3.up, n) * Quaternion.Euler(0f, yaw, 0f);
         }
 
         /// Builds the visual (and collider) for a machine type. Also used for the placement ghost.

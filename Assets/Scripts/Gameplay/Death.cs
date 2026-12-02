@@ -241,7 +241,7 @@ namespace MarsBloom
 
         public string Prompt => Record == null ? "" : HasTools
             ? L.T($"{Record.name} — ses outils sont là  ·  [E] récupérer les outils", $"{Record.name} — the tools are here  ·  [E] take the tools back")
-            : (L.En ? $"{Record.name} — died on sol {Record.sol}, {Record.cause}  ·  [E] pay your respects" : $"{Record.name} — mort au sol {Record.sol}, {Record.cause}  ·  [E] se recueillir");
+            : (L.En ? $"{Record.name} — died on sol {Record.sol}, {Record.cause}  ·  [E] kick" : $"{Record.name} — mort au sol {Record.sol}, {Record.cause}  ·  [E] coup de pied");
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
 
@@ -261,8 +261,38 @@ namespace MarsBloom
                 Game.I.Save();
                 return;
             }
-            Sfx.Play(Sfx.Exhale, 0.4f, 0f);
-            Game.I.Notify((L.En ? $"A moment of silence for {Record.name}." : $"Un instant de silence pour {Record.name}."), new Color(1f, 0.8f, 0.6f));
+            Kick();
+        }
+
+        static bool pipSawIt;
+
+        /// [E]: a kick. The ragdoll wakes up, flies a little, settles again (and keeps its new pose).
+        void Kick()
+        {
+            if (Rig == null || Rig.bodies.Count == 0) return;
+            var from = ToolBelt.I ? ToolBelt.I.transform.position : transform.position - transform.forward;
+            Vector3 dir = Centre - from; dir.y = 0f;
+            dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : transform.forward;
+            foreach (var rb in Rig.bodies)
+            {
+                if (!rb) continue;
+                rb.isKinematic = false;
+                var cf = rb.GetComponent<ConstantForce>();
+                if (cf) cf.enabled = true;
+            }
+            frozen = false;
+            age = 0f;
+            physicsSteps = 3;
+            var hit = Rig.bodies.Count > 1 && Rig.bodies[1] ? Rig.bodies[1] : Rig.bodies[0];
+            hit.AddForce(dir * 55f + Vector3.up * 28f, ForceMode.Impulse);
+            Sfx.Play(Sfx.Thud, 0.75f, 0.15f);
+            Juice.Dust(Centre, Vector3.up, new Color(0.72f, 0.45f, 0.32f, 0.6f), 6, 1f);
+            Juice.Shake(0.03f, 0.1f);
+            if (!pipSawIt && Rover.I && (Rover.I.transform.position - Centre).sqrMagnitude < 25f * 25f)
+            {
+                pipSawIt = true;
+                Rover.I.Say(L.T("Bip… Je n'ai rien vu. Je regardais un caillou. Un très beau caillou.", "Beep… I saw nothing. I was looking at a rock. A very nice rock."));
+            }
         }
 
         /// A safety net under the ragdoll: no part may sink below the terrain (the heightfield only stops what

@@ -591,7 +591,8 @@ namespace MarsBloom
             {
                 ghost.SetActive(true);
                 ghostPos = hit.point;
-                ghost.transform.SetPositionAndRotation(ghostPos, Quaternion.Euler(0f, viewYaw + ghostYaw, 0f));
+                bool plant = def.id == "tree" || def.id == "sprout";
+                ghost.transform.SetPositionAndRotation(ghostPos, plant ? Quaternion.Euler(0f, viewYaw + ghostYaw, 0f) : Machine.OnGround(ghostPos, viewYaw + ghostYaw));
                 float room = Toy.Capsules[CapsuleDrop.SizeFor(def)].R * 1.5f;      // the capsule's legs and open petals
                 bool flat = hit.normal.y > 0.85f;
                 bool farFromShip = Vector3.Distance(ghostPos, World.I.Builder.ShipPos) > 13f + room;
@@ -626,7 +627,7 @@ namespace MarsBloom
                     SaveData.Add(Game.I.Data.stock, def.id, 1);         // paid, in flight (removed at touchdown)
                 }
                 else Sfx.Play(Sfx.Buy);
-                CapsuleDrop.Launch(def, ghostPos, ghost.transform.eulerAngles.y);
+                CapsuleDrop.Launch(def, ghostPos, Mathf.Repeat(viewYaw + ghostYaw, 360f));
                 Game.I.Notify((L.En ? $"Order sent to Earth: {def.name}. Capsule inbound!" : $"Commande transmise à la Terre : {def.name}. Capsule en approche !"), def.currency == Currency.Credits ? UI.Orange : UI.Blue);
                 Game.I.Save();
                 flash = (L.En ? $"{def.name}: capsule inbound  —  you can order the next one" : $"{def.name} : capsule en approche  —  tu peux commander la suite");
