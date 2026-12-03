@@ -58,10 +58,14 @@ namespace MarsBloom
             const float descent = 11f;
             bool skip = false;
             var roar = Sfx.Loop(Sfx.RocketLoop);                   // the retro-rockets, roaring louder as the ground comes up
+            var blast = Sfx.Loop(Sfx.JetLoop);                     // and their blast over it: the engines working hard
             float t = 0f;
             for (; t < descent && !skip; t += Time.deltaTime)
             {
-                if (roar) { float kk = t / descent; roar.volume = Mathf.Lerp(0.25f, 0.85f, kk * kk); roar.pitch = Mathf.Lerp(0.75f, 1.05f, kk); }
+                float kk = t / descent;
+                if (roar) { roar.volume = Mathf.Lerp(0.6f, 1f, kk); roar.pitch = Mathf.Lerp(0.7f, 1f, kk); }
+                // the braking burn: strong all the way down, hardest in the last seconds
+                if (blast) { blast.volume = Mathf.Lerp(0.35f, 0.95f, kk * kk) * (0.9f + 0.1f * Mathf.PerlinNoise(t * 6f, 1f)); blast.pitch = Mathf.Lerp(0.75f, 1.1f, kk); }
                 skip = SkipPressed();
                 float k = t / descent;
                 float h = 420f * Mathf.Pow(1f - k, 2.3f);
@@ -90,6 +94,8 @@ namespace MarsBloom
             lander.position = final;
             lander.rotation = Quaternion.identity;
             if (roar) Destroy(roar);
+            if (blast) Destroy(blast);
+            Sfx.Play(Sfx.Thud, 1f, 0f);                              // the legs take the weight
             Destroy(flames.gameObject);
             dust.Emit(400);
             var dem = dust.emission; dem.rateOverTime = 0f;

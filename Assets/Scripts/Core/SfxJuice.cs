@@ -27,7 +27,7 @@ namespace MarsBloom
 
         static void InitJuice(GameObject host)
         {
-            pool = new AudioSource[24];
+            pool = new AudioSource[40];
             for (int i = 0; i < pool.Length; i++)
             {
                 var a = host.AddComponent<AudioSource>();
@@ -86,8 +86,24 @@ namespace MarsBloom
         public static void PlayPitched(AudioClip c, float vol, float pitch)
         {
             if (pool == null || !c) return;
-            var a = pool[poolNext];
-            poolNext = (poolNext + 1) % pool.Length;
+            // a free source first: re-pitching one whose sound was still playing (a breath, a boom, a long hiss)
+            // bent and clipped it - the little cut heard every few seconds. Only when all are busy is the next one
+            // stopped and reused.
+            AudioSource a = null;
+            for (int k = 0; k < pool.Length; k++)
+            {
+                var s = pool[(poolNext + k) % pool.Length];
+                if (s.isPlaying) continue;
+                a = s;
+                poolNext = (poolNext + k + 1) % pool.Length;
+                break;
+            }
+            if (a == null)
+            {
+                a = pool[poolNext];
+                poolNext = (poolNext + 1) % pool.Length;
+                a.Stop();
+            }
             a.pitch = pitch;
             a.PlayOneShot(c, vol * Bus);
         }
@@ -219,7 +235,7 @@ namespace MarsBloom
         {
             if (Steps == null) return;
             // light: a padded boot on dust, not a stamp
-            if (landing) PlayPitched(StepLand, 0.12f * vol, Random.Range(1f, 1.12f));
+            if (landing) PlayPitched(StepLand, 0.06f * vol, Random.Range(1f, 1.12f));
             else PlayPitched(Steps[Random.Range(0, Steps.Length)], Random.Range(0.06f, 0.09f) * vol, Random.Range(1.05f, 1.22f));
         }
 
