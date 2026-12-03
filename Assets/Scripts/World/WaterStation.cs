@@ -126,6 +126,19 @@ namespace MarsBloom
             s.PaintCyl(blue, TankC, 0.6f, 0.12f);
             s.PaintBall(frost, bend[bend.Count / 2] + new Vector3(0f, 0.06f, 0f), 0.085f);
             s.BuildAsync("Sdf_WaterChimney", t, "water_chimney_v1");
+
+            // the upper tank can be stood on (a jetpack hop onto it): its body, and a flat top under the boots
+            var tank = new GameObject("ChimneyTankCollider");
+            tank.transform.SetParent(t, false);
+            tank.transform.localPosition = TankC;
+            var cap = tank.AddComponent<CapsuleCollider>();
+            cap.radius = 0.46f;
+            cap.height = 1.1f;
+            var top = new GameObject("ChimneyTankTop");
+            top.transform.SetParent(t, false);
+            top.transform.localPosition = TankC + new Vector3(0f, 0.5f, 0f);
+            top.transform.localRotation = Quaternion.Euler(0f, WallYaw, 0f);
+            top.AddComponent<BoxCollider>().size = new Vector3(0.62f, 0.08f, 0.62f);
         }
 
         void MakeButton(Transform t, Vector3 at, Color c, bool ergols)
