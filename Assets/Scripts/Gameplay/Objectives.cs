@@ -149,6 +149,10 @@ namespace MarsBloom
             {
                 var d = Game.I.Data;
                 if (d.toolsBody >= 0 && d.toolsBody < d.fallen.Count) return d.fallen[d.toolsBody].pos;
+                // a step that needs a tool still in its crate: the compass shows the crate
+                string need = d.objective == 1 ? "bubble" : d.objective == 6 ? "scanner" : null;
+                if (need != null && !Discoveries.Found(need))
+                    foreach (var c in ToolCache.All) if (c && c.tool == need) return c.transform.position;
                 return Current?.target?.Invoke();
             }
         }

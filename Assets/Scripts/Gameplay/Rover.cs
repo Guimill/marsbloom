@@ -474,8 +474,14 @@ namespace MarsBloom
                 I.Say((L.En ? "Beep! Mars is officially a UN mission. The flag is standing: that's already better than the last three. Your equipment has arrived!" : "Bip ! Mars est officiellement une mission de l'ONU. Le drapeau tient debout : c'est déjà mieux que les trois précédents. Ton équipement est arrivé !"));
                 I.Say(L.T("Retiens bien une chose, commandant : ici, tout commence par la glace. La glace devient de l'eau, l'eau devient des ergols, et les ergols, c'est tout : ton air, les machines, et moi. Pas de glace, pas de rien.",
                           "Remember one thing, commander: here, everything starts with ice. Ice becomes water, water becomes propellant, and propellant is everything: your air, the machines, and me. No ice, no nothing."));
+                if (!Discoveries.Found("bubble"))
+                    I.Say(L.T("L'ONU a largué ton équipement en parachute autour de la base. Seule la pioche est restée dans ta combinaison. Le lanceur de bulles est tombé tout près : la boussole te montre sa caisse.",
+                              "The UN parachuted your equipment around the base. Only the pick stayed in your suit. The bubble launcher landed close by: the compass shows you its crate."));
                 return;
             }
+            if (index == 5 && !Discoveries.Found("scanner"))
+                I.Say(L.T("Pour fouiller le sol, il faut le scanner de zone. Sa caisse est tombée un peu plus loin que les autres : la boussole te la montre.",
+                          "To dig the ground you need the area scanner. Its crate landed a bit further than the others: the compass shows you."));
             if (index == 1)
             {
                 // the water mission: what to do with the ice, step by step, and why

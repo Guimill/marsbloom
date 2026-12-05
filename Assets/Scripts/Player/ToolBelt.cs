@@ -684,10 +684,11 @@ namespace MarsBloom
             }
             // the tools were left on a fallen commander's body: empty hands until they are fetched
             if (Game.I.Data.toolsBody >= 0) { Selected = 0; return; }
-            Slots.Add(BubbleToy);
+            // only the pick comes with the suit: the other tools are found on Mars (Discoveries)
+            if (Discoveries.Found("bubble")) Slots.Add(BubbleToy);
             Slots.Add(Mining);
-            Slots.Add(Vacuum);
-            if (HasScanner) Slots.Add(ScanTool);
+            if (Discoveries.Found("vacuum")) Slots.Add(Vacuum);
+            if (HasScanner && Discoveries.Found("scanner")) Slots.Add(ScanTool);
             if (Game.I.Level("bazooka") > 0) Slots.Add(BubbleBazooka);        // bought from the museum
             if (Game.I.Level("seedgun") > 0) Slots.Add(SeedGun);
             int idx = Slots.IndexOf(prev);

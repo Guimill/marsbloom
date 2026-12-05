@@ -151,7 +151,7 @@ namespace MarsBloom
                 {
                     id = "machine:" + d.id, name = d.name, group = Groups[gi], color = d.color,
                     pic = () => Thumbs.Machine(def),
-                    lore = Lore.TryGetValue(d.id, out var s) ? s : d.desc,
+                    lore = (Lore.TryGetValue(d.id, out var s) ? s : d.desc) + Discoveries.Origin(d.id),
                     owned = () => Installed(def.id) > 0,
                     stats = () => MachineStats(def),
                 });

@@ -213,6 +213,7 @@ namespace MarsBloom
             done = true;
             var t = Roll();
             Game.I.AddTreasure(t);
+            if (special) Discoveries.FromSignal();                    // a great dig site: a blueprint
             Sfx.Play(Sfx.Found);
             StartCoroutine(Reveal(t));
         }

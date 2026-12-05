@@ -149,6 +149,8 @@ namespace MarsBloom
 
             // --- systems
             foreach (var m in data.machines) Machine.Spawn(m, world.MachinesRoot);
+            Discoveries.Migrate();           // (games started before: everything they had stays theirs)
+            ToolCache.SpawnAll();            // the tools still lying out there
             Death.SpawnAll();                // the commanders who fell, where they fell
             LunarRover.SpawnSaved();         // the exploration rover, where it was parked
             new GameObject("Bubbles").AddComponent<Bubbles>();

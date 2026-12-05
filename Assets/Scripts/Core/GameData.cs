@@ -477,7 +477,11 @@ namespace MarsBloom
         public List<string> suitsOwned = new List<string>();
         public int commander = 1;        // how many commanders have held the base (a new one after each death)
         public List<FallenAstronaut> fallen = new List<FallenAstronaut>();
-        public int toolsBody = -1;          // index in `fallen` of the body the tools were left on (-1: in hand)
+        public int toolsBody = -1;
+        // discoveries: the tools found on Mars, the machine blueprints recovered (Discoveries.cs)
+        public List<string> toolsFound = new List<string>();
+        public List<string> blueprints = new List<string>();
+        public int discoverVersion;          // index in `fallen` of the body the tools were left on (-1: in hand)
         public float carried;            // litres of mined ice in the suit's mining tank, not yet emptied into the ship
         public RoverState rover = new RoverState();                     // the first rover delivered
         public List<RoverState> moreRovers = new List<RoverState>();    // the ones ordered after it

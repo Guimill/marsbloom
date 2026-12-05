@@ -106,6 +106,7 @@ namespace MarsBloom
             var pool = GameDB.Treasures.FindAll(t => t.rarity >= Rarity.Rare && t.category != TreasureCategory.Meteorite);
             g.AddTreasure(pool[Random.Range(0, pool.Count)]);
             g.Progress(ContractType.SearchWreck, 1f, def.id);
+            Discoveries.FromWreck(def.id, def.name);                  // its blueprints
             Sfx.Play(Sfx.Found);
             Extinguish();
             g.RaiseChanged();
