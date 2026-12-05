@@ -513,6 +513,10 @@ namespace MarsBloom
             ShowBanner((isNew ? "NOUVEAU ! " : "") + t.name,
                 (L.En ? $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} credits at the museum" : $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} crédits au musée"),
                 GameDB.RarityColor[(int)t.rarity]);
+            HudCard.Show(isNew ? L.T("Nouvelle trouvaille", "New find") : L.T("Trouvaille", "Find"), t.name,
+                L.T($"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} crédits au musée",
+                    $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} credits at the museum"),
+                GameDB.RarityColor[(int)t.rarity], Thumbs.Treasure(t));
             Progress(ContractType.FindCategory, 1f, ((int)t.category).ToString());
             Changed?.Invoke();
         }

@@ -244,6 +244,10 @@ namespace MarsBloom
                 g.Data.objective++;
                 if (step.reward > 0) g.Data.subsidies += step.reward;
                 Rover.OnStepDone(g.Data.objective - 1);
+                HudCard.Show(L.T("Succès", "Success"), step.title,
+                    step.reward > 0 ? L.T($"Étape {g.Data.objective} terminée  ·  +{step.reward} subventions de l'ONU", $"Step {g.Data.objective} complete  ·  +{step.reward} UN grants")
+                                    : L.T($"Étape {g.Data.objective} terminée", $"Step {g.Data.objective} complete"),
+                    UI.Gold, HudCard.StepPic(g.Data.objective - 1));
                 g.QuestNotify((L.En ? $"Step complete: {step.title}" : $"Étape terminée : {step.title}") + (step.reward > 0 ? L.T($"  +{step.reward} subventions", $"  +{step.reward} grants") : ""), UI.Gold);
                 Sfx.Play(Sfx.Coin, 0.6f, 0f);
                 g.RaiseChanged();

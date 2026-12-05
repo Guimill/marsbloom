@@ -306,6 +306,9 @@ namespace MarsBloom
             for (float t = 0f; t < 2f; t += Time.unscaledDeltaTime) { zz.text = new string('z', 1 + (int)(t * 2f) % 3); yield return null; }
             zz.text = "";
             Game.I.Save();
+            HudCard.Show(L.T("Nouveau sol", "New sol"), $"SOL {d.sol}",
+                made > 0.05f ? L.T($"Bien dormi. Le vaisseau a produit {made:0.0} kg d'ergols cette nuit.", $"Slept well. The lander made {made:0.0} kg of propellant overnight.")
+                             : L.T("Bien dormi.", "Slept well."), UI.Orange, Thumbs.Suit(Suits.Worn));
             Game.I.ShowBanner($"SOL {d.sol}", made > 0.05f
                 ? (L.En ? $"Slept well. During the night, the lander produced {made:0.0} kg of propellant (reserve {d.hydrogen:0.0} kg)." : $"Bien dormi. Pendant la nuit, le vaisseau a produit {made:0.0} kg d'ergols (réserve {d.hydrogen:0.0} kg).")
                 : d.suitOnline ? (L.En ? "Slept well. The lander's propellant reserves are full." : "Bien dormi. Les réserves d'ergols du vaisseau sont pleines.") : (L.En ? "Slept well. The sun is rising over Arcadia Planitia." : "Bien dormi. Le soleil se lève sur Arcadia Planitia."), UI.Orange);

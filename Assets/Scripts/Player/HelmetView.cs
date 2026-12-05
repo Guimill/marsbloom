@@ -15,7 +15,7 @@ namespace MarsBloom
     public class HelmetView : MonoBehaviour
     {
         /// The canvases that live on the visor.
-        static readonly string[] OnVisor = { "HUD", "Minimap", "Compass", "PIP", "Objective" };
+        static readonly string[] OnVisor = { "HUD", "Minimap", "Compass", "PIP", "Objective", "Fanfare" };
         const int UILayer = 5;
 
         Camera uiCam;

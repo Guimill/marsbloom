@@ -81,6 +81,9 @@ namespace MarsBloom
             Game.I.ShowBanner(L.T("OUTIL RÉCUPÉRÉ : ", "TOOL RECOVERED: ") + ToolName(tool).ToUpperInvariant(), ToolLore(tool), UI.Gold);
             if (Rover.I) Rover.I.Say(L.T($"Bip ! {ToolName(tool)} récupéré. Il marche encore. C'est plus qu'on ne peut en dire de son ancien propriétaire.",
                                          $"Beep! {ToolName(tool)} recovered. It still works. Which is more than can be said for its previous owner."));
+            string slot = tool == "bubble" ? ToolBelt.BubbleToy : tool == "vacuum" ? ToolBelt.Vacuum : tool == "scanner" ? ToolBelt.ScanTool
+                        : tool == "laser" ? ToolBelt.Mining : ToolBelt.SeedGun;
+            HudCard.Show(L.T("Découverte · outil", "Discovery · tool"), ToolName(tool), ToolLore(tool), new Color(0.45f, 0.9f, 1f), Thumbs.ForSlot(slot));
             Lexicon.Relocalize();
             Game.I.RaiseChanged();
             Game.I.Save();
@@ -127,6 +130,7 @@ namespace MarsBloom
         static void Grant(List<string> ids, string source)
         {
             var got = new List<string>();
+            ItemDef first = null;
             foreach (var id in ids)
             {
                 if (D.blueprints.Contains(id)) continue;
@@ -134,9 +138,12 @@ namespace MarsBloom
                 if (def == null || Demo.IsLocked(def)) continue;
                 D.blueprints.Add(id);
                 got.Add(def.name);
+                if (first == null) first = def;
             }
             if (got.Count == 0) return;
             string names = string.Join(", ", got);
+            HudCard.Show(L.T("Découverte · plan", "Discovery · blueprint"), names,
+                L.T($"Récupéré : {source}. Commandable sur Terre désormais.", $"Recovered: {source}. Can now be ordered from Earth."), new Color(0.45f, 0.9f, 1f), Thumbs.Machine(first));
             Game.I.ShowBanner(L.T("PLAN RÉCUPÉRÉ", "BLUEPRINT RECOVERED"),
                 L.T($"{names}  ·  {source}  ·  commandable sur Terre désormais", $"{names}  ·  {source}  ·  can now be ordered from Earth"), UI.Blue);
             if (Rover.I) Rover.I.Say(L.T($"Bip ! Des plans ! « {names} ». J'envoie ça à la Terre. Ils vont faire semblant de les avoir toujours eus.",
