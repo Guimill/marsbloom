@@ -48,8 +48,10 @@ namespace MarsBloom
             JetLoop = Rumble(2f, 0.12f, 0.5f);
             SuckLoop = Rumble(2f, 0.35f, 0.35f);
             Hiss = Noise(1.6f, 0.4f, 0.9f);
-            Inhale = Breath(2.4f, true);
-            Exhale = Breath(2.2f, false);
+            // long enough to overlap: the breath out runs on into the next breath in (at rest the cycle is 4.5 s,
+            // the breath out starts at 45 %): no silence between them, no edge - the old ones stopped dead and left a gap
+            Inhale = Breath(2.6f, true);
+            Exhale = Breath(3.2f, false);
             Charge = Sweep(1.8f, 180f, 1400f, 0.12f, 1);
             Chatter = Bleeps(1.6f);
             InitJuice(host);
@@ -116,7 +118,9 @@ namespace MarsBloom
                 y += (w - y) * (inhale ? 0.5f : 0.3f);
                 lp += (y - lp) * 0.25f;
                 float band = y - lp;
-                float env = inhale ? Mathf.Pow(Mathf.Sin(Mathf.Min(1f, x * 1.15f) * Mathf.PI), 1.5f) : Mathf.Sin(Mathf.Sqrt(x) * Mathf.PI) * (1f - x * 0.3f);
+                // soft at both ends: a breath in swells and fades; a breath out comes quickly and dies away slowly
+                float env = inhale ? Mathf.SmoothStep(0f, 1f, x / 0.4f) * Mathf.SmoothStep(0f, 1f, (1f - x) / 0.35f)
+                                   : Mathf.SmoothStep(0f, 1f, x / 0.18f) * Mathf.Pow(1f - x, 1.4f) * 1.25f;
                 d[i] = Mathf.Clamp(band * env * 0.55f, -1f, 1f);
             }
             return Make(d);
