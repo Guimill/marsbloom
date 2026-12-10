@@ -15,7 +15,7 @@ namespace MarsBloom
 
         // ------------------------------------------------------------------ tools
 
-        public static readonly string[] Tools = { "bubble", "scanner", "vacuum", "laser", "seedgun" };
+        public static readonly string[] Tools = { "bubble", "scanner", "vacuum", "seedgun" };      // (the laser crate is gone)
 
         /// The shop item that belongs to a found tool (its upgrades need the tool first).
         static string ToolOfItem(string itemId)
@@ -92,7 +92,7 @@ namespace MarsBloom
         // ------------------------------------------------------------------ blueprints
 
         /// Machines that can be ordered from the start (the first missions need them).
-        static readonly HashSet<string> Starters = new HashSet<string> { "algae", "bacteria", "steam", "fuel_tank", "fuel_station", "cable_relay", "tree", "sprout" };
+        static readonly HashSet<string> Starters = new HashSet<string> { "algae", "bacteria", "steam", "fuel_station", "cable_relay", "tree", "sprout" };
 
         /// The plans each wreck holds.
         static readonly Dictionary<string, string[]> WreckPlans = new Dictionary<string, string[]>
@@ -100,14 +100,18 @@ namespace MarsBloom
             { "beagle3", new[] { "permafrost" } },                     // its drill cores
             { "rover_b", new[] { "lunar_rover" } },                    // the crashed rover
             { "ares1", new[] { "electrolyser", "humidifier" } },       // a crew capsule's life support
-            { "deimos", new[] { "mirror" } },                          // the relay station
+            { "deimos", new[] { "bubble_wind" } },                     // the relay station: its wind-farm study (the mirror is gone)
             { "kiruna", new[] { "reactor", "nitrate_furnace" } },      // the mining freighter
-            { "hermes", new[] { "ghg_factory", "converter" } },        // the rocket stage
+            { "hermes", new[] { "fuel_tank", "ghg_factory", "converter" } },   // the rocket stage: its propellant tanks first
             { "mole", new[] { "nitrate_drill" } },                     // the burrowing probe
         };
 
-        public static bool NeedsBlueprint(ItemDef d) => d != null && d.kind == ItemKind.Placeable && !Starters.Contains(d.id);
+        public static bool NeedsBlueprint(ItemDef d) => d != null && d.kind == ItemKind.Placeable && !d.hidden && !Starters.Contains(d.id);
         public static bool HasBlueprint(string id) => Game.I && D.blueprints.Contains(id);
+
+        /// Known to the commander as far as discoveries go: its tool found on Mars, its blueprint recovered. What
+        /// is not is left out of the shop, the orbital catalogue and the lexicon altogether (nothing shown greyed out).
+        public static bool Known(ItemDef d) => d != null && Allowed(d, out _);
 
         /// Can this item be bought as far as discoveries go (the tool found, the plan known)?
         public static bool Allowed(ItemDef d, out string why)
@@ -173,12 +177,25 @@ namespace MarsBloom
         public static void Migrate()
         {
             var d = D;
-            if (d.discoverVersion >= 1) return;
-            d.discoverVersion = 1;
-            if (!d.flagPlanted && d.objective == 0) return;           // a brand new game: everything is to be found
-            foreach (var t in Tools) if (!d.toolsFound.Contains(t)) d.toolsFound.Add(t);
-            foreach (var item in GameDB.Items)
-                if (NeedsBlueprint(item) && !d.blueprints.Contains(item.id)) d.blueprints.Add(item.id);
+            bool fresh = !d.flagPlanted && d.objective == 0;           // a brand new game: everything is to be found
+            if (d.discoverVersion < 1)
+            {
+                d.discoverVersion = 1;
+                if (!fresh)
+                {
+                    foreach (var t in Tools) if (!d.toolsFound.Contains(t)) d.toolsFound.Add(t);
+                    foreach (var item in GameDB.Items)
+                        if (NeedsBlueprint(item) && !d.blueprints.Contains(item.id)) d.blueprints.Add(item.id);
+                }
+            }
+            // 2: the propellant tank is no starter any more (its plan is in the Hermes stage): games that already
+            // have one, or searched the stage, keep it
+            if (d.discoverVersion < 2)
+            {
+                d.discoverVersion = 2;
+                bool owns = d.machines.Exists(m => m.id == "fuel_tank");
+                if (!fresh && (owns || d.searchedWrecks.Contains("hermes")) && !d.blueprints.Contains("fuel_tank")) d.blueprints.Add("fuel_tank");
+            }
         }
     }
 

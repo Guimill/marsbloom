@@ -15,6 +15,7 @@ namespace MarsBloom
             GameDB.Relocalize();
             Demo.Relocalize();
             Objectives.RelocalizeSteps();
+            Achievements.Relocalize();
             Suits.Relocalize();
             Wreck.Relocalize();
             Places.Relocalize();

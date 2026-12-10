@@ -203,8 +203,8 @@ namespace MarsBloom
             if (done || Time.time - toldAt < 6f) return;
             toldAt = Time.time;
             Sfx.Play(Sfx.Click, 0.35f, 0.1f);
-            Game.I.Notify(L.T("Ça ne se déterre pas à mains nues : sors l'outil de minage (pioche ou laser) et creuse.",
-                              "You can't dig this up bare-handed: take out the mining tool (pick or laser) and dig."), UI.Gold);
+            Game.I.Notify(L.T("Ça ne se déterre pas à mains nues : sors la pioche et creuse.",
+                              "You can't dig this up bare-handed: take out the pick and dig."), UI.Gold);
         }
 
         void Dig()
@@ -265,6 +265,42 @@ namespace MarsBloom
                 l.intensity = Mathf.Sin(Mathf.Clamp01(k / 3f) * Mathf.PI) * 6f;
                 yield return null;
             }
+            // the finale, so there is no doubt it is in the bag: a wind-up (it swells and spins faster), then it shoots
+            // to the commander's pack and pops in a burst of its rarity's colour, with a chime and a little shake
+            var pack = ToolBelt.I ? ToolBelt.I.transform : null;
+            Vector3 from = artifact.position, baseScale = artifact.localScale;
+            for (float k = 0f; k < 0.35f; k += Time.deltaTime)
+            {
+                float u = k / 0.35f;
+                artifact.Rotate(0f, Mathf.Lerp(120f, 900f, u) * Time.deltaTime, 0f, Space.World);
+                artifact.localScale = baseScale * (1f + 0.35f * Mathf.Sin(u * Mathf.PI * 0.5f));
+                l.intensity = 6f + u * 6f;
+                yield return null;
+            }
+            Sfx.Play(Sfx.Whoosh, 0.45f, 0.08f);
+            for (float k = 0f; k < 0.3f; k += Time.deltaTime)
+            {
+                float u = k / 0.3f, e = u * u;
+                Vector3 to = pack ? pack.position + Vector3.up * 1.1f : from + Vector3.up * 2f;
+                artifact.position = Vector3.Lerp(from, to, e) + Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.6f;
+                artifact.localScale = baseScale * Mathf.Lerp(1.35f, 0.15f, e);
+                artifact.Rotate(0f, 900f * Time.deltaTime, 0f, Space.World);
+                yield return null;
+            }
+            Vector3 popAt = artifact.position;
+            artifact.gameObject.SetActive(false);
+            l.intensity = 0f;
+            burst.transform.position = popAt;
+            bs.radius = 0.05f;
+            var bm = burst.main; bm.startSpeed = 4.5f;
+            burst.Emit(45);
+            Juice.Flash(popAt, c, 6f, 0.35f);
+            Juice.Sparks(popAt, Vector3.up, 18, 5f);
+            Juice.Shake(0.06f, 0.18f);
+            Sfx.Play(Sfx.Pop, 0.7f, 0.05f);
+            Sfx.Play(Sfx.Coin, 0.55f, 0.04f);
+            yield return new WaitForSeconds(1.2f);          // (the burst's particles finish their flight)
+
             // Bonus sites (storms, meteors, signals) are not replaced; regular ones are.
             if (!special && category != TreasureCategory.Meteorite && !bonus) DigSiteSpawner.I.Replace(this);
             Destroy(gameObject);

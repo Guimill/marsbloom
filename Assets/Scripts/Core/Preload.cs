@@ -10,7 +10,7 @@ namespace MarsBloom
     {
         static readonly string[] Tools =
         {
-            "tool_bubblewand", "tool_bubblepistol", "tool_bubblegun1", "tool_bubblegun2", "tool_bubblegun3", "tool_bubblebazooka", "tool_icepick", "tool_laser1", "tool_laser2", "tool_laser3", "tool_laser4", "tool_laser5",
+            "tool_bubblewand", "tool_bubblepistol", "tool_bubblegun1", "tool_bubblegun2", "tool_bubblegun3", "tool_bubblebazooka", "tool_icepick",
             "tool_vacuum", "tool_vacuum1", "tool_vacuum2", "tool_vacuum3", "tool_seedgun",
         };
 

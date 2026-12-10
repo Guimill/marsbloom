@@ -121,6 +121,7 @@ namespace MarsBloom
                     MachineEffect.AddN2 => "+N₂",
                     MachineEffect.AddHeat => "+chaleur",
                     MachineEffect.AddWater => "+eau",
+                    MachineEffect.None => "+H₂O",
                     MachineEffect.AddH2O => (L.En ? "water → vapour" : "eau → vapeur"),
                     _ => "+O₂"
                 };
@@ -133,6 +134,9 @@ namespace MarsBloom
                 return $"{def.name} — {verb} {def.rate * Multiplier:0.####} {unit}{extra0}{extra}{CableLine()}";
             }
         }
+
+        /// The atmospheric gas works: Pa of O₂ for every Pa of N₂ it releases.
+        public const float GasWorksO2 = 0.5f;
 
         public bool HoldToUse => !Living && FuelNetwork.Carrying < 0 && Dusty;          // (held: cleaning; unplugging is [R])
         public float HoldDuration => 1.2f;
@@ -253,7 +257,7 @@ namespace MarsBloom
         {
             float dt = Time.deltaTime;
             if (damage > 0f && Time.time - damagedAt > 6f) damage = Mathf.Max(0f, damage - dt * 0.1f);
-            float warm = Living ? Mathf.Lerp(0.5f, 2f, Mathf.InverseLerp(-60f, 15f, Game.I.TemperatureC)) : 1f;
+            float warm = Living ? Mathf.Lerp(0.5f, 2f, Game.I.AirProgress) : 1f;      // the living grow faster as the air thickens (not the temperature: it is no goal)
             if (Living) warm *= 1f + 0.5f * Game.I.Level("fertiliser");           // nitrogen fertiliser: grows faster
             record.age += dt * warm;
             bool powered = Powered;
@@ -267,11 +271,12 @@ namespace MarsBloom
             if (powered)
             {
                 if (!Wind) Game.I.Apply(def.effect, def.rate * Multiplier * (fueled ? 1f : 0.4f) * dt);   // (a turbine's gas: in its bubbles)
+                if (def.id == "ghg_factory") Game.I.Apply(MachineEffect.AddO2, def.rate * GasWorksO2 * Multiplier * (fueled ? 1f : 0.4f) * dt);   // its oxides: O₂ too
                 if (def.id == "ammonia") Game.I.AddErgols(0.2f / 60f * Efficiency * dt);   // NH3 -> N2 + H2, sent down the cables
                 if (Living) Game.I.Apply(MachineEffect.AddN2, CompostRate * dt);           // fallen leaves rot: the soil's bacteria release N2
                 if (def.id == "steam")                                                    // burning ergols: vapour
                 {
-                    Game.I.AddVapour(0.02f * Efficiency * (fueled ? 1f : 0.4f) * dt);      // mostly frost while it's this cold
+                    Game.I.AddVapour(def.rate * Efficiency * (fueled ? 1f : 0.4f) * dt);   // mostly frost while it's this cold
                 }
                 if (spinner) spinner.Rotate(0f, 180f * Efficiency * dt, 0f, Space.Self);
             }

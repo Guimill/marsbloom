@@ -16,8 +16,8 @@ namespace MarsBloom
 #else
         public static readonly bool On = false;
 #endif
-        /// The steps the demo plays (0-10: the flag … the ice crater).
-        public const int Steps = 11;
+        /// The steps the demo plays (0-11: the flag … the ice crater).
+        public const int Steps = Objectives.TutorialSteps;
         /// The game's Steam app id (the store page the demo points to), to fill in once Steamworks has given it.
         public const string AppId = "";
         public static string StoreUrl => AppId.Length > 0 ? $"https://store.steampowered.com/app/{AppId}/" : "https://store.steampowered.com/search/?term=Mars%20Bloom";

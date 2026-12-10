@@ -172,9 +172,10 @@ namespace MarsBloom
                 g.ShowBanner((L.En ? "FIRST MISSION" : "PREMIÈRE MISSION"), (L.En ? "Step out of the lander and plant the UN flag in the Martian ground, wherever you like." : "Sors du vaisseau et plante le drapeau de l'ONU sur le sol martien, où tu veux."), UI.Blue);
                 return;
             }
-            g.ShowBanner((L.En ? "WELCOME TO MARS" : "BIENVENUE SUR MARS"), (L.En ? "Your launcher releases O₂ and N₂ bubbles, which burst into the atmosphere." : "Ton lanceur lâche des bulles d'O₂ et de N₂, qui éclatent dans l'atmosphère."), UI.Orange);
-            // (the water mission is now explained by PIP, the rover)
-            g.ShowBanner((L.En ? "DIG THE GROUND" : "FOUILLE LE SOL"), (L.En ? "Fossils are buried: the area scanner marks them with a flag, then you just have to dig." : "Les fossiles sont enfouis : le scanner de zone les marque d'un drapeau, il ne reste qu'à fouiller."), UI.Gold);
+            // the one thing to get first: the suit lives on propellant, propellant is made from ice (the bubbles and the
+            // scanner are introduced when their crates are found)
+            g.ShowBanner(L.T("SURVIE : LA GLACE", "SURVIVAL: ICE"), L.T("Ta combinaison brûle des ergols. Pioche la glace bleu-gris (touche 2), vide ta cuve à la trémie du vaisseau, puis appuie sur le bouton orange ERGOLS.",
+                "Your suit burns propellant. Mine the blue-grey ice (key 2), empty your tank at the lander's hopper, then press the orange PROPELLANT button."), UI.Orange);
             g.ShowBanner((L.En ? "YOUR LANDER" : "TON VAISSEAU"), (L.En ? "Walk up the ramp to enter the lander: your collection is on display there and the terminal opens the museum and the UN." : "Monte la rampe pour entrer dans le vaisseau : ta collection y est exposée et le terminal ouvre le musée et l'ONU."), UI.Blue);
             g.ShowBanner((L.En ? "MISSION ORDERS" : "ORDRES DE MISSION"), (L.En ? "Your next step is at the top right. The UN contracts are in the logbook [J]." : "Ta prochaine étape est en haut à droite. Les contrats de l'ONU sont dans le carnet [J]."), UI.Gold);
         }

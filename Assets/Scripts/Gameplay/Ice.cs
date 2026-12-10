@@ -118,8 +118,8 @@ namespace MarsBloom
         /// Fallback when no scanned rock is available: a lumpy boulder assembled from rock meshes.
         static void BuildBoulder(Transform vis, float size, bool nitrate)
         {
-            var ice = nitrate ? Art.Lit(new Color(0.84f, 0.86f, 0.52f), 0.35f) : Art.Lit(new Color(0.78f, 0.86f, 0.93f), 0.6f);
-            var dirty = nitrate ? Art.Lit(new Color(0.62f, 0.66f, 0.38f), 0.25f) : Art.Lit(new Color(0.56f, 0.61f, 0.67f), 0.35f);
+            var ice = nitrate ? Art.Lit(new Color(0.84f, 0.86f, 0.52f), 0.35f) : Art.Lit(new Color(0.86f, 0.93f, 1f), 0.6f);
+            var dirty = nitrate ? Art.Lit(new Color(0.62f, 0.66f, 0.38f), 0.25f) : Art.Lit(new Color(0.64f, 0.72f, 0.82f), 0.35f);
             var grit = nitrate ? Art.Lit(new Color(0.3f, 0.22f, 0.12f), 0.2f) : Art.Lit(new Color(0.15f, 0.14f, 0.15f), 0.2f);
             var gloss = nitrate ? Art.Emissive(new Color(0.75f, 0.95f, 0.35f), new Color(0.15f, 0.3f, 0.02f)) : Art.Lit(new Color(0.86f, 0.95f, 1f), 0.93f);
             var body = Art.RockObject("Ice", vis, Random.Range(0, 12), ice, false);

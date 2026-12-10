@@ -62,10 +62,17 @@ namespace MarsBloom
         public float Pct(float pa) => pa / Mathf.Max(0.0001f, TotalPa) * 100f;
         public float PressureKPa => (TotalPa + Data.h2o) / 1000f;
 
-        /// Mean surface temperature (°C): base Mars + greenhouse from pressure and vapour + nukes.
+        /// Mean surface temperature (°C). Not a terraforming goal (2026-12-10, at the user's request): only a risk
+        /// (the cold burns the suit's ergols), and it eases by itself as the air changes - from -63 °C on the bare
+        /// planet to about +6 °C once the O₂ and N₂ goals are met. The heat machines and the nukes still add to it
+        /// (less cold for the commander), the vapour a little.
         /// (The vapour term is kept small: warmer air holds more vapour, and a strong vapour greenhouse would
         /// run away and leave the humidity target out of reach.)
-        public float TemperatureC => -63f + Data.nukeHeat + 0.05f * Data.h2o + 0.012f * (TotalPa - 610f);
+        public float TemperatureC => -63f + 69f * AirProgress + Data.nukeHeat + 0.05f * Data.h2o;
+
+        /// 0..1: how far the air itself has come, O₂ and N₂ towards their breathable shares (what warms the planet).
+        public float AirProgress =>
+            0.5f * Mathf.InverseLerp(0.13f, GameDB.WinO2, Pct(Data.o2)) + 0.5f * Mathf.InverseLerp(2.7f, GameDB.WinN2, Pct(Data.n2));
 
         /// Above this mean temperature, a thick atmosphere radiates the extra heat back to space: the planet
         /// settles here instead of overheating (which would also make the humidity target impossible).
@@ -95,12 +102,12 @@ namespace MarsBloom
         public float Humidity => Mathf.Clamp(Data.h2o / (6f * Mathf.Exp(0.065f * (TemperatureC + 63f))) * 100f, 0f, 100f);
 
         /// 0..1 overall terraformation progress, counted from the original Mars (0,13 % O₂, 2,7 % N₂, 3 % humidity):
-        /// a new game reads 0 %, not the 3 % the bare Martian air would otherwise give.
+        /// a new game reads 0 %, not the 3 % the bare Martian air would otherwise give. The temperature is not part
+        /// of it (a risk, not a goal; the day/night swing never touches it).
         public float TerraformIndex =>
-            0.35f * Mathf.InverseLerp(0.13f, GameDB.WinO2, Pct(Data.o2)) +
-            0.35f * Mathf.InverseLerp(2.7f, GameDB.WinN2, Pct(Data.n2)) +
-            0.18f * Mathf.Clamp01((TemperatureC + 63f) / 63f) +
-            0.12f * Mathf.InverseLerp(3.4f, GameDB.WinHumidity, Humidity);
+            0.4f * Mathf.InverseLerp(0.13f, GameDB.WinO2, Pct(Data.o2)) +
+            0.4f * Mathf.InverseLerp(2.7f, GameDB.WinN2, Pct(Data.n2)) +
+            0.2f * Mathf.InverseLerp(3.4f, GameDB.WinHumidity, Humidity);
 
         public void Apply(MachineEffect effect, float amount)
         {
@@ -139,6 +146,7 @@ namespace MarsBloom
                 var d = GameDB.Item(m.id);
                 if (d != null && d.effect == e) r += d.rate;
                 if (d != null && d.id == BubbleTurbine.Id && e == MachineEffect.AddO2) r += d.rate * BubbleTurbine.O2PerN2;   // its bubbles carry both
+                if (d != null && d.id == "ghg_factory" && e == MachineEffect.AddO2) r += d.rate * Machine.GasWorksO2;
             }
             return r;
         }
@@ -228,19 +236,24 @@ namespace MarsBloom
             if (Data.nitrateMined <= 0f)
                 ShowBanner((L.En ? "NITROGEN RELEASED!" : "AZOTE LIBÉRÉ !"), (L.En ? "Nitrate blocks release N₂ into the atmosphere when you break them." : "Les blocs de nitrates relâchent du N₂ dans l'atmosphère quand tu les brises."), new Color(0.8f, 1f, 0.6f));
             Data.nitrateMined += kg;
-            Apply(MachineEffect.AddN2, kg * 0.2f);
+            Apply(MachineEffect.AddN2, kg * NitrateN2PerKg);
         }
 
-        /// How many kg of ergols the base can hold: the ship's own tanks, plus every ergols tank on the network.
-        public const float ShipErgols = 25f, TankErgols = 40f;
+        /// Pa of N₂ per kg of nitrate crust broken (was 0.2 until 2026-12-06: the nitrogen climbed too fast).
+        public const float NitrateN2PerKg = 0.07f;
+
+        /// How many kg of ergols the base can hold: the ship's own tanks (15 kg), plus 40 kg for every propellant tank
+        /// installed (its blueprint is in the Hermes rocket stage's wreck).
+        public const float ShipErgols = 15f, TankErgols = 40f;
         /// The lander's own ergols plant (solar panels + Sabatier reactor), running day and night once restarted
         /// by the first ergols ever made: kg per sol.
         public const float ShipErgolsPerSol = 2f;
         /// What the lander makes while one sleeps `slept` of a sol: at least half of the first suit's tank (a night
         /// in the bunk always gets one back out on the ice).
         public static float NightErgols(float slept) => Mathf.Max(ShipErgolsPerSol * slept, 0.5f * Suits.Get(Suits.Standard).tank);
-        /// The ship stores ergols without limit (the ergols tanks are where the mining tank can be emptied).
-        public float ErgolCapacity => float.PositiveInfinity;
+        public int ErgolTanks { get { int n = 0; foreach (var m in Data.machines) if (m.id == "fuel_tank") n++; return n; } }
+        public float ErgolCapacity => ShipErgols + TankErgols * ErgolTanks;
+        public bool ErgolsFull => Data.hydrogen >= ErgolCapacity - 0.01f;
 
         /// Adds ergols to the reserve, up to the capacity (an old save above it keeps what it has). Returns the kg added.
         public float AddErgols(float kg)
@@ -252,16 +265,19 @@ namespace MarsBloom
         }
 
         /// Electrolysis: water -> O2 (released into the air) + H2 fuel.
-        public void Electrolyse(float litres)
+        /// Water into propellant (hydrogen to the reserves, oxygen to the air). quiet: a slice of a batch the water
+        /// station runs over a few seconds (no sound, no change event every frame).
+        public void Electrolyse(float litres, bool quiet = false)
         {
             litres = Mathf.Min(litres, Data.water, Mathf.Max(0f, ErgolCapacity - Data.hydrogen) / 0.11f);
-            if (litres <= 0.01f)
+            if (litres <= (quiet ? 0f : 0.01f))
             {
                 return;
             }
             Data.water -= litres;
             Apply(MachineEffect.AddO2, litres * 0.15f);
             AddErgols(litres * 0.11f);
+            if (quiet) return;
             Sfx.Play(Sfx.Buy);
             Changed?.Invoke();
         }
@@ -280,12 +296,13 @@ namespace MarsBloom
         }
 
         /// Boils water into the atmosphere (humidity + greenhouse).
-        public void Vaporise(float litres)
+        public void Vaporise(float litres, bool quiet = false)
         {
             litres = Mathf.Min(litres, Data.water);
             if (litres <= 0f) return;
             Data.water -= litres;
             AddVapour(litres / 5f);
+            if (quiet) return;
             Sfx.Play(Sfx.Whoosh);
             Changed?.Invoke();
         }
@@ -351,7 +368,7 @@ namespace MarsBloom
                 }
             }
 
-            if (!Data.won && Pct(Data.o2) >= GameDB.WinO2 && Pct(Data.n2) >= GameDB.WinN2 && TemperatureC >= GameDB.WinTemp && Humidity >= GameDB.WinHumidity)
+            if (!Data.won && Pct(Data.o2) >= GameDB.WinO2 && Pct(Data.n2) >= GameDB.WinN2 && Humidity >= GameDB.WinHumidity)
             {
                 Data.won = true;
                 ShowBanner((L.En ? "MARS IS BREATHABLE!" : "MARS EST RESPIRABLE !"), (L.En ? "You terraformed the red planet. It's blue now." : "Tu as terraformé la planète rouge. Elle est bleue maintenant."), UI.Gold);
@@ -509,14 +526,20 @@ namespace MarsBloom
             SaveData.Add(Data.inventory, t.id, 1);
             Data.treasuresFound++;
             bool isNew = !Data.discovered.Contains(t.id);
-            if (isNew) Data.discovered.Add(t.id);
-            ShowBanner((isNew ? "NOUVEAU ! " : "") + t.name,
-                (L.En ? $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} credits at the museum" : $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} crédits au musée"),
-                GameDB.RarityColor[(int)t.rarity]);
-            HudCard.Show(isNew ? L.T("Nouvelle trouvaille", "New find") : L.T("Trouvaille", "Find"), t.name,
-                L.T($"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} crédits au musée",
-                    $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} credits at the museum"),
-                GameDB.RarityColor[(int)t.rarity], Thumbs.Treasure(t));
+            if (isNew)
+            {
+                // the first of its kind: the banner and the HUD card (the achievement)
+                Data.discovered.Add(t.id);
+                ShowBanner((L.En ? "NEW! " : "NOUVEAU ! ") + t.name,
+                    (L.En ? $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} credits at the museum" : $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} crédits au musée"),
+                    GameDB.RarityColor[(int)t.rarity]);
+                HudCard.Show(L.T("Nouvelle trouvaille", "New find"), t.name,
+                    L.T($"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} crédits au musée",
+                        $"{GameDB.CategoryName[(int)t.category]} · {GameDB.RarityName[(int)t.rarity]} · {t.Value} credits at the museum"),
+                    GameDB.RarityColor[(int)t.rarity], Thumbs.Treasure(t));
+            }
+            else      // one more of a kind already known: a line only (the dig site's pop says it is in the bag)
+                Notify(L.T($"+1 {t.name} (×{Owned(t.id)})", $"+1 {t.name} (×{Owned(t.id)})"), GameDB.RarityColor[(int)t.rarity]);
             Progress(ContractType.FindCategory, 1f, ((int)t.category).ToString());
             Changed?.Invoke();
         }

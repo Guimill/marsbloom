@@ -14,8 +14,8 @@ namespace MarsBloom
         public Transform player;
         public bool IsOpen => root && root.activeSelf;
 
-        enum Tab { Map, Missions, Contracts, Atmosphere, Catalogue, Lexicon }
-        static string[] TabNames => new[] { (L.En ? "MAP" : "CARTE"), "MISSIONS", (L.En ? "CONTRACTS" : "CONTRATS"), (L.En ? "ATMOSPHERE" : "ATMOSPHÈRE"), "CATALOGUE", (L.En ? "LEXICON" : "LEXIQUE") };
+        enum Tab { Map, Missions, Contracts, Atmosphere, Catalogue, Lexicon, Achievements }
+        static string[] TabNames => new[] { (L.En ? "MAP" : "CARTE"), "MISSIONS", (L.En ? "CONTRACTS" : "CONTRATS"), (L.En ? "ATMOSPHERE" : "ATMOSPHÈRE"), "CATALOGUE", (L.En ? "LEXICON" : "LEXIQUE"), L.T("SUCCÈS", "ACHIEVEMENTS") };
         static readonly string[] TabKeys = { "[M]", "[J]", "", "", "", "", "" };
         Tab lastTab = Tab.Missions;
         string selectedTreasure, selectedLex;
@@ -166,6 +166,7 @@ namespace MarsBloom
                 case Tab.Contracts: BuildContracts(); break;
                 case Tab.Catalogue: BuildCatalogue(); break;
                 case Tab.Lexicon: BuildLexicon(); break;
+                case Tab.Achievements: BuildAchievements(); break;
                 default: BuildAtmosphere(); break;
             }
             footer.text = t switch
@@ -174,6 +175,7 @@ namespace MarsBloom
                 Tab.Missions => (L.En ? "UN mission orders · click a mission for its sheet" : "Ordres de mission de l'ONU · clique une mission pour sa fiche"),
                 Tab.Contracts => (L.En ? "Open contracts from the museum and the UN" : "Contrats ouverts du musée et de l'ONU"),
                 Tab.Catalogue => (L.En ? "Martian treasures discovered · click a piece for its sheet · sold at the lander terminal" : "Trésors martiens découverts · clique une pièce pour sa fiche · vente au terminal du vaisseau"),
+                Tab.Achievements => L.T("Succès du commandant · les secrets ne se révèlent qu'une fois trouvés", "The commander's achievements · secrets only show once found"),
                 Tab.Lexicon => (L.En ? "Tools, machines, propellant network and capsules · click a sheet · orders at the terminal (EARTH ORDER)" : "Outils, machines, réseau d'ergols et capsules · clique une fiche · commandes au terminal (COMMANDE TERRE)"),
                 _ => (L.En ? "Helmet atmospheric sensors" : "Capteurs atmosphériques du casque"),
             };
@@ -419,12 +421,50 @@ namespace MarsBloom
             Txt(com, "“" + PipNote(d) + "”", 20, UI.Text, new Vector2(170f, -64f), new Vector2(620f, 170f));
         }
 
+        /// Every achievement: the earned ones with their name, line and sol; the steps' still to come masked with
+        /// their quest number; the secret ones only "???" (nothing hidden is named before it is found).
+        void BuildAchievements()
+        {
+            var d = Game.I.Data;
+            var all = Achievements.All;
+            var listF = Frame(content, L.T($"SUCCÈS  ·  {Achievements.Unlocked}/{all.Count}", $"ACHIEVEMENTS  ·  {Achievements.Unlocked}/{all.Count}"),
+                new Vector2(0f, 1f), Vector2.zero, new Vector2(1410f, 890f));
+            var area = UI.Rect("Area", listF);
+            area.Stretch(16f, 16f, 16f, 56f);
+            var list = ScrollIn(area);
+            Color violet = new Color(0.75f, 0.55f, 1f);
+            for (int i = 0; i < all.Count; i++)
+            {
+                var a = all[i];
+                int k = d.achievements.IndexOf(a.id);
+                bool got = k >= 0, secret = a.step < 0;
+                var row = UI.Panel(list, "Ach", got ? new Color(0.24f, 0.12f, 0.05f, 0.7f) : new Color(1f, 1f, 1f, 0.03f));
+                row.sprite = null;
+                row.raycastTarget = false;
+                UI.Size(row, -1, 58);
+                string mark = got ? UI.Col("★", secret ? violet : UI.Gold) : UI.Col("☆", Faint);
+                string name = got ? $"<b>{a.name}</b>" : "???";
+                string tag = secret ? UI.Col(L.T("SECRET", "SECRET"), got ? violet : new Color(violet.r, violet.g, violet.b, 0.45f))
+                                    : $"<color=#ffffff55>{L.T("QUÊTE", "QUEST")} {a.step + 1:00}</color>";
+                var top = UI.Label(row.transform, $"{mark}   {name}   <size=13>{tag}</size>", 20, got ? UI.Text : new Color(1f, 1f, 1f, 0.35f), TextAnchor.UpperLeft);
+                top.rectTransform.Stretch(16f, 4f, 200f, 28f);
+                var line = UI.Label(row.transform, got ? a.desc : secret ? L.T("Un secret de Mars. Il faut le trouver.", "A Martian secret. You have to find it.")
+                                                          : L.T("Se débloque en terminant la quête.", "Unlocks when the quest is done."),
+                    15, got ? new Color(1f, 1f, 1f, 0.75f) : new Color(1f, 1f, 1f, 0.3f), TextAnchor.UpperLeft);
+                line.rectTransform.Stretch(52f, 32f, 200f, 4f);
+                var when = UI.Label(row.transform, got && k < d.achievementSols.Count ? $"SOL {d.achievementSols[k]}" : "", 15, Faint, TextAnchor.MiddleRight, FontStyle.Bold);
+                when.rectTransform.Stretch(1000f, 0f, 20f, 0f);
+            }
+        }
+
         static string PipNote(SaveData d)
         {
             if (!d.roverGreeted) return "…bip ?";
             if (!d.steamDelivered) return (L.En ? "I'll wait for you at the foot of the ramp. Water, commander, water!" : "Je t'attends au pied de la rampe. De l'eau, commandant, de l'eau !");
             if (!d.roverFueled) return L.T($"Un petit plein ? {Rover.FuelCost:0.0} kg d'ergols (bouton orange ERGOLS, à la station d'eau), puis un câble de la prise d'ergols branché sur moi, et je te suis !",
                                            $"Fill me up? {Rover.FuelCost:0.0} kg of propellant (orange PROPELLANT button, at the water station), then a cable from the propellant inlet plugged into me, and I'll follow you!");
+            if (Rover.I && Rover.I.Dry) return L.T("À sec ! Je t'attends au vaisseau : un câble de la prise d'ergols branché sur moi, et je repars.",
+                                                   "Dry! I'm waiting at the lander: a cable from the propellant inlet plugged into me, and I'm off again.");
             if (Objectives.Current == null) return (L.En ? "We did it. Beep. I think I have some dust in my lens." : "On a réussi. Bip. Je crois que j'ai une poussière dans l'objectif.");
             return (L.En ? "I follow you everywhere. Press [R] facing me to order through my antenna. Beep!" : "Je te suis partout. Appuie sur [R] face à moi pour commander via mon antenne. Bip !");
         }
@@ -647,14 +687,16 @@ namespace MarsBloom
             Meter(f, (L.En ? "Carbon dioxide CO₂" : "Dioxyde de carbone CO₂"), $"{co2:0.0} %", co2 / 100f, new Color(1f, 0.6f, 0.4f), y, 820f); y -= 74f;
             Meter(f, (L.En ? "Humidity" : "Humidité"), $"{g.Humidity:0.0} %  <size=15><color=#ffffff70>/ {GameDB.WinHumidity:0} %</color></size>", g.Humidity / GameDB.WinHumidity, new Color(0.55f, 0.85f, 1f), y, 820f); y -= 74f;
             float temp = g.TemperatureC;
-            Meter(f, (L.En ? "Temperature" : "Température"), $"{temp:0.0} °C  <size=15><color=#ffffff70>/ {GameDB.WinTemp:0} °C</color></size>", Mathf.InverseLerp(-63f, GameDB.WinTemp, temp),
+            // not a goal: how cold it is on average, a risk for the suit that eases as the air changes
+            Meter(f, (L.En ? "Average temperature (risk: cold)" : "Température moyenne (risque : froid)"),
+                $"{temp:0.0} °C  <size=15><color=#ffffff70>{L.T("baisse avec l'atmosphère", "eases with the atmosphere")}</color></size>", Mathf.InverseLerp(-63f, 6f, temp),
                 temp >= 0f ? UI.Green : temp > -30f ? UI.Gold : UI.Blue, y, 820f); y -= 74f;
             Txt(f, (L.En ? "Pressure" : "Pression"), 17, Faint, new Vector2(24f, y), new Vector2(300f, 24f));
             Txt(f, $"{g.PressureKPa:0.000} kPa", 19, UI.Text, new Vector2(24f, y), new Vector2(772f, 24f), TextAnchor.UpperRight, FontStyle.Bold);
 
             var res = Frame(content, (L.En ? "BASE RESERVES" : "RÉSERVES DE LA BASE"), new Vector2(0f, 1f), new Vector2(850f, 0f), new Vector2(570f, 300f));
             Txt(res, (L.En ? $"Water   {UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))}" : $"Eau   {UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))}"), 22, UI.Text, new Vector2(24f, -70f), new Vector2(520f, 32f));
-            Txt(res, (L.En ? $"Propellant   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))}" : $"Ergols   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))}"), 22, UI.Text, new Vector2(24f, -110f), new Vector2(520f, 32f));
+            Txt(res, (L.En ? $"Propellant   {UI.Col(d.hydrogen.ToString("0.0") + " / " + g.ErgolCapacity.ToString("0") + " kg", new Color(1f, 0.8f, 0.5f))}" : $"Ergols   {UI.Col(d.hydrogen.ToString("0.0") + " / " + g.ErgolCapacity.ToString("0") + " kg", new Color(1f, 0.8f, 0.5f))}"), 22, UI.Text, new Vector2(24f, -110f), new Vector2(520f, 32f));
             Txt(res, (L.En ? $"Museum credits   {UI.Col(d.credits.ToString(), Amber)}" : $"Crédits du musée   {UI.Col(d.credits.ToString(), Amber)}"), 22, UI.Text, new Vector2(24f, -150f), new Vector2(520f, 32f));
             Txt(res, (L.En ? $"UN grants   {UI.Col(d.subsidies.ToString(), Cyan)}" : $"Subventions ONU   {UI.Col(d.subsidies.ToString(), Cyan)}"), 22, UI.Text, new Vector2(24f, -190f), new Vector2(520f, 32f));
             Txt(res, (L.En ? $"Next report to the UN in {Mathf.CeilToInt(d.reportTimer)} s" : $"Prochain rapport à l'ONU dans {Mathf.CeilToInt(d.reportTimer)} s"), 16, Faint, new Vector2(24f, -240f), new Vector2(520f, 24f));

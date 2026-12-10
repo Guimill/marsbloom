@@ -109,6 +109,7 @@ namespace MarsBloom
             camData.renderPostProcessing = true;
             camData.antialiasing = AntialiasingMode.TemporalAntiAliasing;
             camData.antialiasingQuality = AntialiasingQuality.High;
+            if (loading) loading.DropListener();         // (it heard the bubbles pop while loading)
             camGo.AddComponent<AudioListener>();
             camGo.AddComponent<CameraFx>();
             Sfx.Init(camGo);
@@ -187,7 +188,8 @@ namespace MarsBloom
             gameObject.AddComponent<DebugMenu>();
             gameObject.AddComponent<Places>().player = player.transform;
             gameObject.AddComponent<Objectives>().player = player.transform;
-            PipTips.Ensure();                // PIP's tips and jokes at the right moments
+            PipTips.Ensure();
+            Achievements.Ensure();            // the secret achievements, watched                // PIP's tips and jokes at the right moments
             SaveIndicator.Ensure();          // the "saving" ring, bottom right
             gameObject.AddComponent<Compass>().player = player.transform;
             gameObject.AddComponent<Journal>().player = player.transform;

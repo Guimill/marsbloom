@@ -48,6 +48,36 @@ namespace MarsBloom
         public static Texture2D Suit(SuitSpec s) => s == null ? null : Get("suit:" + s.id, new Vector3(0.55f, 0.18f, -1f), 1f,
             root => Toy.Astronaut(s, root, false));
 
+        /// The first flag planted: the astronaut in the worn suit beside the UN flag, one glove on the pole, the
+        /// other on the hip, helmet raised towards the cloth (the card of the first mission step).
+        public static Texture2D FlagPlanted(SuitSpec s) => s == null ? null : Get("flag_planted:" + s.id, new Vector3(0.5f, 0.22f, -1f), 1.05f, root =>
+        {
+            var rig = Toy.Astronaut(s, root, false);
+            var t = rig.root;
+            var pole = new GameObject("Flag").transform;
+            pole.SetParent(root, false);
+            pole.localPosition = new Vector3(-0.47f, 0f, -0.1f);                // where the glove closes (palm ≈ -0.46, 1.5, -0.11)
+            UNFlag.Build(pole);
+            // the joints of the rig (Toy.Astronaut): the parts are siblings, each placed at its own pivot
+            Vector3 shL = new Vector3(-0.25f, 1.42f, 0f), elL = new Vector3(-0.3f, 1.14f, 0.02f), wrL = new Vector3(-0.32f, 0.88f, -0.02f);
+            Vector3 M(Vector3 v) => new Vector3(-v.x, v.y, v.z);
+            void Pose(string upper, string fore, Vector3 sh, Vector3 el, Vector3 wr, Vector3 elbowTo, Vector3 wristTo)
+            {
+                var u = t.Find(upper); var f = t.Find(fore);
+                if (!u || !f) return;
+                u.localRotation = Quaternion.FromToRotation(el - sh, elbowTo - sh);
+                var elbow = sh + u.localRotation * (el - sh);
+                f.localPosition = elbow;
+                f.localRotation = Quaternion.FromToRotation(wr - el, wristTo - elbow);
+            }
+            // the glove round the pole at shoulder height
+            Pose("UpperArmL", "ForearmL", shL, elL, wrL, new Vector3(-0.43f, 1.2f, -0.06f), new Vector3(-0.45f, 1.42f, -0.1f));
+            // the other on the hip
+            Pose("UpperArmR", "ForearmR", M(shL), M(elL), M(wrL), new Vector3(0.4f, 1.16f, 0.05f), new Vector3(0.21f, 0.99f, -0.03f));
+            var head = t.Find("Helmet");
+            if (head) head.localRotation = Quaternion.Euler(14f, -12f, 0f);
+        });
+
         /// The prospecting drone, for the shop.
         public static Texture2D Drone() => Get("drone", ObjectView, 1f, root => Toy.Drone(root, new System.Collections.Generic.List<Transform>()));
 
@@ -70,7 +100,7 @@ namespace MarsBloom
             {
                 case ToolBelt.BubbleToy: return Tool(ToolBelt.WandKeyForLevel());
                 case ToolBelt.BubbleBazooka: return Tool("tool_bubblebazooka");
-                case ToolBelt.Mining: return Tool(Game.I && Game.I.Level("laser") > 0 ? ToolBelt.LaserKey(Game.I.Level("laser")) : "tool_icepick");
+                case ToolBelt.Mining: return Tool(ToolBelt.LaserLevel > 0 ? ToolBelt.LaserKey(ToolBelt.LaserLevel) : "tool_icepick");
                 case ToolBelt.Vacuum: return Tool(ToolBelt.VacuumKey(Game.I ? Game.I.Level("vacuum_up") : 0));
                 case ToolBelt.ScanTool: return Tool("tool_scanner");
                 case ToolBelt.SeedGun: return Tool("tool_seedgun");
@@ -87,8 +117,7 @@ namespace MarsBloom
         {
             float t0 = Time.realtimeSinceStartup;
             var jobs = new List<Action>();
-            foreach (var k in new[] { "tool_bubblewand", "tool_bubblepistol", "tool_bubblegun1", "tool_bubblegun2", "tool_bubblegun3", "tool_bubblebazooka", "tool_icepick", "tool_laser1",
-                                      "tool_laser2", "tool_laser3", "tool_laser4", "tool_laser5", "tool_vacuum", "tool_vacuum1", "tool_vacuum2",
+            foreach (var k in new[] { "tool_bubblewand", "tool_bubblepistol", "tool_bubblegun1", "tool_bubblegun2", "tool_bubblegun3", "tool_bubblebazooka", "tool_icepick", "tool_vacuum", "tool_vacuum1", "tool_vacuum2",
                                       "tool_vacuum3", "tool_seedgun", "tool_scanner" })
             {
                 string kk = k;

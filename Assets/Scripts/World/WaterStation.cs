@@ -45,9 +45,15 @@ namespace MarsBloom
             s.Cyl(Toy.White, new Vector3(-0.38f, 0.75f, 0.12f), 0.32f, 1.1f, 0.1f, default, 0.04f);
             s.Rod(Toy.Steel, new Vector3(0.32f, 0.35f, 0.1f), new Vector3(-0.15f, 0.35f, 0.15f), 0.07f, 0.07f, 0.03f);
             s.Box(Toy.White, new Vector3(-0.38f, 1.05f, -0.42f), new Vector3(0.7f, 0.34f, 0.34f), 0.05f, new Vector3(-30f, 0f, 0f), 0.04f);
-            // cuts: the hopper hollowed out, the dent in the tank
+            // the sight glass on the tank's front, under the console: a housing bolted on the tank (the batch rises in it)
+            var gRot = new Vector3(0f, GaugeYaw, 0f);
+            s.Box(Toy.Shade, GaugeAt(0.33f, 0.5f), new Vector3(0.16f, 0.56f, 0.1f), 0.03f, gRot, 0.03f);
+            foreach (float by in new[] { 0.25f, 0.75f })
+                s.Ball(Toy.Steel, GaugeAt(0.385f, by), 0.022f, 0.006f);
+            // cuts: the hopper hollowed out, the dent in the tank, the sight glass's window
             s.CutRod(new Vector3(0.32f, 0.9f, -0.05f), new Vector3(0.32f, 1.52f, -0.05f), 0.11f, 0.45f, 0f, Toy.Dark);
             s.CutBall(new Vector3(-0.66f, 0.6f, -0.12f), 0.08f, 0.04f, Toy.Shade);
+            s.CutBox(GaugeAt(0.38f, 0.5f), new Vector3(0.09f, 0.44f, 0.08f), 0.015f, gRot, 0f, Toy.Dark);
             // the grille over the hopper, a chunk of ice stuck in it
             for (int k = -2; k <= 2; k++)
                 s.Rod(Toy.Steel, new Vector3(0.32f + k * 0.16f, 1.43f, -0.47f), new Vector3(0.32f + k * 0.16f, 1.43f, 0.37f), 0.02f, 0.02f, 0.01f);
@@ -59,7 +65,8 @@ namespace MarsBloom
             s.PaintCyl(frost, new Vector3(0.32f, 1.43f, -0.05f), 0.56f, 0.06f);
             s.PaintCyl(blue, new Vector3(-0.38f, 0.55f, 0.12f), 0.4f, 0.09f);
             s.PaintCyl(Toy.Orange, new Vector3(-0.38f, 1.12f, 0.12f), 0.4f, 0.06f);
-            s.BuildAsync("Sdf_WaterStation", t, "water_station_v3");
+            s.PaintBox(Toy.Orange, GaugeAt(0.38f, 0.765f), new Vector3(0.17f, 0.03f, 0.04f), gRot);       // the sight glass's orange cap: propellant
+            s.BuildAsync("Sdf_WaterStation", t, "water_station_v4");
             BuildChimney(t, blue, frost);
 
             // the two buttons, each its own object to press, its name written over it
@@ -76,11 +83,39 @@ namespace MarsBloom
                 Art.NoShadows(l);
                 ws.flowLamps[i] = l.GetComponent<Renderer>();
             }
+            // the liquid in the sight glass (its height follows the batch)
+            if (!fillErgols) { fillErgols = Art.Emissive(ErgolsCol, ErgolsCol * 2.6f); fillWater = Art.Emissive(H2OCol, H2OCol * 2.2f); }
+            var fill = Art.Prim(PrimitiveType.Cube, "SightGlassFill", t, fillErgols, GaugeAt(0.352f, GaugeBottom), new Vector3(0.07f, 0.001f, 0.02f), false,
+                Quaternion.Euler(0f, GaugeYaw, 0f));
+            Art.NoShadows(fill);
+            ws.gaugeFill = fill.transform;
+            ws.gaugeR = fill.GetComponent<Renderer>();
+            fill.SetActive(false);
             var col = t.gameObject.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.7f, 0.05f);
             col.size = new Vector3(1.5f, 1.4f, 1.0f);
             return ws;
         }
+
+        // ---- the sight glass on the station tank's front (a little to the left, under the console)
+        static readonly Vector3 GaugeDir = new Vector3(-0.196f, 0f, -0.981f);
+        const float GaugeYaw = 11.3f, GaugeBottom = 0.295f, GaugeHeight = 0.41f;
+        static Vector3 GaugeAt(float r, float y) => new Vector3(-0.38f + GaugeDir.x * r, y, 0.12f + GaugeDir.z * r);
+        static Material fillErgols, fillWater;
+        Transform gaugeFill, ergolsButton;
+        Renderer gaugeR;
+        float gaugeLevel;
+        AudioSource hum;
+
+        /// The batch being processed: the button stays down until it is done, the sight glass and the HUD follow it.
+        public bool Busy { get; private set; }
+        public bool BusyErgols { get; private set; }
+        public float BatchProgress { get; private set; }        // 0..1
+        public float BatchWater { get; private set; }           // litres in the batch
+        public float BatchMade { get; private set; }            // kg of propellant made so far
+        public float DoneAt { get; private set; } = -99f;      // Time.time the last batch finished
+        /// The orange ERGOLS button, world (the compass points at it once the tank is emptied).
+        public Vector3 ErgolsButton => ergolsButton ? ergolsButton.position : Mouth;
 
         // ---- the chimney (station frame). The hull's wall behind the station is one flat panel slanted 37.5° to the
         // station's back (the lander's 24-sided ring): everything that touches it is set on that plane.
@@ -144,11 +179,14 @@ namespace MarsBloom
         void MakeButton(Transform t, Vector3 at, Color c, bool ergols)
         {
             var idle = Art.Emissive(c, c * 1.8f);
-            var b = Art.Prim(PrimitiveType.Cylinder, ergols ? "ButtonErgols" : "ButtonH2O", t, idle, at,
-                new Vector3(0.15f, 0.035f, 0.15f), false, Quaternion.Euler(-30f, 0f, 0f));
+            // a tall mushroom cap standing well out of its collar, so that a press visibly drives it down (5 cm)
+            var axis = Quaternion.Euler(-30f, 0f, 0f);
+            var b = Art.Prim(PrimitiveType.Cylinder, ergols ? "ButtonErgols" : "ButtonH2O", t, idle, at + axis * new Vector3(0f, 0.02f, 0f),
+                new Vector3(0.15f, 0.05f, 0.15f), false, axis);
+            if (ergols) ergolsButton = b.transform;
             // a rubber collar round its foot: the cap sinks into it
-            var collar = Art.Prim(PrimitiveType.Cylinder, "ButtonCollar", t, Toy.Rubber, at + Quaternion.Euler(-30f, 0f, 0f) * new Vector3(0f, -0.012f, 0f),
-                new Vector3(0.185f, 0.018f, 0.185f), false, Quaternion.Euler(-30f, 0f, 0f));
+            var collar = Art.Prim(PrimitiveType.Cylinder, "ButtonCollar", t, Toy.Rubber, at + axis * new Vector3(0f, -0.012f, 0f),
+                new Vector3(0.185f, 0.018f, 0.185f), false, axis);
             Art.NoShadows(collar);
             var box = b.AddComponent<BoxCollider>();
             box.size = new Vector3(1.4f, 3f, 1.4f);                  // easy to aim at (in the button's own scale)
@@ -208,6 +246,7 @@ namespace MarsBloom
         void Update()
         {
             flow = Mathf.Max(0f, flow - Time.deltaTime);
+            UpdateGauge();
             if (flowLamps == null) return;
             // water climbing: a light runs up the chimney, again and again
             int lit = flow > 0f ? (int)(Time.time * 10f) % (flowLamps.Length + 2) : -1;
@@ -226,30 +265,117 @@ namespace MarsBloom
             }
         }
 
-        /// A press of a button: one batch of the reserve's water, processed with a show.
-        public void Process(bool ergols)
+        /// The sight glass: the liquid climbs with the batch, stays full a moment when it is done, then drains up the
+        /// chimney into the lander (the lights run up it).
+        void UpdateGauge()
+        {
+            if (!gaugeFill) return;
+            float want = Busy ? BatchProgress : Time.time - DoneAt < 1.3f ? 1f : 0f;
+            gaugeLevel = Busy ? want : Mathf.MoveTowards(gaugeLevel, want, Time.deltaTime * (want > gaugeLevel ? 4f : 0.7f));
+            if (!Busy && gaugeLevel > 0f && want == 0f) flow = Mathf.Max(flow, 0.2f);        // draining: water climbing to the lander
+            bool show = gaugeLevel > 0.002f;
+            if (gaugeFill.gameObject.activeSelf != show) gaugeFill.gameObject.SetActive(show);
+            if (!show) return;
+            gaugeR.sharedMaterial = BusyErgols ? fillErgols : fillWater;
+            float h = gaugeLevel * GaugeHeight;
+            // a little slosh on the surface while it fills
+            float wob = Busy ? Mathf.Sin(Time.time * 17f) * 0.004f : 0f;
+            gaugeFill.localScale = new Vector3(0.07f, Mathf.Max(0.001f, h + wob), 0.02f);
+            gaugeFill.localPosition = GaugeAt(0.352f, GaugeBottom + (h + wob) * 0.5f);
+        }
+
+        /// A press of a button: one batch of the reserve's water, processed over a few seconds - the water drains,
+        /// the sight glass fills, the hum climbs, the numbers count up on the HUD - then a puff from the upper tank.
+        public System.Collections.IEnumerator Run(bool ergols)
         {
             var g = Game.I;
+            if (Busy) { Sfx.Play(Sfx.Zap, 0.25f); yield break; }
             float w = Mathf.Min(Batch, g.Data.water);
-            if (w < 0.5f) { Sfx.Play(Sfx.Zap, 0.3f); g.Notify((L.En ? "No water left in the reserves: pour ice into the hopper." : "Plus d'eau dans les réserves : verse de la glace dans la trémie."), UI.Orange); return; }
-            flow = 1.5f;
-            Vector3 top = transform.TransformPoint(TankC + new Vector3(0f, 0.62f, 0f));
+            if (w < 0.5f)
+            {
+                Sfx.Play(Sfx.Zap, 0.3f);
+                g.Notify(L.T("Plus d'eau dans les réserves : pioche de la glace, puis approche-toi de la trémie (elle vide ta cuve).",
+                             "No water left in the reserves: mine some ice, then walk up to the hopper (it empties your tank)."), UI.Orange);
+                yield break;
+            }
             if (ergols)
             {
-                float before = g.Data.hydrogen;
-                g.Electrolyse(w);
+                // the lander's tanks are limited (15 kg, +40 per propellant tank): only what fits is made
+                float room = g.ErgolCapacity - g.Data.hydrogen;
+                if (room < 0.05f)
+                {
+                    Sfx.Play(Sfx.Zap, 0.3f);
+                    g.Notify(L.T($"Réservoirs d'ergols pleins ({g.ErgolCapacity:0} kg) : l'eau reste en réserve. Pour stocker plus, il faut des réservoirs d'ergols… et leur plan.",
+                                 $"Propellant tanks full ({g.ErgolCapacity:0} kg): the water stays in reserve. To store more you need propellant tanks… and their blueprint."), UI.Orange);
+                    yield break;
+                }
+                w = Mathf.Min(w, room / 0.11f);
+            }
+            Busy = true; BusyErgols = ergols; BatchWater = w; BatchMade = 0f; BatchProgress = 0f;
+            Vector3 top = transform.TransformPoint(TankC + new Vector3(0f, 0.62f, 0f));
+            Vector3 glass = transform.TransformPoint(GaugeAt(0.4f, 0.6f));
+            if (!hum)
+            {
+                hum = Sfx.Loop3D(Sfx.ChargeLoop, transform, 0f, 20f);
+                if (hum) { hum.spatialBlend = 1f; hum.minDistance = 2f; }
+            }
+            float dur = Mathf.Clamp(w / 9f, 2.4f, 4.5f), done = 0f, puff = 0f, tick = 0f;
+            while (done < w - 0.001f)
+            {
+                float dt = Time.deltaTime;
+                float slice = Mathf.Min(w - done, w * dt / dur);
+                if (ergols)
+                {
+                    float before = g.Data.hydrogen;
+                    g.Electrolyse(slice, true);
+                    float made = g.Data.hydrogen - before;
+                    BatchMade += made;
+                    g.Data.ergolsMade += made;
+                }
+                else g.Vaporise(slice, true);
+                done += slice;
+                BatchProgress = Mathf.Clamp01(done / w);
+                flow = 0.3f;
+                if (hum) { hum.volume = Mathf.MoveTowards(hum.volume, 0.3f, dt * 2f); hum.pitch = 0.75f + 0.6f * BatchProgress; }
+                // little bubbles rising in the glass, and the change event a few times a second (not every frame)
+                if ((puff -= dt) <= 0f)
+                {
+                    puff = 0.22f;
+                    Juice.Puff(glass, Vector3.up, ergols ? new Color(1f, 0.82f, 0.55f, 0.5f) : new Color(0.8f, 0.92f, 1f, 0.5f), 2, 0.4f);
+                }
+                if ((tick -= dt) <= 0f) { tick = 0.25f; g.RaiseChanged(); }
+                if (g.Data.water <= 0.0001f) break;
+                yield return null;
+            }
+            BatchProgress = 1f;
+            if (hum) Destroy(hum.gameObject);
+            hum = null;
+            flow = 1.5f;
+            if (ergols)
+            {
                 Juice.Puff(top, Vector3.up, new Color(1f, 0.8f, 0.5f, 0.6f), 10, 1.5f);
                 Juice.Flash(top, ErgolsCol, 2f, 0.15f);
-                Sfx.Play(Sfx.Charge, 0.25f, 0.05f);
-                g.Notify((L.En ? $"PROPELLANT: {w:0} L of water → +{g.Data.hydrogen - before:0.0} kg of propellant, and O₂ into the air." : $"ERGOLS : {w:0} L d'eau → +{g.Data.hydrogen - before:0.0} kg d'ergols, et de l'O₂ dans l'air."), ErgolsCol);
+                Sfx.Play(Sfx.ChargeDone, 0.4f, 0.03f);
+                Sfx.Play(Sfx.Buy, 0.5f, 0f);
+                g.Notify(L.T($"ERGOLS : {done:0} L d'eau → +{BatchMade:0.0} kg d'ergols dans les réserves du vaisseau (et de l'O₂ dans l'air)." + (g.ErgolsFull ? $" Réservoirs pleins : {g.ErgolCapacity:0} kg." : ""),
+                             $"PROPELLANT: {done:0} L of water → +{BatchMade:0.0} kg of propellant in the lander's reserves (and O₂ into the air)." + (g.ErgolsFull ? $" Tanks full: {g.ErgolCapacity:0} kg." : "")), ErgolsCol);
             }
             else
             {
-                g.Vaporise(w);
                 Juice.Puff(top, Vector3.up, new Color(1f, 1f, 1f, 0.7f), 24, 3f);
                 Sfx.Play(Sfx.Hiss, 0.35f, 0.1f);
-                g.Notify((L.En ? $"H₂O: {w:0} L of water turn to vapour in the air." : $"H₂O : {w:0} L d'eau partent en vapeur dans l'air."), H2OCol);
+                g.Notify((L.En ? $"H₂O: {done:0} L of water turn to vapour in the air." : $"H₂O : {done:0} L d'eau partent en vapeur dans l'air."), H2OCol);
             }
+            g.RaiseChanged();
+            DoneAt = Time.time;
+            Busy = false;
+        }
+
+        void OnDisable()
+        {
+            Busy = false;
+            if (hum) Destroy(hum.gameObject);
+            hum = null;
         }
 
     }
@@ -262,11 +388,18 @@ namespace MarsBloom
         public Material idle, lit;
         public Color color;
         bool pressing;
+        Vector3 home;
+        bool homeSet;
         public string Prompt
         {
             get
             {
                 var d = Game.I.Data;
+                if (station && station.Busy)
+                    return station.BusyErgols
+                        ? L.T($"ÉLECTROLYSE EN COURS — {station.BatchProgress * 100f:0} % · +{station.BatchMade:0.0} kg d'ergols",
+                              $"ELECTROLYSIS RUNNING — {station.BatchProgress * 100f:0} % · +{station.BatchMade:0.0} kg of propellant")
+                        : L.T($"VAPORISATION EN COURS — {station.BatchProgress * 100f:0} %", $"VAPORISING — {station.BatchProgress * 100f:0} %");
                 string what = ergols ? (L.En ? "PROPELLANT — water becomes propellant" : "ERGOLS — l'eau devient des ergols") : (L.En ? "H₂O — water turns to vapour in the air" : "H₂O — l'eau part en vapeur dans l'air");
                 string detail = ergols ? (L.En ? $"{d.hydrogen:0.0} kg of propellant" : $"{d.hydrogen:0.0} kg d'ergols") : (L.En ? $"humidity {Game.I.Humidity:0.0} %" : $"humidité {Game.I.Humidity:0.0} %");
                 return (L.En ? $"{what} · {UI.Col($"{d.water:0} L of water", new Color(0.55f, 0.85f, 1f))} in reserve · {detail}" : $"{what} · {UI.Col($"{d.water:0} L d'eau", new Color(0.55f, 0.85f, 1f))} en réserve · {detail}");
@@ -274,56 +407,112 @@ namespace MarsBloom
         }
         public bool HoldToUse => false;
         public float HoldDuration => 0f;
-        public void Interact() { if (station && !pressing) StartCoroutine(Press()); }
+        public void Interact()
+        {
+            if (!station || pressing) return;
+            if (!homeSet) { home = transform.localPosition; homeSet = true; }
+            StartCoroutine(Press());
+        }
 
+        /// A latching press: the cap goes down and stays down, lit, for the whole batch, then pops back up.
         System.Collections.IEnumerator Press()
         {
             pressing = true;
-            yield return PushButton.Press(transform, idle, lit, color, () => { if (station) station.Process(ergols); });
+            yield return PushButton.Down(transform, home, lit, color, PushButton.TravelOf(transform));
+            float pressedAt = Time.time;
+            if (station) yield return station.Run(ergols);
+            if (Time.time - pressedAt < 0.18f) yield return new WaitForSeconds(0.18f - (Time.time - pressedAt));
+            yield return PushButton.Up(transform, home, idle, PushButton.TravelOf(transform));
             pressing = false;
         }
 
-        void OnDisable() { pressing = false; }
+        /// While the "first propellant" step waits on it (water in the reserves, never pressed), the ERGOLS cap
+        /// pulses: this is the button.
+        void Update()
+        {
+            if (!ergols || pressing || !Game.I) return;
+            var d = Game.I.Data;
+            bool call = d.objective == 2 && d.water >= 0.5f && d.ergolsMade < 0.01f && !(station && station.Busy);
+            var r = GetComponent<Renderer>();
+            if (r) r.sharedMaterial = call && Mathf.Repeat(Time.time, 0.9f) < 0.45f ? lit : idle;
+        }
+
+        void OnDisable()
+        {
+            pressing = false;
+            if (homeSet) transform.localPosition = home;
+            var r = GetComponent<Renderer>();
+            if (r && idle) r.sharedMaterial = idle;
+        }
     }
 
-    /// The press of a big lit pushbutton: the cap goes down into its collar (squashed a little, lighting up), the
-    /// machine does its work as it bottoms out, it stays down a moment, then springs back up with a little wobble.
+    /// The press of a big lit pushbutton, felt in the hand: the cap is pushed down hard into its collar (it gives
+    /// slowly, then snaps the last bit and bottoms out with a thunk you feel in the view), lights up, and when let go
+    /// springs back up past its rest with a little wobble. No squash: a real cap is rigid, it travels.
     public static class PushButton
     {
+        /// How far a cap goes down: most of its height (a cylinder is 2 x its y scale tall).
+        public static float TravelOf(Transform b) => b.localScale.y * 1.0f;
+
+        /// Press and release in one go (the machine works as it bottoms out).
         public static System.Collections.IEnumerator Press(Transform b, Material idle, Material lit, Color color, System.Action atBottom)
         {
+            Vector3 home = b.localPosition;
+            float travel = Mathf.Min(0.028f, TravelOf(b));
+            yield return Down(b, home, lit, color, travel);
+            atBottom?.Invoke();
+            yield return new WaitForSeconds(0.16f);
+            yield return Up(b, home, idle, travel);
+        }
+
+        public static System.Collections.IEnumerator Down(Transform b, Vector3 home, Material lit, Color color, float travel)
+        {
             var r = b.GetComponent<Renderer>();
-            Vector3 home = b.localPosition, size = b.localScale;
             Vector3 dir = b.localRotation * Vector3.down;
-            const float travel = 0.028f, down = 0.07f, hold = 0.12f, back = 0.4f;
-            Sfx.Play(Sfx.Click, 0.5f, 0.05f);
-            if (r && lit) r.sharedMaterial = lit;
-            for (float t = 0f; t < down; t += Time.deltaTime)
+            const float give = 0.11f, snap = 0.04f;
+            Sfx.Play(Sfx.Click, 0.45f, 0.05f);
+            // the spring resists: the first 30 % slowly...
+            for (float t = 0f; t < give; t += Time.deltaTime)
             {
-                float k = t / down;
-                k = k * k * (3f - 2f * k);
-                b.localPosition = home + dir * travel * k;
-                b.localScale = new Vector3(size.x * (1f + 0.07f * k), size.y * (1f - 0.25f * k), size.z * (1f + 0.07f * k));
+                float k = t / give;
+                b.localPosition = home + dir * travel * 0.3f * k * k;
+                yield return null;
+            }
+            // ...then it gives way and the cap slams down, a hair past the bottom (the rubber squeezes), and lights up
+            if (r && lit) r.sharedMaterial = lit;
+            for (float t = 0f; t < snap; t += Time.deltaTime)
+            {
+                float k = t / snap;
+                b.localPosition = home + dir * travel * Mathf.Lerp(0.3f, 1.08f, k * k);
+                yield return null;
+            }
+            Sfx.Play(Sfx.Thud, 0.3f, 0.08f);
+            Sfx.Play(Sfx.Clink, 0.2f, 0.1f);
+            Juice.Shake(0.012f, 0.07f);
+            Juice.Flash(b.position, color, 1.4f, 0.18f);
+            for (float t = 0f; t < 0.06f; t += Time.deltaTime)
+            {
+                b.localPosition = home + dir * travel * Mathf.Lerp(1.08f, 1f, t / 0.06f);
                 yield return null;
             }
             b.localPosition = home + dir * travel;
-            Juice.Flash(b.position, color, 1.2f, 0.15f);
-            Sfx.Play(Sfx.Clink, 0.25f, 0.1f);
-            atBottom?.Invoke();
-            yield return new WaitForSeconds(hold);
+        }
+
+        public static System.Collections.IEnumerator Up(Transform b, Vector3 home, Material idle, float travel)
+        {
+            var r = b.GetComponent<Renderer>();
+            Vector3 dir = b.localRotation * Vector3.down;
+            const float back = 0.45f;
             Sfx.Play(Sfx.Click, 0.3f, 0.12f);
             for (float t = 0f; t < back; t += Time.deltaTime)
             {
                 // springs back past its rest, then settles
-                float off = travel * Mathf.Exp(-t * 9f) * Mathf.Cos(t * 24f);
+                float off = travel * Mathf.Exp(-t * 10f) * Mathf.Cos(t * 26f);
                 b.localPosition = home + dir * off;
-                float sq = Mathf.Clamp(off / travel, -0.3f, 1f);
-                b.localScale = new Vector3(size.x * (1f + 0.07f * sq), size.y * (1f - 0.25f * sq), size.z * (1f + 0.07f * sq));
-                if (t > 0.15f && r && idle) r.sharedMaterial = idle;
+                if (t > 0.08f && r && idle) r.sharedMaterial = idle;
                 yield return null;
             }
             b.localPosition = home;
-            b.localScale = size;
             if (r && idle) r.sharedMaterial = idle;
         }
     }

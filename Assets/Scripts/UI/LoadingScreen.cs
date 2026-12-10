@@ -11,6 +11,8 @@ namespace MarsBloom
     /// own gauge recharging (the same segments, the same cyan sweep), and under it one line at a time, one of PIP's
     /// silly remarks, cross-fading to the next every few seconds. Everything moves on unscaled time (the game is frozen
     /// behind it); at the end it fades out over the title screen.
+    /// The bubbles can be burst with a click while it loads: a soft pop, a ring of droplets, and PIP keeps count
+    /// (a new bubble rises from below a moment later).
     public class LoadingScreen : MonoBehaviour
     {
         public static LoadingScreen I;
@@ -26,6 +28,19 @@ namespace MarsBloom
         Vector2[] bubbleSpeed;
         float[] bubblePhase, bubbleX;
         float shown, target;
+
+        // bursting them: each bubble's pop (-1 intact, else seconds since it burst), its alpha, the droplets, the sound
+        float[] popAge, bubbleAlpha;
+        RawImage[] bubbleImg;
+        const int DropCount = 64;
+        RectTransform[] drops;
+        Image[] dropImg;
+        Vector2[] dropVel;
+        float[] dropLife;
+        int nextDrop, pops;
+        AudioSource popSrc;
+        AudioListener listener;
+        AudioClip popClip;
 
         // PIP's remarks, one line at a time
         Text jokeText;
@@ -100,6 +115,13 @@ namespace MarsBloom
             "The museum curator asks if it's nearly done. I sent him a progress bar.",
         };
 
+        /// The game camera is about to get its own listener: only one may hear at a time.
+        public void DropListener()
+        {
+            if (listener) DestroyImmediate(listener);
+            listener = null;
+        }
+
         public static LoadingScreen Show()
         {
             if (I) return I;
@@ -148,6 +170,13 @@ namespace MarsBloom
             blackCam.backgroundColor = Color.black;
             blackCam.cullingMask = 0;
             blackCam.depth = -100f;
+            listener = blackCam.gameObject.AddComponent<AudioListener>();     // (the game camera has none yet: DropListener before it gets one)
+            popSrc = gameObject.AddComponent<AudioSource>();
+            popSrc.playOnAwake = false;
+            popSrc.spatialBlend = 0f;
+            popClip = PopClip();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
 
             canvas = HUD.CreateCanvas("LoadingCanvas", 1000);
             group = canvas.gameObject.AddComponent<CanvasGroup>();
@@ -169,6 +198,7 @@ namespace MarsBloom
             sub.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, 100f), new Vector2(1400f, 36f));
 
             BuildBubbles(root);          // after the title: they drift across it, in front
+            BuildDrops(root);
             BuildGauge(root);
             jokeText = UI.Label(root, "", 22, UI.Text, TextAnchor.MiddleCenter, FontStyle.Italic);
             jokeText.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(1500f, 64f));
@@ -186,6 +216,9 @@ namespace MarsBloom
             bubbleSpeed = new Vector2[BubbleCount];
             bubblePhase = new float[BubbleCount];
             bubbleX = new float[BubbleCount];
+            popAge = new float[BubbleCount];
+            bubbleAlpha = new float[BubbleCount];
+            bubbleImg = new RawImage[BubbleCount];
             var rnd = new System.Random(11);
             for (int i = 0; i < BubbleCount; i++)
             {
@@ -194,7 +227,10 @@ namespace MarsBloom
                 b.texture = bubbleTex;
                 b.raycastTarget = false;
                 float size = Mathf.Lerp(26f, 130f, Mathf.Pow((float)rnd.NextDouble(), 2f));
-                b.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.45f, 0.85f, (float)rnd.NextDouble()));
+                bubbleAlpha[i] = Mathf.Lerp(0.45f, 0.85f, (float)rnd.NextDouble());
+                b.color = new Color(1f, 1f, 1f, bubbleAlpha[i]);
+                bubbleImg[i] = b;
+                popAge[i] = -1f;
                 var r = b.rectTransform;
                 // a few start right under the title, so some always cross it
                 float ax = i < 4 ? Mathf.Lerp(0.3f, 0.7f, (float)rnd.NextDouble()) : (float)rnd.NextDouble();
@@ -205,6 +241,27 @@ namespace MarsBloom
                 bubbleSpeed[i] = new Vector2(Mathf.Lerp(-8f, 8f, (float)rnd.NextDouble()), Mathf.Lerp(26f, 60f, (float)rnd.NextDouble()) * (1.4f - size / 150f));
                 bubblePhase[i] = (float)rnd.NextDouble() * 6.28f;
                 bubbleX[i] = 0f;
+            }
+        }
+
+        /// The droplets a burst bubble throws out (a pool, reused round and round).
+        void BuildDrops(Transform root)
+        {
+            var dot = DotTexture();
+            drops = new RectTransform[DropCount];
+            dropImg = new Image[DropCount];
+            dropVel = new Vector2[DropCount];
+            dropLife = new float[DropCount];
+            var sprite = Sprite.Create(dot, new Rect(0f, 0f, dot.width, dot.height), new Vector2(0.5f, 0.5f));
+            for (int i = 0; i < DropCount; i++)
+            {
+                var im = new GameObject("Drop").AddComponent<Image>();
+                im.transform.SetParent(root, false);
+                im.sprite = sprite;
+                im.raycastTarget = false;
+                im.enabled = false;
+                drops[i] = im.rectTransform;
+                dropImg[i] = im;
             }
         }
 
@@ -265,7 +322,87 @@ namespace MarsBloom
             jokeTimer = JokeTime;
         }
 
-        void Update() => Animate(Mathf.Min(Time.unscaledDeltaTime, 0.1f));
+        void Update()
+        {
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            if (Input.GetMouseButtonDown(0) && group.alpha > 0.5f) TryPop(Input.mousePosition);
+            Animate(dt);
+        }
+
+        // ------------------------------------------------------------------ bursting the bubbles
+
+        static readonly string[] PopLinesFr =
+        {
+            "Hé ! Celle-là, je venais de la polir.",
+            "Cinq bulles éclatées. Je tiens le compte. Pour l'ONU. Pour la science.",
+            "Quinze ! Tu sais qu'il en faut pour l'atmosphère, de ces bulles ?",
+            "Trente bulles. Le chargement avance moins vite que toi.",
+            "Cinquante. Je n'ai plus de noms pour elles. Bulle 51, tu es prévenue.",
+        };
+        static readonly string[] PopLinesEn =
+        {
+            "Hey! I'd just polished that one.",
+            "Five bubbles burst. I'm keeping count. For the UN. For science.",
+            "Fifteen! You know we need those bubbles for the atmosphere?",
+            "Thirty bubbles. The loading is slower than you.",
+            "Fifty. I've run out of names for them. Bubble 51, you've been warned.",
+        };
+        static readonly int[] PopMilestones = { 1, 5, 15, 30, 50 };
+
+        void TryPop(Vector2 mouse)
+        {
+            // the topmost first (drawn last)
+            for (int i = bubbles.Length - 1; i >= 0; i--)
+            {
+                if (popAge[i] >= 0f) continue;
+                var r = bubbles[i];
+                float radius = r.rect.width * 0.5f * r.lossyScale.x;
+                if (((Vector2)r.position - mouse).sqrMagnitude > radius * radius) continue;
+                Pop(i);
+                return;
+            }
+        }
+
+        void Pop(int i)
+        {
+            popAge[i] = 0f;
+            var r = bubbles[i];
+            float size = r.rect.width;
+            // the droplets: a ring flung outwards, tinted like the film
+            int n = Mathf.Clamp(Mathf.RoundToInt(size / 9f), 6, 14);
+            float spin = Random.value * 6.28f;
+            for (int k = 0; k < n; k++)
+            {
+                int d = nextDrop;
+                nextDrop = (nextDrop + 1) % DropCount;
+                float a = spin + k * 6.283f / n + Random.Range(-0.15f, 0.15f);
+                var dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                drops[d].SetParent(r.parent, false);
+                drops[d].anchorMin = drops[d].anchorMax = r.anchorMin;
+                drops[d].anchoredPosition = r.anchoredPosition + dir * size * 0.42f;
+                float s = Random.Range(5f, 10f) * Mathf.Lerp(0.8f, 1.4f, size / 130f);
+                drops[d].sizeDelta = new Vector2(s, s);
+                dropVel[d] = dir * Random.Range(110f, 220f) * Mathf.Lerp(0.8f, 1.3f, size / 130f) + Vector2.up * 30f;
+                dropLife[d] = Random.Range(0.35f, 0.6f);
+                dropImg[d].color = Color.Lerp(Color.HSVToRGB(Mathf.Repeat(a / 6.283f, 1f), 0.35f, 1f), Color.white, 0.4f);
+                dropImg[d].enabled = true;
+                drops[d].SetAsLastSibling();
+            }
+            // the pop: higher for the small ones
+            if (popSrc && popClip)
+            {
+                popSrc.pitch = Mathf.Lerp(1.5f, 0.8f, Mathf.InverseLerp(26f, 130f, size)) * Random.Range(0.94f, 1.06f);
+                popSrc.PlayOneShot(popClip, 0.7f);
+            }
+            pops++;
+            int m = System.Array.IndexOf(PopMilestones, pops);
+            if (m >= 0)
+            {
+                var lines = L.En ? PopLinesEn : PopLinesFr;
+                jokeText.text = lines[m];
+                jokeTimer = JokeTime;
+            }
+        }
 
         void Animate(float dt)
         {
@@ -292,6 +429,20 @@ namespace MarsBloom
             {
                 var r = bubbles[i];
                 var p = r.anchoredPosition;
+                if (popAge[i] >= 0f)
+                {
+                    // burst: it swells a little and vanishes in a tenth of a second, then a new one rises from below
+                    popAge[i] += dt;
+                    float k = Mathf.Clamp01(popAge[i] / 0.1f);
+                    r.localScale = Vector3.one * (1f + 0.3f * k);
+                    bubbleImg[i].color = new Color(1f, 1f, 1f, bubbleAlpha[i] * (1f - k));
+                    if (popAge[i] < 1.2f) continue;
+                    popAge[i] = -1f;
+                    r.localScale = Vector3.one;
+                    bubbleImg[i].color = new Color(1f, 1f, 1f, bubbleAlpha[i]);
+                    p.y = -150f;
+                    bubbleX[i] = 0f;
+                }
                 bubblePhase[i] += dt;
                 bubbleX[i] += bubbleSpeed[i].x * dt * 0.3f;
                 p.y += bubbleSpeed[i].y * dt;
@@ -300,9 +451,69 @@ namespace MarsBloom
                 r.anchoredPosition = p;
                 r.localRotation = Quaternion.Euler(0f, 0f, bubblePhase[i] * 8f);
             }
+            AnimateDrops(dt);
+        }
+
+        void AnimateDrops(float dt)
+        {
+            for (int d = 0; d < DropCount; d++)
+            {
+                if (!dropImg[d].enabled) continue;
+                dropLife[d] -= dt;
+                if (dropLife[d] <= 0f) { dropImg[d].enabled = false; continue; }
+                dropVel[d] *= Mathf.Exp(-3.5f * dt);
+                dropVel[d] += Vector2.down * 260f * dt;
+                drops[d].anchoredPosition += dropVel[d] * dt;
+                var c = dropImg[d].color;
+                c.a = Mathf.Clamp01(dropLife[d] / 0.25f) * 0.9f;
+                dropImg[d].color = c;
+                drops[d].localScale = Vector3.one * Mathf.Lerp(0.4f, 1f, Mathf.Clamp01(dropLife[d] / 0.3f));
+            }
         }
 
         // ------------------------------------------------------------------ textures
+
+        /// A soft round droplet.
+        static Texture2D DotTexture()
+        {
+            const int N = 16;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    px[y * N + x] = new Color(1f, 1f, 1f, Mathf.Clamp01((1f - r) * 3f));
+                }
+            tex.SetPixels(px);
+            tex.Apply(false);
+            return tex;
+        }
+
+        /// The pop of a soap bubble: a very short bright click of noise over a quick rising chirp.
+        static AudioClip PopClip()
+        {
+            const int SR = 44100;
+            int n = (int)(0.07f * SR);
+            var data = new float[n];
+            var rng = new System.Random(5);
+            float phase = 0f, lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR;
+                float f = Mathf.Lerp(700f, 2300f, t / 0.07f);
+                phase += f / SR * 6.2832f;
+                float noise = (float)rng.NextDouble() * 2f - 1f;
+                lp += (noise - lp) * 0.55f;
+                float click = lp * Mathf.Exp(-t * 260f);
+                float chirp = Mathf.Sin(phase) * Mathf.Exp(-t * 70f) * Mathf.Clamp01(t * 2000f);
+                data[i] = (click * 0.6f + chirp * 0.35f) * 0.8f;
+            }
+            var clip = AudioClip.Create("BubblePop", n, 1, SR, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
 
         /// Dark night sky with a warm red glow low down (vertical gradient plus a soft vignette).
         static Texture2D GlowTexture()

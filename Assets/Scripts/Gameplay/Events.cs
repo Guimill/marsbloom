@@ -104,14 +104,16 @@ namespace MarsBloom
             yield return new WaitForSeconds(14f);
 
             Game.I.ShowBanner((L.En ? $"{pole} Pole cap vaporised" : $"Calotte du pôle {pole} vaporisée"),
-                (L.En ? "Water vapour and CO₂ released: the greenhouse effect runs away. The temperature is rising." : "Vapeur d'eau et CO₂ libérés : l'effet de serre s'emballe. La température monte."), UI.Orange);
+                (L.En ? "The cap's ice and nitrates cracked open: water vapour, O₂ and N₂ pour into the air." : "La glace et les nitrates de la calotte craquent : vapeur d'eau, O₂ et N₂ se déversent dans l'air."), UI.Orange);
 
             // Release the cap over 25 seconds.
             const float release = 25f;
             for (float t = 0f; t < release; t += Time.deltaTime)
             {
                 float d = Time.deltaTime / release;
-                Game.I.AddAtmosphere(120f * d, 45f * d, 18f * d);
+                Game.I.Apply(MachineEffect.AddO2, 90f * d);
+                Game.I.Apply(MachineEffect.AddN2, 180f * d);
+                Game.I.AddAtmosphere(0f, 45f * d, 0f);
                 yield return null;
             }
             Running = false;

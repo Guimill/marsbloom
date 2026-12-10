@@ -162,6 +162,10 @@ namespace MarsBloom
         /// The mining laser's model for a "laser" level (Mk I to Mk V), and the vacuum's for a "vacuum_up" level (the
         /// first vacuum, then turbines I to III): each one its own sculpture.
         public static string LaserKey(int lvl) => "tool_laser" + Mathf.Clamp(lvl, 1, 5);
+        /// The mining laser is out of the game (no crate, not sold): mining is the pick's job. Old saves that had
+        /// bought it keep their levels in the save but use the pick.
+        public const bool LaserEnabled = false;
+        public static int LaserLevel => LaserEnabled && Game.I ? Game.I.Level("laser") : 0;
         public static string VacuumKey(int lvl) => lvl <= 0 ? "tool_vacuum" : "tool_vacuum" + Mathf.Clamp(lvl, 1, 3);
 
         /// The guns' power for a launcher level: the v1 wand came before the pistol, which still fires at gun level 0.
@@ -268,7 +272,7 @@ namespace MarsBloom
         /// The laser in hand, rebuilt when a new model is bought (its own sculpture per Mk).
         void BuildLaserModel()
         {
-            int l = Mathf.Clamp(Game.I ? Game.I.Level("laser") : 1, 1, 5);
+            int l = Mathf.Clamp(LaserLevel, 1, 5);
             laserModelLvl = l;
             var old = laserGun.Find("Model");
             if (old) { old.name = "Old"; Destroy(old.gameObject); }
@@ -310,7 +314,7 @@ namespace MarsBloom
 
         void Mine(bool laser)
         {
-            int lvl = Game.I.Level("laser");
+            int lvl = LaserLevel;
             float range = laser ? LaserReach(lvl) : 3.2f;
             IceRock ice = null;
             var ray = new Ray(cam.transform.position, cam.transform.forward);
@@ -752,12 +756,12 @@ namespace MarsBloom
             if (!gun) BuildGun();
             if (!pick) BuildMiningTools();
             gun.gameObject.SetActive(sel == SeedGun);
-            bool laser = Game.I.Level("laser") > 0;
+            bool laser = LaserLevel > 0;
             pick.gameObject.SetActive(sel == Mining && !laser);
             laserGun.gameObject.SetActive(sel == Mining && laser);
-            if (laser && Mathf.Clamp(Game.I.Level("laser"), 1, 5) != laserModelLvl) BuildLaserModel();     // a new model bought
+            if (laser && Mathf.Clamp(LaserLevel, 1, 5) != laserModelLvl) BuildLaserModel();     // a new model bought
             if (Mathf.Clamp(Game.I.Level("vacuum_up"), 0, 3) != vacModelLvl) BuildVacuumModel();
-            if (laser) laserGun.localScale = Vector3.one * LaserSize(Game.I.Level("laser"));
+            if (laser) laserGun.localScale = Vector3.one * LaserSize(LaserLevel);
             vacuumTool.gameObject.SetActive(sel == Vacuum);
             if (heldFlag) heldFlag.gameObject.SetActive(sel == FlagTool);
             if (AreaScanner.I) AreaScanner.I.Tick(sel == ScanTool, cam);

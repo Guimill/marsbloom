@@ -27,6 +27,9 @@ namespace MarsBloom
         StormState storm = StormState.Calm;
         float stormTimer = 1600f, stormLength, stormPeak;          // the first one after a good while
         Vector3 stormDir;
+        /// Ergols in the lander's tanks at landing: one standard suit refill (2 kg), so a first outing that goes
+        /// too far can still be saved at the socket.
+        public const float StartReserve = 2f;
         float meteorTimer = 1150f, meteorEnd = -1f, nextMeteor;
         float signalTimer = 200f;
         ParticleSystem stormFx;
@@ -54,16 +57,26 @@ namespace MarsBloom
             var d = Game.I.Data;
 
             // ------------------------------------------------ the suit's life support and the lander's ergols plant
-            // At the start (the "tutorial") nothing needs ergols. The first ergols ever made bring the suit's life
-            // support online (it now makes the astronaut's oxygen from ergols) and restart the lander's own plant,
-            // which then produces a little ergols day and night.
-            if (!d.suitOnline && (d.hydrogen > 0.001f || d.steamDelivered || d.roverFueled) && !IntroSequence.Playing)
+            // (StartReserve: kg of ergols in the lander at landing, one standard suit refill)
+            // The suit's life support runs from the landing: a full tank, burnt outside, refilled at a socket (the
+            // gauge boots up as the commander steps out). The first ergols ever made restart the lander's own plant,
+            // which then produces a little ergols day and night (the 50 m leash is off: PlayerMotor.StartLeashOn).
+            if (!d.suitLive && !d.suitOnline && !IntroSequence.Playing && !UI.Cinematic && !UI.Title)
+            {
+                d.suitLive = true;
+                // a small reserve in the lander's tanks: one suit refill at the socket, while the first ice is found
+                if (d.hydrogen < StartReserve) { d.hydrogen = StartReserve; d.startErgols = StartReserve; }
+                d.suitErgols = -1f;         // a full suit tank to start with
+                var m = FindAnyObjectByType<PlayerMotor>();
+                if (m) m.FillSuit();
+                SuitOnlineAt = Time.time;
+                Game.I.ShowBanner((L.En ? "LIFE SUPPORT ONLINE" : "SYSTÈME DE SURVIE EN LIGNE"), (L.En ? "Your suit now makes your oxygen from propellant: watch the gauge at the bottom left. To recharge it, plug it into a socket (the lander's cabin, or the post near the cable inlet)." : "Ta combinaison fabrique désormais ton oxygène avec des ergols : surveille la jauge en bas à gauche. Pour la recharger, branche-la à une prise (cabine du vaisseau, ou la borne près de l'entrée de câble)."), UI.Orange);
+            }
+            if (!d.suitOnline) d.startErgols = Mathf.Min(d.startErgols, d.hydrogen);     // what is used of it no longer counts
+            if (!d.suitOnline && (d.hydrogen > d.startErgols + 0.001f || d.steamDelivered || d.roverFueled) && !IntroSequence.Playing)
             {
                 d.suitOnline = true;
-                d.suitErgols = -1f;         // a full suit tank to start with
-                Game.I.ShowBanner((L.En ? "LIFE SUPPORT ONLINE" : "SYSTÈME DE SURVIE EN LIGNE"), (L.En ? "Your suit now makes your oxygen from propellant: watch the gauge at the bottom left. To recharge it, plug it into a socket (the lander's cabin, or the post near the cable inlet)." : "Ta combinaison fabrique désormais ton oxygène avec des ergols : surveille la jauge en bas à gauche. Pour la recharger, branche-la à une prise (cabine du vaisseau, ou la borne près de l'entrée de câble)."), UI.Orange);
                 Game.I.Notify((L.En ? $"The lander has restarted its propellant plant (Sabatier reactor): +{Game.ShipErgolsPerSol:0.#} kg per sol, even at night." : $"Le vaisseau a redémarré son usine d'ergols (réacteur Sabatier) : +{Game.ShipErgolsPerSol:0.#} kg par sol, même la nuit."), new Color(1f, 0.8f, 0.5f));
-                SuitOnlineAt = Time.time;
             }
             if (d.suitOnline) Game.I.AddErgols(Game.ShipErgolsPerSol / SolLength * dt);
 

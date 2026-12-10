@@ -82,7 +82,7 @@ namespace MarsBloom
             var ed = EventDirector.I;
             if (ed && ed.Storm > 0.3f && !inside && Tip("storm",
                 (L.En ? "Dust storm! Pebbles are hailing on your visor and your suit is wearing out fast. Take shelter in the lander and shut the hatch. I'll stay outside. No, kidding, I'm coming, I'm coming! Wait for me! Don't shut it without me!" : "Tempête de poussière ! Les cailloux grêlent sur ta visière et ta combinaison s'use à toute vitesse. Abrite-toi dans le vaisseau et ferme le sas. Moi, je reste dehors. Non, je rigole, j'arrive, j'arrive ! Attends-moi ! Ne ferme pas sans moi !"))) return;
-            if (!inside && GasCloud.FogAt(motor.transform.position, out _, out bool co) > 0.2f && Tip("gas",
+            if (!inside && GasCloud.FogAt(motor.transform.position, out _, out bool co) > 0.2f && Discoveries.Found("vacuum") && Tip("gas",      // (it speaks of the vacuum: once it is found)
                 co ? (L.En ? "Carbon monoxide! Odourless, invisible, and very good at its job. I respect that. From a distance. Your suit filters it, but it drinks its propellant. The vacuum swallows these clouds… and the UN pays for what it collects!" : "Monoxyde de carbone ! Inodore, invisible, et très doué pour son métier. Je respecte ça. De loin. Ta combinaison filtre, mais elle boit ses ergols. L'aspirateur avale ces nuages… et l'ONU paie pour ce qu'il récolte !")
                    : (L.En ? "A CO₂ cloud! Your suit is struggling. Suck it up: the UN buys the gas you collect. Yes, you earn a living by vacuuming air. Welcome to Mars, where even air is a career." : "Un nuage de CO₂ ! Ta combinaison peine. Aspire-le : l'ONU t'achète le gaz récolté. Oui, on gagne sa vie en aspirant de l'air. Bienvenue sur Mars, où même l'air est un métier."))) return;
             if (ed && ed.Daylight < 0.35f && D.suitOnline && Tip("night",
@@ -121,7 +121,7 @@ namespace MarsBloom
             if (g.Humidity >= 5f && Tip("humid",
                 (L.En ? "There's vapour in the air! Clouds soon… and one day, maybe, rain. I'm rusting just thinking about it." : "Il y a de la vapeur dans l'air ! Bientôt des nuages… et un jour, peut-être, de la pluie. Je rouille rien que d'y penser."))) return;
             if (g.TemperatureC >= -30f && Tip("warm",
-                (L.En ? "-30 °C on average! For Mars, that's practically the beach. I'll go get a parasol. I have no hands. Don't go out without your suit, though." : "-30 °C en moyenne ! Pour Mars, c'est presque la plage. Je vais me chercher un parasol. Je n'ai pas de mains. Ne sors pas sans ta combinaison quand même."))) return;
+                (L.En ? "-30 °C on average! The thicker air holds the heat: your suit burns less propellant in the cold now. For Mars, that's practically the beach. I'll go get a parasol. I have no hands." : "-30 °C en moyenne ! L'air plus épais garde la chaleur : ta combinaison brûle moins d'ergols contre le froid. Pour Mars, c'est presque la plage. Je vais me chercher un parasol. Je n'ai pas de mains."))) return;
             if (D.won && Tip("won", (L.En ? "Mars is breathable. I'm a robot, I have no tears. But if I had any…" : "Mars est respirable. Je suis un robot, je n'ai pas de larmes. Mais si j'en avais…"))) return;
 
             // ---- nothing happening: a joke or a bit of lore

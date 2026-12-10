@@ -103,15 +103,15 @@ def paint(img, pos, nrm, kind, seed):
     grey = img.mean(2, keepdims=True)
     if kind == "ice":
         # most of the rock under ice, thicker on the top faces; bare, dusty rock on the flanks and underneath
-        m = smoothstep(-0.35, 0.35, 0.55 * n_big + 0.2 * n_fine + 0.75 * up + 0.15)
+        m = smoothstep(-0.35, 0.35, 0.55 * n_big + 0.2 * n_fine + 0.75 * up + 0.3)
         m = np.clip(m - smoothstep(0.08, 0.25, -rel[..., 0]) * 0.3, 0, 1)[..., None]
-        rock = (img * 0.3 + grey * 0.7) * np.array([0.55, 0.55, 0.6], np.float32) * (1 + 0.6 * rel)
-        dust = smoothstep(-0.2, 0.9, -n_fine)[..., None] * 0.45               # dust trapped in the ice
-        col = np.array([0.80, 0.89, 0.97], np.float32) * (1 - dust) + np.array([0.52, 0.58, 0.66], np.float32) * dust
+        rock = (img * 0.3 + grey * 0.7) * np.array([0.56, 0.6, 0.7], np.float32) * (1 + 0.6 * rel)
+        dust = smoothstep(-0.2, 0.9, -n_fine)[..., None] * 0.3               # dust trapped in the ice
+        col = np.array([0.88, 0.94, 1.0], np.float32) * (1 - dust) + np.array([0.62, 0.71, 0.82], np.float32) * dust
         icec = col * (0.86 + 0.7 * np.clip(rel, -0.25, 0.25))
         out = rock * (1 - m) + icec * m
         crack = smoothstep(0.1, 0.3, -rel) * m                                 # the scan's cracks show blue
-        out = out * (1 - crack * 0.6) + np.array([0.30, 0.46, 0.62], np.float32) * crack * 0.6
+        out = out * (1 - crack * 0.6) + np.array([0.34, 0.54, 0.76], np.float32) * crack * 0.6
     else:
         m = smoothstep(-0.4, 0.35, 0.6 * n_big + 0.25 * n_fine + 0.55 * up + 0.05)
         m = np.clip(m - smoothstep(0.08, 0.25, -rel[..., 0]) * 0.35, 0, 1)[..., None]

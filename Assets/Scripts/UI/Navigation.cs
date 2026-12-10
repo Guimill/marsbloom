@@ -50,10 +50,17 @@ namespace MarsBloom
         {
             while (pool.Count <= i)
             {
-                var icon = UI.Label(strip, "", 20, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-                icon.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60f, 26f));
-                var dist = UI.Label(icon.transform, "", 12, Color.white, TextAnchor.MiddleCenter);
-                dist.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, -12f), new Vector2(90f, 16f));
+                // big, with a dark rim so they read on the bright sky and the dust (points of interest easy to spot)
+                var icon = UI.Label(strip, "", 26, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                icon.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60f, 30f));
+                var rim = icon.gameObject.AddComponent<Outline>();
+                rim.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                rim.effectDistance = new Vector2(1.5f, -1.5f);
+                var dist = UI.Label(icon.transform, "", 13, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                dist.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, -11f), new Vector2(90f, 16f));
+                var drim = dist.gameObject.AddComponent<Outline>();
+                drim.effectColor = new Color(0f, 0f, 0f, 0.8f);
+                drim.effectDistance = new Vector2(1f, -1f);
                 pool.Add((icon, dist));
             }
             return pool[i];
@@ -75,15 +82,22 @@ namespace MarsBloom
 
             int n = 0;
             Vector3 me = player.position;
-            void Add(Vector3 p, string icon, Color c, bool showDist)
+            // `pin`: kept at the bar's edge, pointing the way, when it is behind or to the side (the objective)
+            void Add(Vector3 p, string icon, Color c, bool showDist, bool pin = false)
             {
                 Vector3 to = p - me;
                 float ang = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
                 float d = Mathf.DeltaAngle(heading, ang);
-                if (Mathf.Abs(d) > Span) return;
+                bool off = Mathf.Abs(d) > Span;
+                if (off && !pin) return;
+                if (off) { icon = d < 0f ? "◀" + icon : icon + "▶"; d = Mathf.Sign(d) * (Span - 6f); }
                 var (it, dt) = Marker(n++);
                 it.enabled = dt.enabled = true;
                 it.text = icon; it.color = c;
+                // the one straight ahead swells a little, the objective breathes: the eye goes to them
+                float ahead = 1f - Mathf.InverseLerp(4f, 18f, Mathf.Abs(d));
+                float s = 1f + 0.25f * ahead + (pin ? 0.08f * Mathf.Sin(Time.unscaledTime * 4f) : 0f);
+                it.rectTransform.localScale = new Vector3(s, s, 1f);
                 float m = new Vector2(to.x, to.z).magnitude;
                 dt.text = showDist ? (m >= 1000f ? $"{m / 1000f:0.0} km" : $"{m:0} m") : "";
                 dt.color = new Color(c.r, c.g, c.b, 0.85f);
@@ -91,10 +105,10 @@ namespace MarsBloom
             }
 
             foreach (var p in Places.All)
-                if (p.Discovered) Add(p.pos, p.Icon, p.Color, p.kind == PlaceKind.Ship || Mathf.Abs(Mathf.DeltaAngle(heading, Mathf.Atan2(p.pos.x - me.x, p.pos.z - me.z) * Mathf.Rad2Deg)) < 20f);
+                if (p.Discovered) Add(p.pos, p.Icon, p.Color, true);
             if (EventDirector.I && EventDirector.I.Signal) Add(EventDirector.I.Signal.transform.position, "✦", UI.Gold, true);
             var target = Objectives.CurrentTarget;
-            if (target.HasValue) Add(target.Value, IsKnown(target.Value) ? "★" : "?", UI.Gold, true);
+            if (target.HasValue) Add(target.Value, IsKnown(target.Value) ? "★" : "?", UI.Gold, true, true);
             for (int i = n; i < pool.Count; i++) pool[i].icon.enabled = pool[i].dist.enabled = false;
         }
 

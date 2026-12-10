@@ -32,10 +32,16 @@ namespace MarsBloom
         string current;
         float shown, holdUntil;
 
-        public const float FuelCost = 1.5f;     // kg of H2 to get PIP rolling
-        public const float ReserveMax = 5f;     // kg of propellant he carries for the commander's emergencies
-        /// The propellant PIP carries for emergencies (kg).
+        public const float FuelCost = 1.5f;     // kg in the lander's reserves for his first fill-up (he takes up to ReserveMax)
+        public const float ReserveMax = 5f;     // kg of propellant his tank holds: his own running, and the commander's emergencies
+        /// What he burns rolling along (kg/s): far less than the suit (0.0042 kg/s at rest) - he has no one to keep
+        /// alive inside him. A third of it parked out there (standby), nothing in his bay or riding in the rover.
+        public const float BurnRate = 0.0003f;
+        /// The propellant PIP carries (kg): filled by cable from the lander's reserves, nothing to start with.
         public float Reserve => Mathf.Max(0f, Game.I.Data.pipErgols);
+        /// Filled up once, and now dry: he stops following and waits for a cable.
+        public bool Dry => Game.I.Data.roverFueled && Reserve <= 0.001f;
+        bool CanRefill => Game.I.Data.roverFueled && Reserve < ReserveMax - 0.05f;
         public bool IsDocked => mode == Mode.Docked;
         public bool Homing => homing;
         bool homing;
@@ -52,6 +58,12 @@ namespace MarsBloom
             {
                 var d = Game.I.Data;
                 if (filling) return L.T("PIP — le plein se fait…", "PIP — filling up…");
+                if (d.roverFueled && FuelNetwork.Carrying >= 0 && CanRefill)
+                    return L.T($"Brancher le câble sur PIP : le plein, jusqu'à {ReserveMax:0} kg  <size=16>(réserve {Reserve:0.0} kg · vaisseau {d.hydrogen:0.0} kg)</size>",
+                               $"Plug the cable into PIP: fill him up to {ReserveMax:0} kg  <size=16>(reserve {Reserve:0.0} kg · lander {d.hydrogen:0.0} kg)</size>");
+                if (Dry)
+                    return L.T("[E] Parler à PIP  ·  À SEC : branche-lui un câble de la prise d'ergols",
+                               "[E] Talk to PIP  ·  DRY: plug a cable from the propellant inlet into him");
                 if (d.roverFueled)
                 {
                     string state = mode == Mode.Docked ? L.T("en recharge dans son module", "recharging in his module")
@@ -74,7 +86,7 @@ namespace MarsBloom
         /// The cable in hand, before his first fill-up: [E] plugs it into him.
         public void CableKeys(List<(string key, string label)> k)
         {
-            if (!Game.I.Data.roverFueled && MissionOneDone && FuelNetwork.Carrying >= 0 && !filling)
+            if ((!Game.I.Data.roverFueled && MissionOneDone || CanRefill) && FuelNetwork.Carrying >= 0 && !filling)
                 k.Add(("E", L.T("brancher sur PIP", "plug into PIP")));
         }
 
@@ -85,8 +97,14 @@ namespace MarsBloom
         {
             var d = Game.I.Data;
             var step = Objectives.Current;
-            if (!d.roverFueled && MissionOneDone && FuelNetwork.Carrying >= 0) { PlugCable(); return; }
+            if ((!d.roverFueled && MissionOneDone || CanRefill) && FuelNetwork.Carrying >= 0) { PlugCable(); return; }
             if (filling) return;
+            if (Dry)
+            {
+                Say(L.T("Bip… à sec. Plus une goutte d'ergols. Prends un câble à la prise d'ergols, sur le flanc droit du vaisseau, et branche-le sur moi. Je ne bouge pas. Je ne peux pas.",
+                        "Beep… dry. Not a drop of propellant left. Take a cable from the propellant inlet, on the lander's right flank, and plug it into me. I'm not moving. I can't."));
+                return;
+            }
             if (!d.roverFueled && !MissionOneDone)
                 Say((L.En ? "Beep! My propellant batteries are flat. I'm staying here, motionless, magnificent. Bring back 15 L of water, from the blue-grey ice, and I'll be the best robot on the planet again. The only one, fine. But the best." : "Bip ! Mes batteries d'ergols sont à plat. Je reste ici, immobile, magnifique. Rapporte 15 L d'eau, de la glace bleu-gris, et je redeviens le meilleur robot de la planète. Le seul, d'accord. Mais le meilleur."));
             else if (!d.roverFueled)
@@ -126,6 +144,7 @@ namespace MarsBloom
         public void FollowMe()
         {
             var d = Game.I.Data;
+            if (Dry) { Say(L.T("J'aimerais bien. Mais je suis à sec : un câble d'ergols d'abord.", "I'd love to. But I'm dry: a propellant cable first.")); return; }
             d.pipStay = false;
             homing = false;
             mode = Mode.Following;
@@ -142,8 +161,8 @@ namespace MarsBloom
             float need = m.MaxFuel - m.Fuel;
             if (Reserve < 0.05f)
             {
-                Say(L.T("Je suis à sec, commandant. Mes réserves se remplissent au vaisseau, quand je suis branché à mon module. Ou quand on passe à côté. J'aspire discrètement.",
-                        "I'm dry, commander. My reserve refills at the lander, when I'm plugged into my module. Or when we walk past it. I sip discreetly."));
+                Say(L.T("Je suis à sec, commandant. Mon réservoir ne se remplit qu'au câble, depuis les réserves du vaisseau. Je ne suis pas une source, je suis un robot.",
+                        "I'm dry, commander. My tank only fills by cable, from the lander's reserves. I'm not a spring, I'm a robot."));
                 return;
             }
             if (need < 0.05f) { Say(L.T("Ta combinaison est pleine. Je garde mes ergols pour un vrai drame. J'adore les vrais drames.", "Your suit is full. I'm keeping my propellant for a real drama. I love a real drama.")); return; }
@@ -154,8 +173,11 @@ namespace MarsBloom
             Sfx.Play(Sfx.CablePlug, 0.6f, 0.1f);
             Sfx.Play(Sfx.Hiss, 0.4f, 0.1f);
             antennaPulse = 1.5f;
-            Say(L.T($"Tiens, {give:0.0} kg d'ergols, direct dans ta combinaison. Il m'en reste {Reserve:0.0}. Ne dis pas à l'ONU que je fais le plein des gens.",
-                    $"Here, {give:0.0} kg of propellant, straight into your suit. I've {Reserve:0.0} left. Don't tell the UN I refuel people."));
+            Say(Reserve > 0.001f
+                ? L.T($"Tiens, {give:0.0} kg d'ergols, direct dans ta combinaison. Il m'en reste {Reserve:0.0}. Ne dis pas à l'ONU que je fais le plein des gens.",
+                      $"Here, {give:0.0} kg of propellant, straight into your suit. I've {Reserve:0.0} left. Don't tell the UN I refuel people.")
+                : L.T($"Tiens, {give:0.0} kg : tout ce que j'avais. Me voilà à sec. Je rentre au vaisseau sur mes batteries… enfin, je rampe. Rebranche-moi un câble là-bas.",
+                      $"Here, {give:0.0} kg: everything I had. Now I'm dry. I'll head back to the lander on my batteries… well, crawl. Plug a cable into me there."));
         }
 
         /// "Tell me a joke".
@@ -226,7 +248,13 @@ namespace MarsBloom
         {
             var d = Game.I.Data;
             if (filling) return;
-            if (d.hydrogen < FuelCost)
+            if (d.roverFueled && d.hydrogen < 0.05f)
+            {
+                Say(L.T("Les réserves du vaisseau sont vides : rien à me donner. De la glace, la trémie, le bouton orange ERGOLS, et on en reparle.",
+                        "The lander's reserves are empty: nothing to give me. Ice, the hopper, the orange PROPELLANT button, and we'll talk again."));
+                return;
+            }
+            if (!d.roverFueled && d.hydrogen < FuelCost)
             {
                 Say(L.T($"Il me faut {FuelCost:0.0} kg d'ergols, les réserves en ont {d.hydrogen:0.0}. C'est mathématiquement insuffisant, et émotionnellement blessant. Bouton orange ERGOLS, à la station d'eau sur le flanc droit du vaisseau : 15 L d'eau suffisent !",
                         $"I need {FuelCost:0.0} kg of propellant, the reserves hold {d.hydrogen:0.0}. That's mathematically insufficient, and emotionally hurtful. Orange PROPELLANT button, at the water station on the lander's right flank: 15 L of water is enough!"));
@@ -251,7 +279,11 @@ namespace MarsBloom
             line.numCornerVertices = 2;
             line.useWorldSpace = true;
             Say(L.T("Branché ! Glou… glou… Ne me regarde pas boire, c'est gênant.", "Plugged in! Glug… glug… Don't watch me drink, it's awkward."));
-            const float Dur = 3.4f;
+            // he takes what his tank lacks, as much as the lander has
+            bool first = !d.roverFueled;
+            float before = Reserve;
+            float give = Mathf.Min(ReserveMax - before, d.hydrogen);
+            float Dur = 1.6f + 0.5f * give;
             float glug = 0f;
             for (float t = 0f; t < Dur; t += Time.deltaTime)
             {
@@ -261,7 +293,9 @@ namespace MarsBloom
                 if (glug <= 0f) { glug = 0.45f; Sfx.Play(Sfx.Pop, 0.3f, 0.3f); }
                 yield return null;
             }
-            d.hydrogen = Mathf.Max(0f, d.hydrogen - FuelCost);
+            give = Mathf.Max(0f, Mathf.Min(give, d.hydrogen));
+            d.hydrogen = Mathf.Max(0f, d.hydrogen - give);
+            d.pipErgols = before + give;
             d.roverFueled = true;
             Game.I.RaiseChanged();
             Game.I.Save();
@@ -270,13 +304,23 @@ namespace MarsBloom
             Destroy(plug);
             filling = false;
             antennaPulse = 2f;
+            if (!first)
+            {
+                // a refill: back on the road
+                Sfx.Play(Sfx.ChargeDone, 0.5f, 0f);
+                Say(L.T($"Glou-glou-bip ! +{give:0.0} kg. Réservoir : {Reserve:0.0} / {ReserveMax:0} kg. Je repars !",
+                        $"Glug-glug-beep! +{give:0.0} kg. Tank: {Reserve:0.0} / {ReserveMax:0} kg. I'm off again!"));
+                homing = false;
+                d.pipStay = false;
+                mode = Mode.Following;
+                yield break;
+            }
             Sfx.Play(Sfx.Fanfare, 0.45f, 0f);
             Juice.Shake(0.05f, 0.2f);
             Say((L.En ? "Glug-glug-beep! Tanks full! I feel INVINCIBLE. Don't check. I'm following you, commander! Not too fast. And not towards the scary places." : "Glou-glou-bip ! Réservoirs pleins ! Je me sens INVINCIBLE. Ne vérifie pas. Je te suis, commandant ! Pas trop vite. Et pas vers les endroits qui font peur."));
             Say((L.En ? "And my antenna is online: facing me, you can order equipment wherever you are. The UN always delivers. Sometimes even to the right place." : "Et mon antenne est en ligne : face à moi, tu peux commander du matériel où que tu sois. L'ONU livre toujours. Parfois même au bon endroit."));
-            d.pipErgols = ReserveMax;
-            Say(L.T($"Autre chose : l'ONU m'a livré avec {ReserveMax:0} kg d'ergols de secours. Si ta combinaison tousse, parle-moi : je te dépanne. Je peux aussi t'attendre quelque part, ou te raconter une blague. Surtout la blague.",
-                    $"One more thing: the UN shipped me with {ReserveMax:0} kg of emergency propellant. If your suit starts coughing, talk to me: I'll help you out. I can also wait for you somewhere, or tell you a joke. Mostly the joke."));
+            Say(L.T($"Autre chose : tu m'as donné {Reserve:0.0} kg, mon réservoir en prend {ReserveMax:0}. J'en brûle un peu en roulant, beaucoup moins que ta combinaison : je n'ai personne à faire respirer, moi. Si ta combinaison tousse, parle-moi : je te dépanne avec. Et quand je suis à sec, rebranche-moi un câble.",
+                    $"One more thing: you gave me {Reserve:0.0} kg, my tank takes {ReserveMax:0}. I burn a little rolling along, far less than your suit: I've no one to keep breathing. If your suit starts coughing, talk to me: I'll help you out with it. And when I'm dry, plug a cable into me again."));
             mode = Mode.Following;
         }
 
@@ -471,26 +515,29 @@ namespace MarsBloom
             if (index == 0)
             {
                 // the flag stands: now the real work starts
-                I.Say((L.En ? "Beep! Mars is officially a UN mission. The flag is standing: that's already better than the last three. Your equipment has arrived!" : "Bip ! Mars est officiellement une mission de l'ONU. Le drapeau tient debout : c'est déjà mieux que les trois précédents. Ton équipement est arrivé !"));
+                I.Say((L.En ? "Beep! Mars is officially a UN mission. The flag is standing: that's already better than the last three." : "Bip ! Mars est officiellement une mission de l'ONU. Le drapeau tient debout : c'est déjà mieux que les trois précédents."));
                 I.Say(L.T("Retiens bien une chose, commandant : ici, tout commence par la glace. La glace devient de l'eau, l'eau devient des ergols, et les ergols, c'est tout : ton air, les machines, et moi. Pas de glace, pas de rien.",
                           "Remember one thing, commander: here, everything starts with ice. Ice becomes water, water becomes propellant, and propellant is everything: your air, the machines, and me. No ice, no nothing."));
-                if (!Discoveries.Found("bubble"))
-                    I.Say(L.T("L'ONU a largué ton équipement en parachute autour de la base. Seule la pioche est restée dans ta combinaison. Le lanceur de bulles est tombé tout près : la boussole te montre sa caisse.",
-                              "The UN parachuted your equipment around the base. Only the pick stayed in your suit. The bubble launcher landed close by: the compass shows you its crate."));
+                // straight to the point: the suit is running on what it has, and the ice is where the rest comes from
+                I.Say(L.T("Ta combinaison n'a que quelques minutes d'ergols, et mes réservoirs sont vides. Seule la pioche est restée dans ta combinaison : prends-la (touche 2) et va piocher ces blocs de glace bleu-gris. La boussole t'en montre un.",
+                          "Your suit only has a few minutes of propellant, and my tanks are empty. Only the pick stayed in your suit: take it (key 2) and go and mine those blue-grey ice blocks. The compass shows you one."));
                 return;
             }
-            if (index == 5 && !Discoveries.Found("scanner"))
-                I.Say(L.T("Pour fouiller le sol, il faut le scanner de zone. Sa caisse est tombée un peu plus loin que les autres : la boussole te la montre.",
-                          "To dig the ground you need the area scanner. Its crate landed a bit further than the others: the compass shows you."));
             if (index == 1)
             {
-                // the water mission: what to do with the ice, step by step, and why
-                I.Say(L.T("Mission eau ! Pioche les blocs de glace bleu-gris : la glace fondue file directement dans la cuve de minage de ta combinaison. La jauge bleue sous ton viseur, c'est elle qui se remplit.",
-                          "Water mission! Mine the blue-grey ice blocks: the melted ice goes straight into your suit's mining tank. The blue gauge under your visor, that's it filling up."));
-                I.Say(L.T("Ensuite, vide ta cuve dans la trémie, sur le flanc droit du vaisseau : la station en fait des ERGOLS. De la glace dans une cuve, ce n'est pas des ergols. C'est un souvenir.",
-                          "Then empty your tank into the hopper, on the lander's right flank: the station turns it into PROPELLANT. Ice in a tank isn't propellant. It's a souvenir."));
+                // the ice is in the tank: where it goes now, and the button that makes it count
+                I.Say(L.T("Ta cuve est pleine de glace fondue ! Mais ce n'est pas encore des ergols, c'est des bagages. Rentre au vaisseau, flanc droit : approche-toi de la trémie, l'entonnoir à grille, elle vide ta cuve toute seule.",
+                          "Your tank is full of melted ice! But it isn't propellant yet, it's luggage. Back to the lander, right flank: walk up to the hopper, the funnel with a grille, it empties your tank by itself."));
+                I.Say(L.T("Puis appuie sur le gros bouton orange ERGOLS et regarde la jauge : l'eau devient des ergols. Je ne touche à rien. C'est ton moment. Et si ça explose, c'est aussi ton moment.",
+                          "Then press the big orange PROPELLANT button and watch the gauge: the water becomes propellant. I'm not touching anything. This is your moment. And if it explodes, that's your moment too."));
                 return;
             }
+            if (index == Objectives.BubbleStep - 1 && !Discoveries.Found("bubble"))
+                I.Say(L.T("Maintenant, on peut penser à Mars. L'ONU a largué ton équipement en parachute autour de la base : le lanceur de bulles est tombé tout près. La boussole te montre sa caisse.",
+                          "Now we can think about Mars. The UN parachuted your equipment around the base: the bubble launcher landed close by. The compass shows you its crate."));
+            if (index == Objectives.BubbleStep && !Discoveries.Found("scanner"))
+                I.Say(L.T("Pour fouiller le sol, il faut le scanner de zone. Sa caisse est tombée un peu plus loin que les autres : la boussole te la montre.",
+                          "To dig the ground you need the area scanner. Its crate landed a bit further than the others: the compass shows you."));
             if (index == 2 && !d.steamDelivered)
             {
                 I.StartCoroutine(I.SteamMission());
@@ -503,20 +550,25 @@ namespace MarsBloom
                           "The ice crater! Beep! All that water… Commander, I think we're onto something. The rest of the mission comes with the full game. I'll stay here. I'll guard the ice."));
                 return;
             }
+            if (index == Objectives.TutorialSteps - 1)
+            {
+                I.Say(L.T("Le cratère de glace ! Bip ! Commandant, la formation est finie : à partir de maintenant, Mars est à toi. L'ONU ne demande plus que des chiffres : de l'oxygène, de l'azote, de l'humidité. Le froid, lui, recule tout seul quand l'air s'épaissit.",
+                          "The ice crater! Beep! Commander, training is over: from now on, Mars is yours. The UN only asks for numbers now: oxygen, nitrogen, humidity. The cold backs off by itself as the air thickens."));
+                I.Say(L.T("Pour le reste… explore. Il paraît que cette planète cache des choses. L'ONU distribue des succès secrets à ceux qui les trouvent. Je ne sais pas lesquels. Vraiment. Bon, un peu.",
+                          "As for the rest… explore. They say this planet hides things. The UN hands out secret achievements to whoever finds them. I don't know which. Really. Well, a bit."));
+                return;
+            }
             var next = Objectives.Current;
             if (next != null) I.Say(string.Format(Cheers[Random.Range(0, Cheers.Length)], next.title));
         }
 
         IEnumerator SteamMission()
         {
-            Say(L.T("Excellent ! Pour cette fois, je vide ta cuve dans la trémie et je convertis l'eau en ergols… hydrogène et oxygène. Si ça explose, ce n'était pas moi. Ça n'a pas explosé ! Réservoirs remplis ! La prochaine fois, c'est toi : la trémie, puis le bouton orange ERGOLS.",
-                    "Excellent! Just this once, I empty your tank into the hopper and turn the water into propellant… hydrogen and oxygen. If it explodes, it wasn't me. It didn't explode! Tanks filled! Next time it's you: the hopper, then the orange PROPELLANT button."));
-            yield return new WaitForSeconds(2.5f);
-            Game.I.UnloadCarried();                        // PIP empties the commander's mining tank first
-            Game.I.Electrolyse(Mathf.Min(Game.I.Data.water, 15f));
-            Game.I.Data.hydrogen = Mathf.Max(Game.I.Data.hydrogen, 2.5f);
-            Game.I.RaiseChanged();
+            Say(L.T("Tes premiers ergols ! Glace, trémie, bouton : tu as tout compris. Hydrogène dans les réserves, oxygène dans l'air, et personne n'a explosé. Retiens ce trajet : c'est lui qui nous garde en vie, toi, moi et les machines.",
+                    "Your first propellant! Ice, hopper, button: you've got it. Hydrogen into the reserves, oxygen into the air, and nobody exploded. Remember that route: it's what keeps us alive, you, me and the machines."));
             yield return new WaitForSeconds(4f);
+            Game.I.Data.hydrogen = Mathf.Max(Game.I.Data.hydrogen, 2.5f);      // (the UN tops the reserve up for the delivery)
+            Game.I.RaiseChanged();
             Say((L.En ? "I've told the UN. The steam engine is on its way… look at the sky! And a little to the side, just in case." : "J'ai prévenu l'ONU. La machine à vapeur arrive… regarde le ciel ! Et un peu sur le côté, au cas où."));
             yield return new WaitForSeconds(3f);
             SteamDelivery.Launch();
@@ -524,7 +576,7 @@ namespace MarsBloom
 
         public void SteamLanded()
         {
-            Say((L.En ? "Delivery successful! It burns propellant to warm the air and release water vapour. Nobody got crushed. This time. Good thing I parked far away. I always park far away. That's my secret." : "Livraison réussie ! Elle brûle les ergols pour chauffer l'air et relâcher de la vapeur d'eau. Personne n'a été écrasé. Cette fois. J'ai bien fait de me garer loin. Je me gare toujours loin. C'est mon secret."));
+            Say((L.En ? "Delivery successful! It burns propellant to release water vapour into the air. Nobody got crushed. This time. Good thing I parked far away. I always park far away. That's my secret." : "Livraison réussie ! Elle brûle les ergols pour relâcher de la vapeur d'eau dans l'air. Personne n'a été écrasé. Cette fois. J'ai bien fait de me garer loin. Je me gare toujours loin. C'est mon secret."));
             if (!Game.I.Data.roverFueled)
                 Say(L.T($"Et si tu me branches un câble de la prise d'ergols, avec {FuelCost:0.0} kg en réserve, je pourrai enfin te suivre… et commander du matériel avec mon antenne ! Je promets de peu parler. Enfin, de moins parler. Enfin, de parler autant, mais plus loin derrière.",
                         $"And if you plug a cable from the propellant inlet into me, with {FuelCost:0.0} kg in reserve, I'll finally be able to follow you… and order equipment with my antenna! I promise to barely talk. Well, to talk less. Well, to talk as much, but further behind."));
@@ -539,8 +591,8 @@ namespace MarsBloom
             AnimateAntenna(dt);
             if (!player || UI.Title) return;
             if (Ride()) return;
-            RefillReserve(dt);
             if (Dock()) return;
+            Burn(dt);
             if (mode == Mode.Parked)
             {
                 if (homing) { DriveHome(dt); return; }
@@ -654,18 +706,30 @@ namespace MarsBloom
             return pos;
         }
 
-        /// His emergency reserve fills up from the base's propellant when he is in his module or near the lander
-        /// (slowly, and never the base's last kilo).
-        void RefillReserve(float dt)
+        /// He burns his own tank out there (no more free top-ups: only a cable from the lander's reserves fills it).
+        /// Dry, he stops following: far out he crawls back to the foot of the ramp on his batteries, and waits there.
+        void Burn(float dt)
         {
             var d = Game.I.Data;
-            if (!d.roverFueled || d.pipErgols >= ReserveMax || d.hydrogen <= 1f || !Ship.Root) return;
-            bool atBase = mode == Mode.Docked || Flat(transform.position - Ship.Root.position).magnitude < 20f;
-            if (!atBase) return;
-            float k = Mathf.Min(0.6f / 60f * dt, ReserveMax - Mathf.Max(0f, d.pipErgols), d.hydrogen - 1f);
-            if (k <= 0f) return;
-            d.pipErgols = Mathf.Max(0f, d.pipErgols) + k;
-            d.hydrogen -= k;
+            if (!d.roverFueled || filling || route != null || IntroSequence.Playing || UI.Cinematic) return;
+            if (Reserve > 0.001f)
+            {
+                float rate = mode == Mode.Following || homing ? BurnRate : mode == Mode.Parked ? BurnRate / 3f : 0f;
+                d.pipErgols = Mathf.Max(0f, Reserve - rate * dt);
+                if (Reserve > 0.001f) return;
+                d.pipErgols = 0f;
+                Sfx.Play(Sfx.Zap, 0.3f, 0.1f);
+                Say(L.T("Bip… bip… Réservoir à sec, commandant. Je rentre au vaisseau sur mes batteries, tout doucement. Branche-moi un câble de la prise d'ergols là-bas, et je repars.",
+                        "Beep… beep… Tank dry, commander. I'm heading back to the lander on my batteries, very slowly. Plug a cable from the propellant inlet into me there, and I'm off again."));
+                Game.I.RaiseChanged();
+            }
+            // dry: no more following; back home if he is not there already
+            if (mode == Mode.Following)
+            {
+                mode = Mode.Parked;
+                d.pipStay = false;
+                homing = Flat(transform.position - HomeSpot()).magnitude > 6f;
+            }
         }
 
         /// Told to stay far from the lander, and a whole sol has gone by: he goes home by himself (out of sight he
@@ -693,7 +757,7 @@ namespace MarsBloom
             Vector3 home = HomeSpot(), pos = transform.position;
             Vector3 to = Flat(home - pos);
             if (to.magnitude < 1.5f || Flat(player.position - pos).magnitude > 70f) { ArriveHome(home); return; }
-            Vector3 step = Steer(pos, to.normalized * Mathf.Min(to.magnitude, 3.5f * dt));
+            Vector3 step = Steer(pos, to.normalized * Mathf.Min(to.magnitude, (Dry ? 1.4f : 3.5f) * dt));     // dry: crawling on his batteries
             pos += step;
             if (step.sqrMagnitude > 0f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to.normalized), dt * 5f);
             Vector3 fromShip = Flat(pos - Ship.Root.position);
@@ -1311,7 +1375,7 @@ namespace MarsBloom
             d.steamDelivered = true;
             Machine.Spawn(rec, World.I.MachinesRoot);
             Destroy(visual);
-            Game.I.ShowBanner((L.En ? "STEAM ENGINE DELIVERED" : "MACHINE À VAPEUR LIVRÉE"), (L.En ? "It burns propellant (H₂) to warm the air and release water vapour." : "Elle brûle des ergols (H₂) pour réchauffer l'air et relâcher de la vapeur d'eau."), UI.Orange);
+            Game.I.ShowBanner((L.En ? "STEAM ENGINE DELIVERED" : "MACHINE À VAPEUR LIVRÉE"), (L.En ? "It burns propellant (H₂) to release water vapour into the air." : "Elle brûle des ergols (H₂) pour relâcher de la vapeur d'eau dans l'air."), UI.Orange);
             Sfx.Play(Sfx.Fanfare, 0.6f, 0f);
             Game.I.Save();
             if (Rover.I) Rover.I.SteamLanded();

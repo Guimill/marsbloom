@@ -5,8 +5,8 @@ using UnityEngine.UI;
 namespace MarsBloom
 {
     /// The HUD's event card, projected on the visor with the rest of the HUD: a success, a discovery, a night's
-    /// sleep... A picture of what it is about (the game's own 3D renders: the flag, the tool, the machine, the find)
-    /// behind scan lines in a frame of the event's colour, the event's tag, a title and a line under it, and a thin bar
+    /// sleep... A picture of what it is about (the game's own 3D renders: the flag, the tool, the machine, the find,
+    /// redrawn as a flat 1950s cartoon print by RetroPrint) in a frame of the event's colour, the event's tag, a title and a line under it, and a thin bar
     /// counting its time down. It fades in, stays a few seconds, fades out; the next one waits its turn.
     public class HudCard : MonoBehaviour
     {
@@ -58,12 +58,8 @@ namespace MarsBloom
             picEdge.effectDistance = new Vector2(2f, -2f);
             pic = UI.Rect("Pic", picBox).gameObject.AddComponent<RawImage>();
             pic.raycastTarget = false;
-            pic.rectTransform.Stretch(6f, 6f, 6f, 6f);
-            var scan = UI.Rect("Scan", picBox).gameObject.AddComponent<RawImage>();
-            scan.texture = ScanTexture();
-            scan.uvRect = new Rect(0f, 0f, 1f, 148f / 3f);
-            scan.raycastTarget = false;
-            scan.rectTransform.Stretch(6f, 6f, 6f, 6f);
+            pic.rectTransform.Stretch(4f, 4f, 4f, 4f);
+            // (no scan lines: the picture is a printed 1950s cartoon card, RetroPrint)
 
             // the words
             tagBar = UI.Panel(bg.transform, "TagBar", Color.white);
@@ -94,7 +90,7 @@ namespace MarsBloom
             if (!panel) Build();
             bool hasPic = c.pic;
             picBox.gameObject.SetActive(hasPic);
-            pic.texture = c.pic;
+            pic.texture = RetroPrint.Of(c.pic);
             float x = hasPic ? 180f : 26f, w = 660f - x - 22f;
             var edge = new Color(c.color.r, c.color.g, c.color.b, 0.8f);
             picEdge.effectColor = edge;
@@ -140,12 +136,13 @@ namespace MarsBloom
         {
             switch (index)
             {
-                case 0: return Thumbs.ForSlot(ToolBelt.FlagTool);
-                case 1: return Thumbs.ForSlot(ToolBelt.BubbleToy);
-                case 2: return Thumbs.ForSlot(ToolBelt.Mining);
+                case 0: return Thumbs.FlagPlanted(Suits.Worn) ?? Thumbs.ForSlot(ToolBelt.FlagTool);
+                case 1: return Thumbs.ForSlot(ToolBelt.Mining);
+                case 2: return Thumbs.Machine(GameDB.Item("fuel_tank"));
                 case 3: case 4: return Thumbs.Machine(GameDB.Item("steam"));
-                case 6: return Thumbs.ForSlot(ToolBelt.ScanTool);
-                case 8: return Thumbs.Machine(GameDB.Item("algae"));
+                case Objectives.BubbleStep: return Thumbs.ForSlot(ToolBelt.BubbleToy);
+                case Objectives.BubbleStep + 1: return Thumbs.ForSlot(ToolBelt.ScanTool);
+                case 9: return Thumbs.Machine(GameDB.Item("algae"));
                 default: return null;
             }
         }

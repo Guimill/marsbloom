@@ -347,7 +347,7 @@ namespace MarsBloom
             for (int s = 0; s < 2; s++)
             {
                 var cur = s == 0 ? Currency.Credits : Currency.Subsidies;
-                var items = GameDB.Items.FindAll(d => d.currency == cur && !d.hidden && d.kind != ItemKind.Placeable && d.modOf == null && d.upgradeOf == null && !IsFamily(d.id));
+                var items = GameDB.Items.FindAll(d => d.currency == cur && !d.hidden && d.kind != ItemKind.Placeable && d.modOf == null && d.upgradeOf == null && !IsFamily(d.id) && Discoveries.Known(d));
                 if (items.Count == 0) continue;
                 Color accent = s == 0 ? UI.Orange : UI.Blue;
                 var head = UI.Label(list, s == 0 ? (L.En ? $"MUSEUM · OTHER EQUIPMENT   <size=16><color=#ffffff70>{Game.I.Data.credits} available</color></size>" : $"MUSÉE · AUTRES ÉQUIPEMENTS   <size=16><color=#ffffff70>{Game.I.Data.credits} disponibles</color></size>")
@@ -365,7 +365,7 @@ namespace MarsBloom
             }
 
             // the machines one has installed: their output upgrades (UN grants)
-            var upg = GameDB.Items.FindAll(d => d.upgradeOf != null && !d.hidden && Game.I.Data.machines.Exists(m => m.id == d.upgradeOf));
+            var upg = GameDB.Items.FindAll(d => d.upgradeOf != null && !d.hidden && Discoveries.Known(d) && Game.I.Data.machines.Exists(m => m.id == d.upgradeOf));
             var uhead = UI.Label(list, L.T($"MACHINES · AMÉLIORATIONS ONU   <size=16><color=#ffffff70>+25 % de production par cran · {Game.I.Data.subsidies} subventions disponibles</color></size>",
                                            $"MACHINES · UN UPGRADES   <size=16><color=#ffffff70>+25 % output per rank · {Game.I.Data.subsidies} grants available</color></size>"), 20, UI.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             UI.Size(uhead, -1, 36);
@@ -518,9 +518,6 @@ namespace MarsBloom
                 model = l => l <= 0 ? "Baguette v1" : l == 1 ? (L.En ? "Double-barrelled pistol" : "Pistolet à deux coups") : l == 2 ? (L.En ? "4-barrel rotary gun" : "Mitrailleuse 4 canons") : l == 3 ? (L.En ? "6-barrel rotary gun" : "Mitrailleuse 6 canons")
                            : l == 4 ? (L.En ? "Reinforced 6-barrel rotary gun" : "Mitrailleuse 6 canons renforcée") : l == 5 ? (L.En ? "8-barrel rotary gun" : "Mitrailleuse 8 canons") : (L.En ? "Reinforced 8-barrel rotary gun" : "Mitrailleuse 8 canons renforcée"),
                 pic = l => Thumbs.Tool(ToolBelt.LauncherKey(l)) },
-            new Family { id = "laser", title = (L.En ? "Mining laser" : "Laser de minage"),
-                model = l => l <= 0 ? (L.En ? "Ice pick" : "Pic à glace") : ToolBelt.LaserNames[Mathf.Clamp(l, 1, 5)],
-                pic = l => Thumbs.Tool(l <= 0 ? "tool_icepick" : ToolBelt.LaserKey(l)) },
             new Family { id = "vacuum_up", title = (L.En ? "Atmospheric vacuum" : "Aspirateur atmosphérique"),
                 model = l => l <= 0 ? (L.En ? "Standard vacuum" : "Aspirateur de série") : (L.En ? $"Turbine {(l == 1 ? "I" : l == 2 ? "II" : "III")}" : $"Turbine {(l == 1 ? "I" : l == 2 ? "II" : "III")}"),
                 pic = l => Thumbs.Tool(ToolBelt.VacuumKey(l)) },
@@ -533,10 +530,10 @@ namespace MarsBloom
         void FamilyRow(Transform list, Family fam)
         {
             var def = GameDB.Item(fam.id);
-            if (def == null) return;
+            if (def == null || !Discoveries.Known(def)) return;      // a tool not found on Mars yet: not shown
             var g = Game.I;
             int lvl = g.Level(fam.id);
-            var mods = GameDB.Items.FindAll(d => d.modOf == fam.id && !d.hidden);
+            var mods = GameDB.Items.FindAll(d => d.modOf == fam.id && !d.hidden && Discoveries.Known(d));
             const float tierH = 236f, modH = 112f, gap = 10f;
             float avail = Mathf.Max(600f, ((RectTransform)content).rect.width - 24f);
             float colW = Mathf.Min(214f, (avail - gap * def.maxLevel) / (def.maxLevel + 1));      // every model fits the width

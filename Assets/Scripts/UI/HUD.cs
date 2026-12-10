@@ -67,6 +67,14 @@ namespace MarsBloom
         const int TankSegs = 20;
         float tankLast = -1f, tankShown, tankFillAt = -99f, tankDrainAt = -99f, tankGain, tankGainAt = -99f;
         static readonly Color IceBlue = new Color(0.55f, 0.88f, 1f);
+        // the propellant being made at the water station (same place, same build as the mining tank: water drains,
+        // propellant fills, segment by segment)
+        CanvasGroup ergGroup;
+        Outline ergEdge;
+        Text ergStatus, ergKg, ergWater, ergChain;
+        Image[] ergSegs;
+        float ergShown;
+        static readonly Color ErgOrange = new Color(1f, 0.62f, 0.15f);
         Transform feed;
         readonly List<(Text t, float time)> feedItems = new List<(Text, float)>();
         CanvasGroup bannerGroup;
@@ -300,6 +308,7 @@ namespace MarsBloom
 
             BuildSuitGauge();
             BuildMiningTank();
+            BuildErgolsGauge();
 
             hint = UI.Label(root, "", 16, UI.Dim, TextAnchor.LowerCenter);      // (the keys are listed in the pause menu)
             hint.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 2), new Vector2(1400, 22));
@@ -452,6 +461,8 @@ namespace MarsBloom
             bool filling = now - tankFillAt < 0.6f, draining = now - tankDrainAt < 0.6f, full = c > 0f && g.CarryRoom <= 0.01f;
             bool aiming = now - ToolBelt.AimIceAt < 0.3f;
             bool show = PlayerMotor.SuitOnline && (aiming || now - tankFillAt < 4f || now - tankDrainAt < 3f);
+            var ws = WaterStation.I;
+            if (ws && (ws.Busy || now - ws.DoneAt < 2.5f)) show = false;            // the propellant gauge has the spot
             tankShown = Mathf.MoveTowards(tankShown, show ? 1f : 0f, dt * (show ? 6f : 1.2f));
             tankGroup.alpha = tankShown;
             if (tankShown <= 0f) return;
@@ -497,6 +508,90 @@ namespace MarsBloom
                 : full ? UI.Col(L.T("vide-la à la trémie du vaisseau", "empty it at the lander's hopper"), orange)
                 : L.T("<color=#ffffffaa>la glace fondue remplit ta cuve</color>", "<color=#ffffffaa>the melted ice fills your tank</color>"));
             tankChain.text = sb.ToString();
+        }
+
+        /// Under the crosshair while the water station works: the batch's water draining on the left, the propellant
+        /// filling on the right, in segments like the mining tank, and the chain EAU > ELECTROLYSE > ERGOLS with
+        /// what it is for. It stays a moment after, showing what was made, then fades.
+        void BuildErgolsGauge()
+        {
+            var bg = UI.Panel(root, "ErgolsGauge", new Color(0.08f, 0.05f, 0.02f, 0.78f));
+            bg.sprite = null;
+            bg.raycastTarget = false;
+            bg.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, -150f), new Vector2(440f, 108f));
+            ergEdge = bg.gameObject.AddComponent<Outline>();
+            ergEdge.effectColor = new Color(ErgOrange.r, ErgOrange.g, ErgOrange.b, 0.5f);
+            ergEdge.effectDistance = new Vector2(1f, -1f);
+            Codex.Brackets(bg.transform, 14f);
+            ergGroup = bg.gameObject.AddComponent<CanvasGroup>();
+            ergGroup.alpha = 0f;
+            ergGroup.blocksRaycasts = false;
+            ergGroup.interactable = false;
+            var t = bg.transform;
+            var head = UI.Label(t, L.T("FABRICATION D'ERGOLS", "MAKING PROPELLANT"), 13, ErgOrange, TextAnchor.UpperLeft, FontStyle.Bold);
+            head.font = Codex.Mono;
+            head.rectTransform.Place(new Vector2(0f, 1f), new Vector2(14f, -8f), new Vector2(240f, 18f));
+            ergStatus = UI.Label(t, "", 13, UI.Text, TextAnchor.UpperRight, FontStyle.Bold);
+            ergStatus.font = Codex.Mono;
+            ergStatus.rectTransform.Place(new Vector2(1f, 1f), new Vector2(-14f, -8f), new Vector2(180f, 18f));
+            ergKg = UI.Label(t, "", 32, ErgOrange, TextAnchor.UpperLeft, FontStyle.Bold);
+            ergKg.rectTransform.Place(new Vector2(0f, 1f), new Vector2(12f, -26f), new Vector2(140f, 42f));
+            ergWater = UI.Label(t, "", 14, IceBlue, TextAnchor.UpperLeft, FontStyle.Bold);
+            ergWater.font = Codex.Mono;
+            ergWater.rectTransform.Place(new Vector2(0f, 1f), new Vector2(15f, -70f), new Vector2(136f, 18f));
+            var bar = UI.Rect("Segments", t);
+            bar.Place(new Vector2(0f, 1f), new Vector2(152f, -32f), new Vector2(274f, 26f));
+            ergSegs = new Image[TankSegs];
+            for (int i = 0; i < TankSegs; i++)
+            {
+                var s = UI.Panel(bar, "Seg", Color.white);
+                s.sprite = null;
+                s.raycastTarget = false;
+                s.rectTransform.Place(new Vector2(0f, 1f), new Vector2(i * 13.7f, 0f), new Vector2(10.5f, 26f));
+                ergSegs[i] = s;
+            }
+            ergChain = UI.Label(t, "", 13, UI.Text, TextAnchor.UpperLeft);
+            ergChain.rectTransform.Place(new Vector2(0f, 1f), new Vector2(152f, -62f), new Vector2(278f, 40f));
+        }
+
+        void UpdateErgolsGauge()
+        {
+            var ws = WaterStation.I;
+            float now = Time.time;
+            bool show = ws && ws.BusyErgols && PlayerMotor.SuitOnline && (ws.Busy || now - ws.DoneAt < 2.5f);
+            ergShown = Mathf.MoveTowards(ergShown, show ? 1f : 0f, Time.deltaTime * (show ? 6f : 1.5f));
+            ergGroup.alpha = ergShown;
+            if (ergShown <= 0f || !ws) return;
+            bool busy = ws.Busy, blink = Mathf.Repeat(now, 0.5f) < 0.3f;
+            float k = busy ? ws.BatchProgress : 1f;
+            // the segments: propellant (orange) climbing from the left, the water still to turn (blue) on the right
+            int lit = Mathf.FloorToInt(k * TankSegs + 0.0001f);
+            for (int i = 0; i < TankSegs; i++)
+            {
+                Color col = i < lit ? ErgOrange : new Color(IceBlue.r, IceBlue.g, IceBlue.b, 0.35f);
+                if (busy && i == lit) col = blink ? Color.white : ErgOrange;                       // the segment being made
+                if (!busy) col = blink && now - ws.DoneAt < 1.2f ? Color.white : ErgOrange;         // done: a flash
+                ergSegs[i].color = col;
+            }
+            ergEdge.effectColor = new Color(ErgOrange.r, ErgOrange.g, ErgOrange.b, busy ? (blink ? 0.9f : 0.5f) : 0.6f);
+            ergKg.text = $"+{ws.BatchMade:0.00}<size=15><color=#ffffff88> kg</color></size>";
+            float water = ws.BatchWater * (1f - k);
+            ergWater.text = busy ? L.T($"eau  {water:0} L  ▼", $"water  {water:0} L  ▼") : L.T("eau  0 L", "water  0 L");
+            ergStatus.text = busy ? UI.Col(L.T($"ÉLECTROLYSE  {k * 100f:0} %", $"ELECTROLYSIS  {k * 100f:0} %"), ErgOrange)
+                                  : UI.Col(L.T("TERMINÉ !", "DONE!"), new Color(0.6f, 1f, 0.6f));
+            int stage = busy ? 1 : 2;
+            string[] links = { L.T("EAU", "WATER"), L.T("ÉLECTROLYSE", "ELECTROLYSIS"), L.T("ERGOLS", "PROPELLANT") };
+            var sb = textSb.Clear();
+            for (int i = 0; i < links.Length; i++)
+            {
+                if (i > 0) sb.Append("<color=#ffffff55>  ›  </color>");
+                if (i == stage) sb.Append("<b>").Append(UI.Col(links[i], ErgOrange)).Append("</b>");
+                else sb.Append("<color=#ffffff77>").Append(links[i]).Append("</color>");
+            }
+            sb.Append('\n').Append(busy ? L.T("<color=#ffffffaa>l'hydrogène part au vaisseau, l'oxygène dans l'air</color>",
+                                               "<color=#ffffffaa>hydrogen to the lander, oxygen into the air</color>")
+                                         : UI.Col(L.T("ton air et le carburant des machines", "your air and the machines' fuel"), new Color(1f, 0.85f, 0.6f)));
+            ergChain.text = sb.ToString();
         }
 
         /// In a narrow window (4:3, portrait) the tool cards reach the suit gauge: the gauge (and the scanner
@@ -570,7 +665,7 @@ namespace MarsBloom
             suitHead.text = booting || motor.AtBase ? (L.En ? "PROPELLANT · LIFE SUPPORT" : "ERGOLS · SURVIE")
                 : UI.Col((L.En ? $"USE ×{motor.Drain:0.0}" : $"CONSO ×{motor.Drain:0.0}"), motor.Drain > 4f ? (blink ? red : new Color(1f, 0.6f, 0.5f)) : motor.Drain > 1.5f ? amber : UI.Text);
             // second line: what multiplies the consumption right now (or the base's reserve when nothing does)
-            suitLine.text = (L.En ? $"{motor.Fuel:0.00} / {motor.MaxFuel:0.0} KG   <color=#ffffff80>LANDER {d.hydrogen:0.0}</color>\n" : $"{motor.Fuel:0.00} / {motor.MaxFuel:0.0} KG   <color=#ffffff80>VAISSEAU {d.hydrogen:0.0}</color>\n") +
+            suitLine.text = (L.En ? $"{motor.Fuel:0.00} / {motor.MaxFuel:0.0} KG   <color=#ffffff80>LANDER {d.hydrogen:0.0}/{Game.I.ErgolCapacity:0}</color>\n" : $"{motor.Fuel:0.00} / {motor.MaxFuel:0.0} KG   <color=#ffffff80>VAISSEAU {d.hydrogen:0.0}/{Game.I.ErgolCapacity:0}</color>\n") +
                 (hz != "" ? UI.Col(hz, new Color(1f, 0.65f, 0.45f)) : $"<color=#ffffff80>AIR {motor.AirC:0} °C</color>");
         }
 
@@ -637,7 +732,7 @@ namespace MarsBloom
             tempText.text = UI.Col($"{temp:0} °C", temp >= 0f ? UI.Green : temp > -30f ? UI.Gold : UI.Blue) + (L.En ? $" <size=13><color=#ffffff70>avg. {g.TemperatureC:0}</color></size>" : $" <size=13><color=#ffffff70>moy. {g.TemperatureC:0}</color></size>") +
                 (L.En ? $"   <color=#ffffff88>·</color>   humidity {g.Humidity:0.0} %   <color=#ffffff88>·</color>   {g.PressureKPa:0.00} kPa" : $"   <color=#ffffff88>·</color>   humidité {g.Humidity:0.0} %   <color=#ffffff88>·</color>   {g.PressureKPa:0.00} kPa");
             bool full = g.CarryRoom <= 0.01f;
-            resourcesText.text = (L.En ? $"{UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))} of water   ·   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))} of propellant" : $"{UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))} d'eau   ·   {UI.Col(d.hydrogen.ToString("0.0") + " kg", new Color(1f, 0.8f, 0.5f))} d'ergols")
+            resourcesText.text = (L.En ? $"{UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))} of water   ·   {UI.Col(d.hydrogen.ToString("0.0") + " / " + g.ErgolCapacity.ToString("0") + " kg", g.ErgolsFull ? UI.Orange : new Color(1f, 0.8f, 0.5f))} of propellant" : $"{UI.Col(d.water.ToString("0") + " L", new Color(0.55f, 0.85f, 1f))} d'eau   ·   {UI.Col(d.hydrogen.ToString("0.0") + " / " + g.ErgolCapacity.ToString("0") + " kg", g.ErgolsFull ? UI.Orange : new Color(1f, 0.8f, 0.5f))} d'ergols")
                 + (L.En ? $"   ·   tank {UI.Col($"{d.carried:0} / {g.CarryCapacity:0} L", full ? UI.Orange : new Color(0.55f, 0.85f, 1f))}" : $"   ·   cuve {UI.Col($"{d.carried:0} / {g.CarryCapacity:0} L", full ? UI.Orange : new Color(0.55f, 0.85f, 1f))}");
             indexText.text = $"{g.TerraformIndex * 100f:0.0} %";
 
@@ -661,6 +756,9 @@ namespace MarsBloom
                 }
                 else csb.Append($"<color=#ffffff66>   {i + 1}. {st.title}</color>\n");
             }
+            if (cur >= Objectives.TutorialSteps)
+                csb.Append(L.T($"<size=13><color=#c9a6ff>Succès : {Achievements.Unlocked} / {Achievements.All.Count} — carnet [Tab]</color></size>\n",
+                               $"<size=13><color=#c9a6ff>Achievements: {Achievements.Unlocked} / {Achievements.All.Count} — logbook [Tab]</color></size>\n"));
             if (d.contracts.Count > 0) csb.Append((L.En ? $"<size=13><color=#7fc8ff>UN contracts: {d.contracts.Count} in progress — logbook [J]</color></size>" : $"<size=13><color=#7fc8ff>Contrats ONU : {d.contracts.Count} en cours — carnet [J]</color></size>"));
             contractsText.text = csb.ToString();
             // quest news: the panel's first line for a few seconds, blinking briefly
@@ -746,6 +844,7 @@ namespace MarsBloom
             if (!motorCached) motorCached = belt.GetComponent<PlayerMotor>();
             UpdateSuitGauge(motorCached);
             UpdateMiningTank(g, d);
+            UpdateErgolsGauge();
 
             countdown.text = NukeSequence.Running && NukeSequence.Countdown > 0f ? $"IMPACT  {NukeSequence.Countdown:0.0}" : "";
 

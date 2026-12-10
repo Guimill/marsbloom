@@ -17,6 +17,7 @@ namespace MarsBloom
         CharacterController cc;
         float pitch, yaw;
         Vector3 vel;
+        Vector3 shove;        // a blow from outside (the dust storm's gusts): carries the commander off, fades out
         float airTime;
         ParticleSystem jetFx, jetFlame;
         AudioSource jetLoop;
@@ -41,8 +42,8 @@ namespace MarsBloom
         public bool Refuelling { get; private set; }
         bool wasRefuelling;
         float alarmTimer;
-        /// Life support running on ergols (from the first ergols made).
-        public static bool SuitOnline => Game.I && Game.I.Data.suitOnline;
+        /// Life support running on ergols (from the landing on; old saves: from the first ergols made).
+        public static bool SuitOnline => Game.I && (Game.I.Data.suitLive || Game.I.Data.suitOnline);
         /// Near / inside the lander: the suit is fed by the ship.
         public bool AtBase { get; private set; }
         /// Emergency oxygen left (s), counting down while the tank is empty away from the base.
@@ -210,6 +211,12 @@ namespace MarsBloom
             if (kg > 0f) Fuel = Mathf.Min(MaxFuel, Fuel + kg);
         }
 
+        /// A full suit tank (life support coming online at the landing).
+        /// A blow that carries the commander along (horizontal, m/s), dying down in a second or two.
+        public void Shove(Vector3 v) { v.y = 0f; if (!Vehicle) shove = v; }
+
+        public void FillSuit() { Fuel = MaxFuel; Reserve = ReserveTime; }
+
         /// The new commander, at the lander: full suit, no emergency.
         public void Revive()
         {
@@ -221,6 +228,9 @@ namespace MarsBloom
         }
         bool jumped;          // a jump was made since the feet left the ground (no second coyote jump)
         public const float StartLeash = 50f;   // how far from the lander before the first ergols are made
+        /// The start's 50 m perimeter is lifted (2026-12-06): the commander may roam from the landing, the suit's
+        /// survival bar being the limit. Set true to bring the perimeter back.
+        public const bool StartLeashOn = false;
         float leashWarn;
 
         void Start()
@@ -390,10 +400,13 @@ namespace MarsBloom
             em.rateOverTime = Jetting ? 90f : 0f;
             JetJuice(dt, grounded);
 
-            vel.x = hv.x;
-            vel.z = hv.z;
+            // knocked by a gust: the legs hardly answer until the shove has died down
+            float footing = 1f - 0.75f * Mathf.InverseLerp(1f, 6f, shove.magnitude);
+            vel.x = hv.x * footing;
+            vel.z = hv.z * footing;
             Vector3 wind = EventDirector.I && !(ShipInterior.I && ShipInterior.I.Inside) ? EventDirector.I.StormWind * (grounded ? 0.25f : 0.5f) : Vector3.zero;
-            if (!Vehicle) cc.Move((vel + wind) * dt);
+            if (!Vehicle) cc.Move((vel + wind + shove) * dt);
+            shove = Vector3.MoveTowards(shove, Vector3.zero, 9f * dt);
 
             // stick to the ground when walking down a slope (instead of hopping off it every few frames)
             if (!Vehicle && (grounded || coyote) && !jumpNow && !Jetting && !cc.isGrounded && vel.y <= 0f)
@@ -411,7 +424,7 @@ namespace MarsBloom
             // the start: until the first ergols are made (ice -> ergols), the suit runs on its factory charge and
             // the commander may not go farther than 50 m from the lander
             leashWarn -= dt;
-            if (!Vehicle && !SuitOnline && World.I && !IntroSequence.Playing && !UI.Cinematic && !(ShipInterior.I && ShipInterior.I.Inside))
+            if (StartLeashOn && !Vehicle && !Game.I.Data.suitOnline && World.I && !IntroSequence.Playing && !UI.Cinematic && !(ShipInterior.I && ShipInterior.I.Inside))
             {
                 Vector3 c = World.I.Builder.ShipPos, d = transform.position - c;
                 d.y = 0f;

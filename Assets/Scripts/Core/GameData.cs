@@ -135,14 +135,14 @@ namespace MarsBloom
                 basePrice = 300, priceGrowth = 1.3f, effect = MachineEffect.AddN2, rate = 0.025f, fuel = 0.002f, color = new Color(1f, 0.5f, 0.3f),
                 desc = (L.En ? "Heats regolith to 600 °C: its nitrates break down and release nitrogen. Burns a little propellant." : "Chauffe le régolithe à 600 °C : ses nitrates se décomposent et libèrent de l'azote. Brûle un peu d'ergols."),
                 requirementText = (L.En ? "3 treasures discovered" : "3 trésors découverts"), requirement = g => g.DiscoveredCount >= 3 },
-            new ItemDef { id = "laser", name = (L.En ? "Mining laser" : "Laser de minage"), kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
+            new ItemDef { id = "laser", name = (L.En ? "Mining laser" : "Laser de minage"), kind = ItemKind.ToolUpgrade, currency = Currency.Credits, hidden = !ToolBelt.LaserEnabled,
                 basePrice = 350, priceGrowth = 2.6f, maxLevel = 5, color = new Color(1f, 0.3f, 0.3f),
                 desc = (L.En ? "Replaces the ice pick: melts ice from a distance, much faster. Five models, each bigger, stronger and longer-ranged: Mk I cutter (red), Mk II drill, Mk III melter, Mk IV thermal lance, Mk V plasma lance (blue-white). Both lances also melt the ice around the spot they hit: ideal at the ice crater." : "Remplace le pic à glace : fait fondre la glace à distance, bien plus vite. Cinq modèles, chacun plus gros, plus puissant et de plus longue portée : Mk I découpeur (rouge), Mk II foreuse, Mk III fondeuse, Mk IV lance thermique, Mk V lance à plasma (bleu-blanc). Les deux lances font aussi fondre la glace autour du point visé : idéal au cratère de glace."),
                 requirementText = "N₂ ≥ 3 %", requirement = g => g.Pct(g.Data.n2) >= 3f },
             Mod("laser", "mod_laser_power", (L.En ? "Laser · power" : "Laser · puissance"), new Color(1f, 0.3f, 0.3f),
-                (L.En ? "+12 % ice melted per second per step." : "+12 % de glace fondue par seconde par cran."), g => g.Level("laser") > 0),
+                (L.En ? "+12 % ice melted per second per step." : "+12 % de glace fondue par seconde par cran."), g => ToolBelt.LaserLevel > 0, !ToolBelt.LaserEnabled),
             Mod("laser", "mod_laser_reach", (L.En ? "Laser · reach" : "Laser · portée"), new Color(1f, 0.3f, 0.3f),
-                (L.En ? "+10 % reach per step." : "+10 % de portée par cran."), g => g.Level("laser") > 0),
+                (L.En ? "+10 % reach per step." : "+10 % de portée par cran."), g => ToolBelt.LaserLevel > 0, !ToolBelt.LaserEnabled),
             new ItemDef { id = "vacuum_up", name = (L.En ? "Vacuum turbine" : "Turbine d'aspirateur"), kind = ItemKind.ToolUpgrade, currency = Currency.Credits,
                 basePrice = 200, priceGrowth = 2.8f, maxLevel = 3, color = new Color(0.7f, 0.8f, 0.7f),
                 desc = (L.En ? "A stronger, longer-reaching atmospheric vacuum against CO / CO₂ clouds." : "Aspirateur atmosphérique plus puissant et à plus longue portée contre les nuages de CO / CO₂.") },
@@ -213,11 +213,11 @@ namespace MarsBloom
                 requirementText = (L.En ? "Rover delivered" : "Rover livré"), requirement = g => g.Data.rover.has },
 
             // ---------------- ONU : terraformation lourde
-            new ItemDef { id = "ghg_factory", name = (L.En ? "Greenhouse gas factory" : "Usine de gaz à effet de serre"), kind = ItemKind.Placeable, currency = Currency.Subsidies,
-                basePrice = 400, priceGrowth = 1.3f, effect = MachineEffect.AddHeat, rate = 0.015f, fuel = 0.004f, color = new Color(1f, 0.45f, 0.75f),
-                desc = (L.En ? "Synthesises super-warming fluorinated gases. Slowly warms the planet." : "Synthétise des gaz fluorés super-réchauffants. Réchauffe lentement la planète."),
+            new ItemDef { id = "ghg_factory", name = (L.En ? "Atmospheric gas works" : "Usine à gaz atmosphérique"), kind = ItemKind.Placeable, currency = Currency.Subsidies,
+                basePrice = 400, priceGrowth = 1.3f, effect = MachineEffect.AddN2, rate = 0.04f, fuel = 0.004f, color = new Color(1f, 0.45f, 0.75f),
+                desc = (L.En ? "Cracks the regolith's nitrates and oxides in its furnaces: releases N₂ and O₂ into the air. Burns propellant." : "Craque les nitrates et les oxydes du régolithe dans ses fours : relâche du N₂ et de l'O₂ dans l'air. Brûle des ergols."),
                 requirementText = "N₂ ≥ 4 %", requirement = g => g.Pct(g.Data.n2) >= 4f },
-            new ItemDef { id = "mirror", name = (L.En ? "Orbital mirror relay" : "Relais du miroir orbital"), kind = ItemKind.Placeable, fuel = 0.002f, currency = Currency.Subsidies,
+            new ItemDef { id = "mirror", name = (L.En ? "Orbital mirror relay" : "Relais du miroir orbital"), kind = ItemKind.Placeable, fuel = 0.002f, currency = Currency.Subsidies, hidden = true,   // only warmed: no longer sold (the ones already built stay)
                 basePrice = 1500, priceGrowth = 1.5f, maxLevel = 3, effect = MachineEffect.AddHeat, rate = 0.03f, color = new Color(1f, 0.85f, 0.4f),
                 desc = (L.En ? "A 50 km mirror in orbit focuses sunlight on this station." : "Un miroir de 50 km en orbite concentre la lumière du Soleil sur cette station."),
                 requirementText = (L.En ? "1 gas factory installed" : "1 usine à gaz installée"), requirement = g => g.Level("ghg_factory") > 0 },
@@ -230,8 +230,8 @@ namespace MarsBloom
                 desc = (L.En ? "A giant v1 bubble launcher planted facing the wind: the wind blows gigantic O₂ and N₂ bubbles in its ring, which drift and burst. No cable, no propellant." : "Un lanceur de bulles v1 géant planté face au vent : le vent gonfle dans son anneau des bulles gigantesques d'O₂ et de N₂, qui dérivent puis éclatent. Ni câble, ni ergols."),
                 requirementText = "O₂ ≥ 2 %", requirement = g => g.Pct(g.Data.o2) >= 2f },
             new ItemDef { id = "steam", name = (L.En ? "UN steam engine" : "Machine à vapeur de l'ONU"), kind = ItemKind.Placeable, currency = Currency.Subsidies, hidden = true,
-                effect = MachineEffect.AddHeat, rate = 0.004f, fuel = 0.003f, color = new Color(1f, 0.55f, 0.2f),
-                desc = (L.En ? "Delivered by the UN after the first mission. Burns propellant to warm the air; its soapy-water boiler blows bubbles of steam." : "Livrée par l'ONU après la première mission. Brûle des ergols pour chauffer l'air ; sa chaudière à l'eau savonneuse souffle des bulles de vapeur.") },
+                effect = MachineEffect.None, rate = 0.02f, fuel = 0.003f, color = new Color(1f, 0.55f, 0.2f),     // rate: Pa/s of water vapour (Machine)
+                desc = (L.En ? "Delivered by the UN after the first mission. Burns propellant in its boiler; its soapy water blows bubbles of steam into the air (humidity)." : "Livrée par l'ONU après la première mission. Brûle des ergols dans sa chaudière ; son eau savonneuse souffle des bulles de vapeur dans l'air (humidité).") },
             new ItemDef { id = "sprout", name = (L.En ? "Sprout" : "Pousse"), kind = ItemKind.Placeable, currency = Currency.Subsidies, hidden = true,
                 effect = MachineEffect.ConvertCO2toO2, rate = 0.0005f, color = new Color(0.5f, 1f, 0.4f), desc = (L.En ? "Planted with the seed gun: a GMO bubble plant, one of fifteen species." : "Plantée au canon à graines : une plante à bulles OGM, l'une des quinze espèces.") },
             new ItemDef { id = "converter", name = (L.En ? "CO₂/O₂ converter" : "Convertisseur CO₂/O₂"), kind = ItemKind.Placeable, currency = Currency.Subsidies,
@@ -263,7 +263,7 @@ namespace MarsBloom
                 desc = (L.En ? "A reel mast: one cable comes in, others leave it for up to 32 m. To carry propellant where there is no machine." : "Mât à enrouleur : un câble y arrive, d'autres en repartent jusqu'à 32 m plus loin. Pour porter les ergols là où il n'y a pas de machine.") },
             new ItemDef { id = "fuel_tank", name = (L.En ? "Propellant tank" : "Réservoir d'ergols"), kind = ItemKind.Placeable, currency = Currency.Subsidies, network = true,
                 basePrice = 80, priceGrowth = 1.25f, color = new Color(1f, 0.78f, 0.45f),
-                desc = (L.En ? "A cryogenic sphere hooked to the network: empty your mining tank here without going back to the lander (put it near the ice crater). Also relays cables." : "Sphère cryogénique raccordée au réseau : vide ici ta cuve de minage sans rentrer au vaisseau (pose-la près du cratère de glace). Relaie aussi les câbles.") },
+                desc = (L.En ? "A cryogenic sphere: +40 kg of propellant storage for the base (the lander alone holds 15 kg). Empty your mining tank here without going back to the lander. Also relays cables." : "Sphère cryogénique : +40 kg de stockage d'ergols pour la base (le vaisseau seul en garde 15 kg). Vide ici ta cuve de minage sans rentrer au vaisseau. Relaie aussi les câbles.") },
             new ItemDef { id = "fuel_station", name = (L.En ? "Charging station" : "Station de recharge"), kind = ItemKind.Placeable, currency = Currency.Subsidies, network = true,
                 basePrice = 60, priceGrowth = 1.2f, color = new Color(0.45f, 0.95f, 0.85f),
                 desc = (L.En ? "A post hooked to the network: step on its platform and your suit refuels with propellant, far from the lander. Also relays cables." : "Borne raccordée au réseau : monte sur sa plateforme et ta combinaison fait le plein d'ergols, loin du vaisseau. Relaie aussi les câbles.") },
@@ -278,11 +278,11 @@ namespace MarsBloom
                 requirementText = "N₂ ≥ 25 %", requirement = g => g.Pct(g.Data.n2) >= 25f },
             new ItemDef { id = "nuke_north", name = (L.En ? "Thermonuclear warhead — North Pole" : "Ogive thermonucléaire — Pôle Nord"), kind = ItemKind.Nuke, currency = Currency.Subsidies,
                 basePrice = 1800, maxLevel = 1, color = new Color(1f, 0.35f, 0.2f),
-                desc = (L.En ? "Vaporises the polar cap: water vapour, CO₂ and greenhouse effect. +18 °C." : "Vaporise la calotte polaire : vapeur d'eau, CO₂ et effet de serre. +18 °C."),
+                desc = (L.En ? "Vaporises the polar cap: the blast cracks its ice and buried nitrates into water vapour, O₂ (+90 Pa) and N₂ (+180 Pa)." : "Vaporise la calotte polaire : l'explosion craque sa glace et ses nitrates enfouis en vapeur d'eau, O₂ (+90 Pa) et N₂ (+180 Pa)."),
                 requirementText = (L.En ? "O₂ ≥ 5 % and N₂ ≥ 20 %" : "O₂ ≥ 5 % et N₂ ≥ 20 %"), requirement = g => g.Pct(g.Data.o2) >= 5f && g.Pct(g.Data.n2) >= 20f },
             new ItemDef { id = "nuke_south", name = (L.En ? "Thermonuclear warhead — South Pole" : "Ogive thermonucléaire — Pôle Sud"), kind = ItemKind.Nuke, currency = Currency.Subsidies,
                 basePrice = 2500, maxLevel = 1, color = new Color(1f, 0.35f, 0.2f),
-                desc = (L.En ? "The southern cap. The last step towards a temperate Mars." : "La calotte australe. Le dernier pas vers un Mars tempéré."),
+                desc = (L.En ? "The southern cap: more vapour, O₂ (+90 Pa) and N₂ (+180 Pa)." : "La calotte australe : encore de la vapeur, de l'O₂ (+90 Pa) et du N₂ (+180 Pa)."),
                 requirementText = (L.En ? "North Pole vaporised" : "Pôle Nord vaporisé"), requirement = g => g.Level("nuke_north") > 0 },
         };
 
@@ -290,9 +290,9 @@ namespace MarsBloom
 
         /// A tuning of a tool: three ranks for each model of the tool, cheap next to the next model (a tenth of its
         /// price per rank, then two, then three tenths), back to zero when the next model is bought.
-        static ItemDef Mod(string tool, string id, string name, Color color, string desc, Func<Game, bool> req) => new ItemDef
+        static ItemDef Mod(string tool, string id, string name, Color color, string desc, Func<Game, bool> req, bool hidden = false) => new ItemDef
         {
-            id = id, name = name, kind = ItemKind.ToolUpgrade, currency = Currency.Credits, maxLevel = 3, color = color, modOf = tool,
+            id = id, name = name, kind = ItemKind.ToolUpgrade, currency = Currency.Credits, maxLevel = 3, color = color, modOf = tool, hidden = hidden,
             desc = desc + (L.En ? " Three steps per tool model, reset with each new model." : " Trois crans par modèle de l'outil, remis à zéro au modèle suivant."),
             requirementText = req != null ? (L.En ? "The tool first" : "L'outil d'abord") : "", requirement = req ?? (_ => true),
             priceFn = g =>
@@ -447,12 +447,15 @@ namespace MarsBloom
         public List<Vector3> beacons = new List<Vector3>();
         public int objective;
         public float waterMined;
+        public float ergolsMade;                                    // kg of propellant the commander made at the water station (the "first propellant" step)
+        public List<string> achievements = new List<string>();     // achievement ids earned (Achievements.cs)
+        public List<int> achievementSols = new List<int>();        // the sol each was earned on
         public bool roverGreeted, steamDelivered, roverFueled;
         // PIP told to stay somewhere (where, since which sol), and the propellant he carries for emergencies
         public bool pipStay;
         public float pipStayX, pipStayZ;
         public int pipStaySol;
-        public float pipErgols = -1f;
+        public float pipErgols = -1f;    // -1: a save from before his reserve (filled up: 5 kg given); new games fill him by cable from 0
         public List<int> objectiveSols = new List<int>();   // sol on which each objective step was completed
         public float nitrateMined;
         public bool plantsAnnounced;
@@ -462,7 +465,7 @@ namespace MarsBloom
         // 1: the "plug the steam engine in" step was added; 2: the "plant the UN flag" first step was added.
         // A new game starts at the current version (saves always store the field, so they keep their own).
         public int launcherVersion;            // 1: the launcher starts as the v1 wand (older saves: their paid levels move up one)
-        public int objectivesVersion = 4;      // 4: the alien storyline (obelisks, sanctuary) was removed
+        public int objectivesVersion = 7;      // 4: the alien storyline was removed; 5: ice and propellant first; 6: secret achievements; 7: no temperature goals
         public bool flagPlanted;
         public int orbitProbes = 3;                          // (old saves: the orbital scanner's probes, no longer used)
         public List<int> orbitHits = new List<int>();        // (old saves: the deposits fired on, no longer used)
@@ -472,7 +475,11 @@ namespace MarsBloom
         public int orbitBombs;                               // orbital bombs in store (bought from the UN)
         public Vector3 flagPos;
         public float flagYaw;
-        public bool suitOnline;          // the suit's life support runs on ergols (from the first ergols ever made)
+        public int scanFinds;            // finds the area scanner has flagged (its calibration grows with them)
+        public bool scannerBooted;       // the old scanner's first start-up was gone through
+        public float startErgols;        // the lander's starting reserve given at landing (kg; the plant restarts above it)
+        public bool suitOnline;          // the lander's ergols plant runs (from the first ergols ever made)
+        public bool suitLive;            // the suit's life support burns ergols (from the landing on)
         public string suitModel = "suit_std";
         public List<string> suitsOwned = new List<string>();
         public int commander = 1;        // how many commanders have held the base (a new one after each death)

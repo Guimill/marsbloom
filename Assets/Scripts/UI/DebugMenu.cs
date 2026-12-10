@@ -132,7 +132,7 @@ namespace MarsBloom
         {
             var g = G;
             return $"O₂ {g.Pct(D.o2):0.0} % / {GameDB.WinO2:0} %    N₂ {g.Pct(D.n2):0.0} % / {GameDB.WinN2:0} %\n" +
-                   $"Température {g.TemperatureC:0.0} °C / {GameDB.WinTemp:0} °C    Humidité {g.Humidity:0} % / {GameDB.WinHumidity:0} %\n" +
+                   $"Température {g.TemperatureC:0.0} °C (risque)Humidité {g.Humidity:0} % / {GameDB.WinHumidity:0} %\n" +
                    $"Terraformation {g.TerraformIndex * 100f:0} %    {(D.won ? UI.Col("GAGNÉ", UI.Green) : "en cours")}";
         }
 

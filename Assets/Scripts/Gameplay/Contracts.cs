@@ -63,12 +63,7 @@ namespace MarsBloom
                     int n = R(4, 12) * 10;
                     return Make(ContractType.MineIce, null, n, (L.En ? $"Extract {n} L of water from ice" : $"Extraire {n} L d'eau de la glace"), Currency.Subsidies, 0.6f * n * Mathf.Sqrt(scale));
                 });
-            if (!Has(ContractType.RaiseTemp) && heatRate > 0f)
-                options.Add(() =>
-                {
-                    float goal = Mathf.Max(0.5f, Mathf.Round(heatRate * 200f * 10f) / 10f);
-                    return Make(ContractType.RaiseTemp, null, goal, (L.En ? $"Warm Mars by {goal:0.0} °C" : $"Réchauffer Mars de {goal:0.0} °C"), Currency.Subsidies, 60f * scale);
-                });
+            // (no "warm Mars" contract any more: the temperature is a risk that eases with the air, not a goal)
 
             for (int tries = 0; tries < 10 && options.Count > 0; tries++)
             {

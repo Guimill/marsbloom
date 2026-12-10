@@ -23,7 +23,7 @@ namespace MarsBloom
         ParticleSystem ps;
         ParticleSystem.Particle[] parts;
         Light lamp;
-        float warnCooldown, murk;
+        float warnCooldown, murk, gustCooldown;
         ParticleSystem gusts;                        // inside the wall: dust blowing past, all round the camera
         Vector3 gustWind = new Vector3(1f, 0f, 0.3f);
 
@@ -184,20 +184,39 @@ namespace MarsBloom
             UpdateLamp(cam, day);
             UpdateGusts(cam, tint, dt);
 
-            // without headlamps the storm can't be crossed: it pushes the astronaut back towards the base
+            // without headlamps the storm can't be crossed: its gusts throw the astronaut back towards the base. Not
+            // a wall to lean on: a real shove, metres back, the legs gone from under him, dust in the face, the
+            // helmet rattled; the deeper in, the harder and the more often.
+            gustCooldown -= dt;
             if (player && !HasLamps && !IntroSequence.Playing)
             {
                 float d = Density(player.position);
-                if (d > 0.45f)
+                if (d > 0.3f && gustCooldown <= 0f)
                 {
-                    var cc = player.GetComponent<CharacterController>();
                     Vector3 back = WorldBuilder.Center - player.position; back.y = 0f;
-                    if (cc && back.sqrMagnitude > 1f) cc.Move(back.normalized * Mathf.Lerp(2f, 9f, Mathf.InverseLerp(0.45f, 0.9f, d)) * dt);
+                    var motor = player.GetComponent<PlayerMotor>();
+                    if (motor && back.sqrMagnitude > 1f)
+                    {
+                        float k = Mathf.InverseLerp(0.3f, 0.9f, d);
+                        // mostly back towards the base, a little sideways (a gust, not a rail)
+                        Vector3 dir = Quaternion.Euler(0f, Random.Range(-25f, 25f), 0f) * back.normalized;
+                        motor.Shove(dir * Mathf.Lerp(11f, 17f, k));
+                        gustCooldown = Mathf.Lerp(1.1f, 0.5f, k);
+                        Vector3 face = player.position + Vector3.up * 1.5f - dir * 1.2f;
+                        Juice.Dust(face, dir, new Color(DustColor.r, DustColor.g, DustColor.b, 0.7f), 14, 4f, 1.6f);
+                        Juice.Shake(Mathf.Lerp(0.12f, 0.25f, k), 0.35f);
+                        Sfx.Play(Sfx.Whoosh, Mathf.Lerp(0.45f, 0.8f, k), 0.15f);
+                    }
+                }
+                if (d > 0.3f)
+                {
                     warnCooldown -= dt;
                     if (warnCooldown <= 0f)
                     {
                         warnCooldown = 8f;
-                        Game.I.Notify((L.En ? "Dust storm too thick: buy the headlamps (UN) or vacuum the dust (vacuum) to clear a path." : "Tempête de poussière trop dense : achète les lampes frontales (ONU) ou aspire la poussière (aspirateur) pour t'ouvrir un chemin."), UI.Orange);
+                        Game.I.Notify(Discoveries.Found("vacuum")
+                            ? (L.En ? "Dust storm too thick: buy the headlamps (UN) or vacuum the dust (vacuum) to clear a path." : "Tempête de poussière trop dense : achète les lampes frontales (ONU) ou aspire la poussière (aspirateur) pour t'ouvrir un chemin.")
+                            : (L.En ? "Dust storm too thick: its gusts throw you back. The UN headlamps would get you through." : "Tempête de poussière trop dense : ses rafales te repoussent. Les lampes frontales de l'ONU te permettraient de passer."), UI.Orange);
                     }
                 }
             }

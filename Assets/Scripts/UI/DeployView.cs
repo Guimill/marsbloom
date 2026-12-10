@@ -76,7 +76,7 @@ namespace MarsBloom
             I = null;
         }
 
-        static bool Orderable(ItemDef d) => d != null && d.kind == ItemKind.Placeable && !d.hidden;
+        static bool Orderable(ItemDef d) => d != null && d.kind == ItemKind.Placeable && !d.hidden && Discoveries.Known(d);      // no blueprint yet: not listed
 
         // ------------------------------------------------------------------ building the screen
 
@@ -294,7 +294,8 @@ namespace MarsBloom
             switch (d.id)
             {
                 case "cable_relay": return L.En ? $"Cables: reach {FuelNetwork.Range:0} m" : $"Câbles : portée {FuelNetwork.Range:0} m";
-                case "fuel_tank": return L.T("Point de vidage de la cuve de minage · relaie les câbles", "Mining tank drop-off point · relays cables");
+                case "ghg_factory": return L.T($"+N₂ : {d.rate} Pa/s · +O₂ : {d.rate * Machine.GasWorksO2:0.###} Pa/s", $"+N₂: {d.rate} Pa/s · +O₂: {d.rate * Machine.GasWorksO2:0.###} Pa/s") + (d.fuel > 0f ? L.T($"  ·  ergols {d.fuel * EventDirector.SolLength:0.0} kg/sol", $"  ·  propellant {d.fuel * EventDirector.SolLength:0.0} kg/sol") : "");
+                case "fuel_tank": return L.T("+40 kg de stockage d'ergols · vidage de la cuve · relaie les câbles", "+40 kg propellant storage · tank drop-off · relays cables");
                 case "fuel_station": return L.T("Plein de la combinaison : 1,2 kg/s", "Suit refuelling: 1.2 kg/s");
                 case LunarRover.Id: return (L.En ? $"Vehicle: {LunarRover.MaxSpeed:0} m/s · {LunarRover.MaxFuel:0} kg of propellant" : $"Véhicule : {LunarRover.MaxSpeed:0} m/s · {LunarRover.MaxFuel:0} kg d'ergols");
                 case BubbleTurbine.Id: return (L.En ? $"Giant bubbles: +O₂ {d.rate * BubbleTurbine.O2PerN2:0.####} · +N₂ {d.rate} Pa/s · no cable, no propellant" : $"Bulles géantes : +O₂ {d.rate * BubbleTurbine.O2PerN2:0.####} · +N₂ {d.rate} Pa/s · ni câble ni ergols");
@@ -375,6 +376,17 @@ namespace MarsBloom
 
         void Begin(ItemDef d, ShipMenu.Source from, ShipMenu.Tab back)
         {
+            // a blueprint recovered since the screen was built: built again, with the new machine in it
+            int known = 0;
+            foreach (var gr in Groups)
+                foreach (var x in GameDB.Items) if (Orderable(x) && gr.has(x)) known++;
+            if (canvas && known != machines.Count)
+            {
+                Destroy(canvas);
+                canvas = null;
+                machines.Clear();
+                cards.Clear();
+            }
             if (!canvas) Build();
             cam = Settings.GameCamera ? Settings.GameCamera : Camera.main;
             if (!cam || machines.Count == 0) return;

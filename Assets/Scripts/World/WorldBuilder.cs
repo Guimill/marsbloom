@@ -416,8 +416,13 @@ namespace MarsBloom
             // (the brown rocks with green crystals were removed from the map at the user's request)
         }
 
+        /// The procedural faceted brown rocks (Art.Rock) are off the map (2026-12-06, at the user's request: they read
+        /// as flat low-poly slabs). The scanned boulders (PlaceScanned) stay. Set true to bring them back.
+        const bool FacetedRocks = false;
+
         IEnumerator BuildRocks()
         {
+            if (!FacetedRocks) yield break;
             float slice = Time.realtimeSinceStartup;
             var parent = new GameObject("Rocks").transform;
             parent.SetParent(Root);
