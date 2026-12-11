@@ -273,10 +273,15 @@ namespace MarsBloom
         /// A little rain cloud over a sprout, the drops filling a puddle at its foot.
         static void RainScene(Transform p)
         {
-            Ground(p, "rain", 2.2f, 1.5f, 5, s => s.CutBox(V(-0.25f, 0.005f, -0.15f), V(0.7f, 0.03f, 0.45f), 0.012f, V(0f, 15f, 0f), 0.02f, Water));
+            Ground(p, "rain", 2.2f, 1.5f, 5, s =>
+            {
+                s.CutBall(V(-0.2f, 0.36f, -0.1f), 0.4f, 0.04f, Water);
+                s.CutBall(V(0.08f, 0.3f, -0.02f), 0.33f, 0.04f, Water);
+                s.CutBall(V(-0.42f, 0.29f, -0.2f), 0.31f, 0.04f, Water);
+            });
             var sprout = Holder(p, "Sprout");
             MarsBloom.Machine.BuildModel(GameDB.Item("sprout"), sprout, out _, out _);
-            Fit(sprout, 0.6f, V(0.25f, 0f, 0.1f), true);
+            Fit(sprout, 0.85f, V(0.5f, 0f, 0.2f), true);
             var c = new Sdf(0.02f);
             c.Ball(Cloud, V(0f, 1.45f, 0f), 0.28f);
             c.Ball(Cloud, V(-0.3f, 1.38f, 0.02f), 0.22f, 0.1f);
@@ -312,18 +317,23 @@ namespace MarsBloom
         static void DustScene(Transform p)
         {
             Ground(p, "dust", 2.6f, 1.6f, 8);
-            var s = new Sdf(0.04f);
+            var haze = Toy.Matte(new Color(0.9f, 0.7f, 0.55f), 0.05f);
+            var s = new Sdf(0.03f);
             var rnd = new System.Random(9);
-            for (int i = 0; i < 16; i++)
-            {
-                float x = -1.2f + (float)rnd.NextDouble() * 2.4f, y = 0.2f + (float)rnd.NextDouble() * 1.6f;
-                float z = 0.35f + (float)rnd.NextDouble() * 0.4f - Mathf.Abs(x) * 0.25f, r = 0.28f + (float)rnd.NextDouble() * 0.22f;
-                s.Ball(i % 4 == 0 ? Ochre : Dust, V(x, y, z), r, 0.2f);
-            }
-            s.Ellipsoid(Dust, V(-0.25f, 0.1f, -0.35f), V(0.35f, 0.1f, 0.18f), default, 0.08f);
-            s.Ellipsoid(Dust, V(0.45f, 0.12f, -0.2f), V(0.25f, 0.12f, 0.15f), default, 0.08f);
-            s.Build("DustWall", p, "ach_dustwall");
-            var rig = Astronaut(p, V(0.05f, 0f, -0.05f), -15f);
+            // three banks of billows, lower and wider at the bottom, curling over at the top
+            for (int band = 0; band < 3; band++)
+                for (int i = 0; i < 6; i++)
+                {
+                    float x = -1.15f + i * 0.46f + (float)rnd.NextDouble() * 0.12f;
+                    float y = 0.25f + band * 0.5f + (float)rnd.NextDouble() * 0.1f;
+                    float z = 0.45f - band * 0.06f + Mathf.Abs(x) * -0.15f;
+                    s.Ellipsoid(band == 1 ? Dust : haze, V(x, y, z), V(0.32f, 0.24f - band * 0.03f, 0.26f), default, 0.18f);
+                }
+            // tongues of dust reaching forward round the boots
+            s.Ellipsoid(haze, V(-0.45f, 0.08f, -0.2f), V(0.45f, 0.08f, 0.3f), V(0f, 20f, 0f), 0.1f);
+            s.Ellipsoid(Dust, V(0.5f, 0.06f, -0.1f), V(0.35f, 0.07f, 0.25f), V(0f, -15f, 0f), 0.1f);
+            s.Build("DustWall", p, "ach_dustwall2");
+            var rig = Astronaut(p, V(0.05f, 0f, 0.05f), -15f);
             Arm(rig.root, true, V(-0.4f, 1.2f, -0.12f), V(-0.42f, 1.36f, -0.36f));   // feeling the way
             Head(rig.root, -6f, 10f);
         }
@@ -357,11 +367,11 @@ namespace MarsBloom
                     s.Ball(Dust, V(Mathf.Sin(a) * 0.55f, 0.06f, 0.05f + Mathf.Cos(a) * 0.4f), 0.13f + (i % 3) * 0.03f, 0.06f);
                 }
             });
-            var rig = Astronaut(p, V(0f, 0.5f, 0.05f), -20f);
+            var rig = Astronaut(p, V(0f, 0.55f, 0.05f), 150f);
             var t = rig.root;
             Arm(t, true, V(-0.45f, 1.22f, 0f), V(-0.62f, 1.1f, -0.06f));
             Arm(t, false, V(0.45f, 1.22f, 0f), V(0.62f, 1.1f, -0.06f));
-            Head(t, 10f, 0f);
+            Head(t, 10f, -25f);                                                      // looking back at the ground
             var pack = Holder(t, "Jetpack", V(0f, 1.12f, 0.22f));
             var s2 = new Sdf(0.01f);
             for (int sx = -1; sx <= 1; sx += 2)
@@ -373,12 +383,12 @@ namespace MarsBloom
             }
             s2.Box(Toy.Orange, V(0f, 0.02f, -0.05f), V(0.28f, 0.3f, 0.06f), 0.025f, default, 0.02f);
             s2.Build("Pack", pack, "ach_jetpack");
-            var outer = Toy.Glow(new Color(1f, 0.55f, 0.15f), 2.8f);
-            var inner = Toy.Glow(new Color(1f, 0.9f, 0.6f), 3.5f);
+            var outer = Toy.Glow(new Color(1f, 0.42f, 0.08f), 1.1f);
+            var inner = Toy.Glow(new Color(1f, 0.78f, 0.3f), 1.3f);
             for (int sx = -1; sx <= 1; sx += 2)
             {
-                Toy.Cone(pack, outer, V(sx * 0.09f, -0.31f, 0f), 0.05f, 0.42f, V(180f, 0f, 0f));
-                Toy.Cone(pack, inner, V(sx * 0.09f, -0.31f, 0f), 0.028f, 0.24f, V(180f, 0f, 0f));
+                Toy.Cone(pack, outer, V(sx * 0.09f, -0.31f, 0f), 0.06f, 0.5f, V(180f, 0f, 0f));
+                Toy.Cone(pack, inner, V(sx * 0.09f, -0.31f, 0f), 0.032f, 0.3f, V(180f, 0f, 0f));
             }
         }
 
@@ -464,15 +474,16 @@ namespace MarsBloom
         static void GlacierScene(Transform p)
         {
             var s = new Sdf(0.025f);
-            s.Box(IceDeep, V(0f, -0.35f, 0f), V(2.6f, 0.5f, 1.7f), 0.1f);
-            s.Box(Reg, V(0f, -0.06f, 0f), V(2.62f, 0.14f, 1.72f), 0.06f, default, 0.03f);
+            s.Box(Reg, V(0f, -0.2f, 0f), V(2.6f, 0.4f, 1.7f), 0.12f);
             s.CutBox(V(0.15f, -0.05f, -0.05f), V(1f, 0.42f, 0.7f), 0.12f, V(0f, 10f, 0f), 0.06f, Ice);
+            s.PaintBox(IceDeep, V(0.15f, -0.24f, -0.05f), V(1.1f, 0.06f, 0.8f), V(0f, 10f, 0f));      // a darker band low in the ice
+            s.PaintBox(Reg, V(0.15f, -0.01f, -0.05f), V(1.2f, 0.06f, 0.9f), V(0f, 10f, 0f));          // the dust skin over it
             for (int i = 0; i < 4; i++)
                 s.CutBox(V(-0.55f - i * 0.2f, 0f, -0.5f + (i % 2) * 0.12f), V(0.09f, 0.04f, 0.15f), 0.03f, V(0f, 70f, 0f), 0.01f, RegDark);
             var rnd = new System.Random(16);
             for (int i = 0; i < 9; i++)
                 s.Ellipsoid(Ice, V(0.85f + (float)rnd.NextDouble() * 0.4f, 0.02f, -0.6f + (float)rnd.NextDouble() * 1.1f), V(0.06f, 0.04f, 0.05f), V(0f, i * 40f, 15f));
-            s.Build("Glacier", p, "ach_glacier");
+            s.Build("Glacier", p, "ach_glacier2");
             Pick(p, V(0.25f, -0.26f, -0.05f), V(0f, 20f, 25f), 0.65f);
         }
 
@@ -498,11 +509,19 @@ namespace MarsBloom
             s.PaintBall(frost, V(0.25f, -0.1f, -0.28f), 0.14f);
             s.Build("Asteroid", p, "ach_asteroid");
             var back = V(-0.6f, 0.65f, 0.45f).normalized;
-            var rot = Quaternion.FromToRotation(Vector3.up, back).eulerAngles;
-            Toy.Cone(p, Toy.Glow(new Color(1f, 0.45f, 0.12f), 2.4f), back * 0.15f, 0.42f, 1.9f, rot);
-            Toy.Cone(p, Toy.Glow(new Color(1f, 0.85f, 0.5f), 3.2f), back * 0.25f, 0.26f, 1.2f, rot);
-            for (int i = 0; i < 5; i++)
-                Toy.Ball(p, rock, back * (0.7f + i * 0.35f) + V(0.15f * Mathf.Sin(i * 2f), 0.1f * Mathf.Cos(i * 3f), 0f), 0.06f - i * 0.008f);
+            var side = Vector3.Cross(back, Vector3.up).normalized;
+            var fire = Toy.Glow(new Color(1f, 0.38f, 0.08f), 1.05f);
+            var hot = Toy.Glow(new Color(1f, 0.7f, 0.25f), 1.2f);
+            // the bow shock hugging the rock's back, then puffs shrinking and drifting apart along the trail
+            Toy.Ball(p, hot, back * 0.28f, V(0.62f, 0.62f, 0.62f));
+            for (int i = 0; i < 7; i++)
+            {
+                float d = 0.55f + i * 0.28f, r = Mathf.Lerp(0.42f, 0.08f, i / 6f);
+                var at = back * d + side * Mathf.Sin(i * 1.9f) * 0.06f * i;
+                Toy.Ball(p, i % 2 == 0 ? fire : hot, at, r);
+            }
+            for (int i = 0; i < 4; i++)
+                Toy.Ball(p, rock, back * (0.9f + i * 0.45f) + side * (i % 2 == 0 ? 0.32f : -0.3f), 0.05f - i * 0.008f);
         }
     }
 }
