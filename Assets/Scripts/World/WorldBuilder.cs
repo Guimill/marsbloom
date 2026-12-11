@@ -91,6 +91,7 @@ namespace MarsBloom
             var parent = new GameObject("Decor").transform;
             parent.SetParent(Root);
             var feet = new System.Random(4242);        // (its own dice: the map's layout stays the same as before)
+            var bed = new System.Random(5151);         // (and the bedded stones and outcrops theirs)
             float FR(float a, float b) => a + (float)feet.NextDouble() * (b - a);
             float slice = Time.realtimeSinceStartup;
 
@@ -115,6 +116,17 @@ namespace MarsBloom
                     if (!SeatOnSlope(chip, px, pz, ps, FR(0f, 360f), 0.35f, 0.9f, 0.3f)) { Object.Destroy(chip.gameObject); continue; }
                     if (ps < 0.45f) foreach (var r in chip.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
                 }
+                if (size >= 1.8f) BedStones(model, parent, x, z, size, bed);
+                if (Time.realtimeSinceStartup - slice > 0.03f) { yield return null; slice = Time.realtimeSinceStartup; }
+            }
+
+            // outcrops: the bedrock breaking through the dust here and there, a short line of tilted slabs
+            for (int i = 0; lib.rocks.Count > 0 && i < 48; i++)
+            {
+                float a = (float)bed.NextDouble() * Mathf.PI * 2f, d = 45f + (float)bed.NextDouble() * 380f;
+                float x = Center.x + Mathf.Cos(a) * d, z = Center.z + Mathf.Sin(a) * d;
+                if (x < 25f || z < 25f || x > Size - 25f || z > Size - 25f || Normal(x, z).y < 0.82f) continue;
+                Outcrop(lib.rocks, parent, x, z, bed);
                 if (Time.realtimeSinceStartup - slice > 0.03f) { yield return null; slice = Time.realtimeSinceStartup; }
             }
 
@@ -127,6 +139,70 @@ namespace MarsBloom
                     Quaternion.identity, 0.01f);
                 SeatOnSlope(trunk, x, z, 0.5f, R(0f, 360f), 0.2f, 0.6f, 0f);
                 ModelFit.AddBoxCollider(trunk, 0.6f);
+            }
+        }
+
+        /// The chunky scanned boulders and the flat slabs, by name (the pale moon rocks are left out of the bedrock).
+        static bool Slab(GameObject r) => r && (r.name.StartsWith("namaqualand_boulder_02") || r.name.StartsWith("namaqualand_boulder_03") || r.name.StartsWith("namaqualand_boulder_04"));      // (05 has a pale bleached top: loaves of bread)
+        static bool Bedrock(GameObject r) => r && r.name.StartsWith("namaqualand");
+
+        /// A boulder that belongs to the ground: slabs of the same stone bedded round its foot, laid along the
+        /// terrain, flattened, leaning against it, sunk a quarter of their thickness, and the gravel texture under
+        /// them, so it looks like the top of something buried rather than a stone dropped on the dust.
+        void BedStones(GameObject model, Transform parent, float x, float z, float size, System.Random dice)
+        {
+            float D(float lo, float hi) => lo + (float)dice.NextDouble() * (hi - lo);
+            int n = Mathf.Clamp(Mathf.RoundToInt(1.5f + size * 0.7f), 3, 8);
+            float phase = D(0f, 360f);
+            for (int k = 0; k < n; k++)
+            {
+                float ang = (phase + k * 360f / n + D(-20f, 20f)) * Mathf.Deg2Rad, dist = size * D(0.38f, 0.6f);
+                float px = x + Mathf.Cos(ang) * dist, pz = z + Mathf.Sin(ang) * dist;
+                var normal = Normal(px, pz);
+                if (normal.y < 0.6f) continue;
+                var toward = new Vector3(x - px, 0f, z - pz).normalized;
+                var up = (normal + toward * D(0.08f, 0.25f)).normalized;                 // leaning on the boulder (not so far its open underside shows)
+                float ss = size * D(0.32f, 0.55f);
+                var st = ModelFit.Spawn(model, parent, ss, false, Quaternion.Euler(0f, D(0f, 360f), 0f), 0.015f, ss > 0.8f, true);
+                st.rotation = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, D(0f, 360f), 0f);
+                st.localScale = new Vector3(1f, D(0.45f, 0.7f), 1f);
+                st.position = Ground(px, pz) - up * ss * D(0.06f, 0.12f);
+                if (ss > 1.1f) ModelFit.AddBoxCollider(st, 0.7f);
+                StampSkirt(px, pz, ss * 0.7f, 0.45f);
+            }
+        }
+
+        /// A bedrock outcrop: five to eight slabs in a short line along a strike direction, all dipping a little the same way
+        /// (a layer of rock breaking the surface), touching, the middle ones bigger, each sunk to half its thickness,
+        /// with a little gravel round them. Two of the flat scanned slabs per outcrop.
+        void Outcrop(List<GameObject> rocks, Transform parent, float x, float z, System.Random dice)
+        {
+            float D(float lo, float hi) => lo + (float)dice.NextDouble() * (hi - lo);
+            var pool = rocks.FindAll(Slab);
+            if (pool.Count == 0) pool = rocks.FindAll(Bedrock);
+            if (pool.Count == 0) return;
+            var a = pool[dice.Next(pool.Count)]; var b = pool[dice.Next(pool.Count)];
+            float strike = D(0f, 360f), dip = D(2f, 8f), scale = D(1.1f, 2f);     // (a steeper dip shows the scans' open undersides)
+            var along = Quaternion.Euler(0f, strike, 0f) * Vector3.forward;
+            int n = 5 + dice.Next(4);
+            for (int k = 0; k < n; k++)
+            {
+                float t = n == 1 ? 0f : k / (n - 1f) - 0.5f;                            // -0.5 .. 0.5 along the line
+                if (dice.NextDouble() < 0.15) continue;                                     // a gap in the layer now and then
+                var across = new Vector3(-along.z, 0f, along.x) * D(-0.6f, 0.6f) * scale;     // not a ruled line
+                float run = (t + D(-0.12f, 0.12f)) * n * 0.6f * scale;
+                float px = x + along.x * run + across.x, pz = z + along.z * run + across.z;
+                var normal = Normal(px, pz);
+                if (normal.y < 0.7f) continue;
+                float ss = scale * Mathf.Lerp(1.4f, 0.75f, Mathf.Abs(t) * 2f) * D(0.85f, 1.15f);
+                // dipping: the slab's up turned about the strike line, the same way for the whole outcrop
+                var up = Quaternion.AngleAxis(dip + D(-6f, 6f), along) * normal;
+                var st = ModelFit.Spawn(dice.NextDouble() < 0.5 ? a : b, parent, ss, false, Quaternion.Euler(0f, D(-40f, 40f), 0f), 0.015f, ss > 0.8f, true);
+                st.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(along, up), up);
+                st.localScale = new Vector3(1f, D(0.6f, 0.85f), 1f);
+                st.position = Ground(px, pz) - up * ss * D(0.1f, 0.15f);         // (half their thickness under the dust)
+                if (ss > 1.1f) ModelFit.AddBoxCollider(st, 0.7f);
+                StampSkirt(px, pz, ss * 0.7f, 0.45f);
             }
         }
 

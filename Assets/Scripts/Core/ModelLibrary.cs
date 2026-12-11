@@ -109,6 +109,7 @@ namespace MarsBloom
             var holder = new GameObject(prefab.name).transform;
             holder.SetParent(parent, false);
             var inst = UnityEngine.Object.Instantiate(prefab, holder);
+            RockLods.Apply(prefab.name, inst.transform);          // the scanned rocks' LOD meshes (before any child is dropped)
             inst.transform.localPosition = Vector3.zero;
             inst.transform.localRotation = rotation;
             inst.transform.localScale = Vector3.one;
