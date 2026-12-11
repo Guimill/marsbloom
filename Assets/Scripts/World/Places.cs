@@ -207,16 +207,26 @@ namespace MarsBloom
                     leg.transform.localPosition = Quaternion.Euler(0f, la, 0f) * Vector3.forward * (leg.transform.localScale.z * 0.5f);
                 }
                 Art.NoShadows(vent.gameObject);
+                // the scar and its streaks are flat paint on the ground: no colliders (the eruption's bubbles burst on them)
+                foreach (var col in vent.GetComponentsInChildren<Collider>()) Object.Destroy(col);
                 vent.gameObject.AddComponent<Geyser>();
             }
         }
     }
 
-    /// A CO2 vent that erupts every few seconds.
+    /// A CO2 vent that erupts every few seconds. Its water is soapy, like everything the terraforming touches: each
+    /// eruption throws up a fountain of bubbles with the gas, and as the air thickens the plume of CO2 thins while the
+    /// bubbles grow more and bigger, the biggest ones carried off by the wind. Between eruptions the vent simmers, a
+    /// few bubbles wobbling up out of it. (They carry no gas: the geysers are a sight, not a free O2 factory.)
     public class Geyser : MonoBehaviour
     {
         ParticleSystem jet;
-        float timer;
+        float timer, simmer;
+        static readonly Color[] Films = { new Color(0.95f, 0.97f, 1f), new Color(0.86f, 0.94f, 1f), new Color(1f, 0.9f, 0.86f), new Color(0.92f, 0.86f, 1f) };
+
+        /// How far the terraforming has gone, as the geysers show it (0 = raw Mars, 1 = breathable).
+        static float Progress => Game.I ? Mathf.Clamp01(Game.I.TerraformIndex / 0.7f) : 0f;
+        bool Near(float range) { var cam = Camera.main; return cam && (cam.transform.position - transform.position).sqrMagnitude < range * range; }
 
         void Start()
         {
@@ -230,6 +240,17 @@ namespace MarsBloom
         void Update()
         {
             timer -= Time.deltaTime;
+            // simmering: a bubble every second or so, more as the planet wakes up
+            if (Bubbles.I && Near(60f))
+            {
+                simmer += Time.deltaTime * Mathf.Lerp(0.8f, 3f, Progress);
+                while (simmer >= 1f)
+                {
+                    simmer -= 1f;
+                    var p = transform.position + Vector3.up * 0.15f + Random.insideUnitSphere * 0.25f;
+                    Bubbles.I.Spawn(p, Vector3.up * Random.Range(0.6f, 1.4f), Random.Range(0.15f, 0.4f), 0f, 0f, Films[Random.Range(0, Films.Length)]);
+                }
+            }
             if (timer > 0f) return;
             Erupt();
         }
@@ -237,12 +258,35 @@ namespace MarsBloom
         public void Erupt()
         {
             timer = Random.Range(7f, 16f);
-            jet.Emit(140);
+            float f = Progress;
+            jet.Emit(Mathf.RoundToInt(Mathf.Lerp(140f, 45f, f)));
+            if (Bubbles.I && Near(120f)) StartCoroutine(Fountain(f));
             var cam = Camera.main;
             if (!cam) return;
             float d = Vector3.Distance(cam.transform.position, transform.position);
             if (d < 70f) Sfx.Play(Sfx.Hiss, Mathf.Lerp(0.6f, 0.05f, d / 70f), 0.15f);
             if (d < 18f) Juice.Shake(0.08f * (1f - d / 18f), 0.6f);
+        }
+
+        /// The eruption's bubbles, thrown up over a second and a half: a column of small ones, then the big ones.
+        System.Collections.IEnumerator Fountain(float f)
+        {
+            int small = Mathf.RoundToInt(Mathf.Lerp(26f, 60f, f));
+            for (int i = 0; i < small; i++)
+            {
+                var v = Vector3.up * Random.Range(6f, 13f) + Random.insideUnitSphere * 1.6f;
+                Bubbles.I.Spawn(transform.position + Vector3.up * 0.5f + Random.insideUnitSphere * 0.2f, v,
+                    Random.Range(0.35f, 0.9f) * Mathf.Lerp(0.85f, 1.3f, f), 0f, 0f, Films[Random.Range(0, Films.Length)]);
+                if (i % 2 == 1) yield return null;               // spread over the burst: a column, not a puff
+            }
+            int big = 1 + Mathf.FloorToInt(f * 2.5f);
+            for (int i = 0; i < big; i++)
+            {
+                yield return new WaitForSeconds(Random.Range(0.15f, 0.4f));
+                var v = Vector3.up * Random.Range(4f, 7f) + Random.insideUnitSphere * 0.8f;
+                Bubbles.I.Launch(transform.position + Vector3.up * 0.6f, v, Random.Range(1.5f, 2.5f) * Mathf.Lerp(0.85f, 1.5f, f), 0f, 0f,
+                    Random.Range(6f, 11f), 0.5f, 0.25f);
+            }
         }
     }
 }

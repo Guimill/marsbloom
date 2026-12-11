@@ -127,6 +127,7 @@ namespace MarsBloom
         static readonly List<Light> sceneLights = new List<Light>();
         static bool savedFog;
         static SphericalHarmonicsL2 savedAmbient;
+        static float savedAmbientIntensity;
         static Light savedSun;
 
         /// Runs several shots under one studio setup (the scene's directional lights off, flat ambient, no fog).
@@ -146,11 +147,16 @@ namespace MarsBloom
                 foreach (var l in UnityEngine.Object.FindObjectsByType<Light>())
                     if (l.enabled && l != key && l != fill && l.type == LightType.Directional) { sceneLights.Add(l); l.enabled = false; }
                 savedFog = RenderSettings.fog;
+                // Unity hands the probe back already scaled by ambientIntensity but stores what it is given as is: read
+                // at intensity 1, or every shot would brighten the scene's ambient a little more (x1.23 at 1.1: after
+                // the launch's few dozen batches the whole ground came out white)
+                savedAmbientIntensity = RenderSettings.ambientIntensity;
+                RenderSettings.ambientIntensity = 1f;
                 savedAmbient = RenderSettings.ambientProbe;
                 savedSun = RenderSettings.sun;
                 RenderSettings.fog = false;
                 var sh = new SphericalHarmonicsL2();
-                sh.AddAmbientLight(new Color(0.42f, 0.42f, 0.45f));
+                sh.AddAmbientLight(new Color(0.5f, 0.5f, 0.54f));                      // (at intensity 1: as bright as before)
                 RenderSettings.ambientProbe = sh;
                 RenderSettings.sun = key;
                 key.enabled = fill.enabled = true;
@@ -162,6 +168,7 @@ namespace MarsBloom
                 sceneLights.Clear();
                 RenderSettings.fog = savedFog;
                 RenderSettings.ambientProbe = savedAmbient;
+                RenderSettings.ambientIntensity = savedAmbientIntensity;
                 RenderSettings.sun = savedSun;
             }
         }

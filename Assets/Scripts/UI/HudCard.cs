@@ -139,7 +139,7 @@ namespace MarsBloom
                 case 0: return Thumbs.FlagPlanted(Suits.Worn) ?? Thumbs.ForSlot(ToolBelt.FlagTool);
                 case 1: return Thumbs.ForSlot(ToolBelt.Mining);
                 case 2: return Thumbs.Machine(GameDB.Item("fuel_tank"));
-                case 3: case 4: return Thumbs.Machine(GameDB.Item("steam"));
+                case 3: return Thumbs.Machine(GameDB.Item("steam"));
                 case Objectives.BubbleStep: return Thumbs.ForSlot(ToolBelt.BubbleToy);
                 case Objectives.BubbleStep + 1: return Thumbs.ForSlot(ToolBelt.ScanTool);
                 case 9: return Thumbs.Machine(GameDB.Item("algae"));

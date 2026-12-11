@@ -328,10 +328,26 @@ namespace MarsBloom
         }
 
         /// Repaints the splatmap; `green` 0..1 spreads vegetation over gentle slopes.
+        /// Where the bubble foam covers the ground (0..1 per alphamap cell, [z, x]), as last painted: GroundFizz lets
+        /// little bubbles rise out of it.
+        public float[,] FoamMap { get; private set; }
+        public float PaintedGreen => paintedGreen;
+
+        /// The foam's weight at a world point (0 where there is none, or before any is painted).
+        public float FoamAt(Vector3 p)
+        {
+            if (FoamMap == null || !Terrain) return 0f;
+            Vector3 o = Terrain.transform.position;
+            int x = Mathf.Clamp(Mathf.RoundToInt((p.x - o.x) / Size * (AlphaRes - 1)), 0, AlphaRes - 1);
+            int z = Mathf.Clamp(Mathf.RoundToInt((p.z - o.z) / Size * (AlphaRes - 1)), 0, AlphaRes - 1);
+            return FoamMap[z, x];
+        }
+
         public void PaintTerrain(TerrainData td, float green)
         {
             paintedGreen = green;
             var map = new float[AlphaRes, AlphaRes, 5];
+            var foam = new float[AlphaRes, AlphaRes];
             for (int y = 0; y < AlphaRes; y++)
             for (int x = 0; x < AlphaRes; x++)
             {
@@ -352,8 +368,10 @@ namespace MarsBloom
                 float ice = IceMask != null ? IceMask[y, x] : 0f;
                 for (int l = 0; l < 4; l++) map[y, x, l] *= 1f - ice;
                 map[y, x, 4] = ice;
+                foam[y, x] = map[y, x, 2];
             }
             td.SetAlphamaps(0, 0, map);
+            FoamMap = foam;
         }
 
         /// The boulder texture at a larger scale for the slopes (less repetition at a distance).
@@ -643,18 +661,35 @@ namespace MarsBloom
             const int N = 256;
             var height = new float[N * N];
             var col = new Color[N * N];
-            Color ground = new Color(0.5f, 0.35f, 0.33f);                  // damp regolith between the bubbles
+            Color ground = new Color(0.46f, 0.29f, 0.23f);                 // damp regolith between the bubbles
+            // (URP's terrain reads the diffuse alpha as smoothness: at 1 the foam was a mirror and the sun drew a long
+            // glint like a beam across it. Damp ground a little sheen, the bubbles a little more.)
+            ground.a = 0.22f;
             for (int i = 0; i < col.Length; i++) col[i] = ground;
             // soft pastel films, not white: in full sun anything brighter reads as snow
             Color[] pastel = { new Color(0.7f, 0.6f, 0.76f), new Color(0.78f, 0.58f, 0.64f), new Color(0.8f, 0.64f, 0.54f),
                                new Color(0.62f, 0.66f, 0.78f), new Color(0.76f, 0.7f, 0.64f) };
             float S(float e0, float e1, float v) { float t = Mathf.Clamp01((v - e0) / (e1 - e0)); return t * t * (3f - 2f * t); }
             var rnd = new System.Random(4242);
-            for (int b = 0; b < 300; b++)
+            // the foam gathers in clusters (where the soap seeps up), a few strays between them; small bubbles,
+            // tinted only a little, so from standing height it reads as damp foamy ground, not as dots
+            var spots = new List<(float x, float y, float r)>();
+            for (int k = 0; k < 18; k++)
             {
-                float cx = (float)rnd.NextDouble() * N, cy = (float)rnd.NextDouble() * N;
-                float r = 2f + (float)System.Math.Pow(rnd.NextDouble(), 2.4) * 8f;
-                Color c = pastel[rnd.Next(pastel.Length)];
+                float kx = (float)rnd.NextDouble() * N, ky = (float)rnd.NextDouble() * N, kr = 6f + (float)rnd.NextDouble() * 12f;
+                int n = 8 + rnd.Next(14);
+                for (int j = 0; j < n; j++)
+                {
+                    float a = (float)rnd.NextDouble() * Mathf.PI * 2f, d = (float)System.Math.Pow(rnd.NextDouble(), 0.7) * kr;
+                    spots.Add((kx + Mathf.Cos(a) * d, ky + Mathf.Sin(a) * d, 1.2f + (float)System.Math.Pow(rnd.NextDouble(), 2.2) * 3.6f * (1f - d / (kr * 1.3f))));
+                }
+            }
+            for (int k = 0; k < 30; k++) spots.Add(((float)rnd.NextDouble() * N, (float)rnd.NextDouble() * N, 0.9f + (float)rnd.NextDouble() * 1.3f));
+            foreach (var spot in spots)
+            {
+                float cx = spot.x, cy = spot.y;
+                float r = spot.r;
+                Color c = Color.Lerp(pastel[rnd.Next(pastel.Length)], ground, 0.55f);
                 int r0 = Mathf.CeilToInt(r);
                 for (int dy = -r0; dy <= r0; dy++)
                     for (int dx = -r0; dx <= r0; dx++)
@@ -671,7 +706,7 @@ namespace MarsBloom
                         Color p = Color.Lerp(Color.Lerp(ground, c, 0.5f), Color.Lerp(c, Color.white, 0.15f), film);
                         float gx = dx / r + 0.38f, gy = dy / r - 0.38f;
                         p += Color.white * (0.12f * Mathf.Exp(-(gx * gx + gy * gy) * 40f));
-                        p.a = 1f;
+                        p.a = Mathf.Lerp(0.3f, 0.55f, film);
                         col[idx] = p;
                     }
             }

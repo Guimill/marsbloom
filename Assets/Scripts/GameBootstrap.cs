@@ -155,6 +155,7 @@ namespace MarsBloom
             Death.SpawnAll();                // the commanders who fell, where they fell
             LunarRover.SpawnSaved();         // the exploration rover, where it was parked
             new GameObject("Bubbles").AddComponent<Bubbles>();
+            GroundFizz.Ensure();                                     // bubbles seeping out of the foamy ground
             var ice = gameObject.AddComponent<IceSpawner>();
             ice.world = builder;
             ice.player = player.transform;
