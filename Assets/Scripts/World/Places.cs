@@ -188,7 +188,6 @@ namespace MarsBloom
         {
             var parent = new GameObject("Geysers").transform;
             parent.SetParent(root);
-            var dark = Art.Lit(new Color(0.12f, 0.1f, 0.1f), 0.2f);
             for (int i = 0; i < 8; i++)
             {
                 float a = (float)rng.NextDouble() * Mathf.PI * 2f, d = Mathf.Sqrt((float)rng.NextDouble()) * 45f;
@@ -196,21 +195,83 @@ namespace MarsBloom
                 var vent = new GameObject("Geyser").transform;
                 vent.SetParent(parent);
                 w.SeatOnSlope(vent, x, z, 0f, 0f, 0f, 1f, 0f);
-                // dark "spider" scar around the vent, as seen on Mars' south pole
-                var disc = Art.RockObject("Scar", vent, rng.Next(0, 12), dark, false);
-                disc.transform.localScale = new Vector3(3.2f, 0.06f, 3.2f);
-                for (int k = 0; k < 7; k++)
-                {
-                    var leg = Art.Prim(PrimitiveType.Cube, "Streak", vent, dark, Vector3.zero, new Vector3(0.35f, 0.04f, 3f + (float)rng.NextDouble() * 4f));
-                    float la = k * 51f + (float)rng.NextDouble() * 20f;
-                    leg.transform.localRotation = Quaternion.Euler(0f, la, 0f);
-                    leg.transform.localPosition = Quaternion.Euler(0f, la, 0f) * Vector3.forward * (leg.transform.localScale.z * 0.5f);
-                }
-                Art.NoShadows(vent.gameObject);
-                // the scar and its streaks are flat paint on the ground: no colliders (the eruption's bubbles burst on them)
-                foreach (var col in vent.GetComponentsInChildren<Collider>()) Object.Destroy(col);
-                vent.gameObject.AddComponent<Geyser>();
+                float mouth = BuildCone(vent, rng, 0.8f + (float)rng.NextDouble() * 0.5f);
+                vent.gameObject.AddComponent<Geyser>().mouth = mouth;
             }
+        }
+
+        /// The chunky scanned boulders a cone is piled from (the flat slabs and the pale moon rocks don't stack).
+        static readonly string[] ConeStones = { "namaqualand_boulder_03", "namaqualand_boulder_04", "namaqualand_boulder_06" };
+
+        /// A geyser's cone, built from the map's own scanned boulders (Poly Haven; the faceted rocks without them)
+        /// laid on a mathematical cone: base radius 1.5 k, height 1 k, an open mouth of 0.35 k at the top. Each stone
+        /// sits on the cone's surface at its height h, at the radius r(h) = lerp(base, mouth, h), turned so its top
+        /// faces the surface's normal (it lies along the slope like a scale) and half sunk into it; the stones get
+        /// smaller towards the top (three rows: big at the foot, a rim of small ones round the mouth), each row just
+        /// closed round the circle. Under them a dark core cone fills the gaps, and a dark throat sits in the mouth.
+        /// Two stone models per cone so it reads as one formation, a few chips round the foot. About twenty stones.
+        /// Returns the height of the mouth (where the jet starts). One collider for the whole cone (a capsule under
+        /// the mouth): none on the stones, or the eruption's bubbles would burst on them as they come out.
+        static float BuildCone(Transform vent, System.Random rng, float k)
+        {
+            float R(float lo, float hi) => lo + (float)rng.NextDouble() * (hi - lo);
+            var lib = ModelLibrary.Current;
+            var all = lib != null ? lib.rocks.FindAll(r => r) : new List<GameObject>();
+            var pool = all.FindAll(r => System.Array.Exists(ConeStones, n => r.name.StartsWith(n)));
+            if (pool.Count == 0) pool = all;
+            var pick = new List<GameObject>();
+            if (pool.Count > 0) { pick.Add(pool[rng.Next(pool.Count)]); pick.Add(pool[rng.Next(pool.Count)]); }
+            var faceted = new[] { Art.Lit(new Color(0.45f, 0.22f, 0.14f), 0.15f), Art.Lit(new Color(0.32f, 0.17f, 0.12f), 0.2f) };
+            Transform Stone(float size, Quaternion rot, float flat)
+            {
+                Transform t;
+                if (pick.Count > 0) t = ModelFit.Spawn(pick[rng.Next(pick.Count)], vent, size, false, Quaternion.Euler(0f, R(0f, 360f), 0f), 0.01f, size > 0.5f, true);
+                else
+                {
+                    t = Art.RockObject("Stone", vent, rng.Next(0, 12), faceted[rng.Next(faceted.Length)], false).transform;
+                    t.localScale = Vector3.one * size * 0.5f;
+                }
+                t.localRotation = rot;
+                t.localScale = Vector3.Scale(t.localScale, new Vector3(1f, flat, 1f));
+                return t;
+            }
+            float baseR = 1.5f * k, mouthR = 0.35f * k, height = 1f * k;
+            var dark = Art.Lit(new Color(0.24f, 0.14f, 0.1f), 0.25f);
+            // the core: a dark cone a little inside the surface, so no daylight shows between the stones
+            Art.MeshObject("Core", vent, Art.Cone, dark, Vector3.down * 0.05f, new Vector3(baseR * 1.85f, height * 0.9f, baseR * 1.85f), Quaternion.identity);
+            Art.MeshObject("Throat", vent, Toy.SphereMesh, Art.Lit(new Color(0.05f, 0.035f, 0.03f), 0.05f), Vector3.up * height * 0.84f, new Vector3(mouthR * 2.1f, 0.08f * k, mouthR * 2.1f), Quaternion.identity);
+            // the rows: (height on the cone 0..1, stone size, how flat)
+            var rows = new[] { (0.12f, 1.2f, 0.8f), (0.5f, 0.85f, 0.85f), (0.84f, 0.48f, 0.95f) };
+            Vector3 slopeUp = new Vector3(height, baseR - mouthR, 0f).normalized;          // the surface normal, in (out, up)
+            foreach (var (h, size, flat) in rows)
+            {
+                float r = Mathf.Lerp(baseR, mouthR, h), y = h * height;
+                float sz = size * k;
+                int n = Mathf.Max(5, Mathf.CeilToInt(2f * Mathf.PI * r / (sz * 0.88f)));
+                float phase = R(0f, 360f);
+                for (int st = 0; st < n; st++)
+                {
+                    float ang = phase + st * 360f / n + R(-6f, 6f);
+                    var outward = Quaternion.Euler(0f, ang, 0f) * Vector3.forward;
+                    var normal = outward * slopeUp.x + Vector3.up * slopeUp.y;
+                    var along = Vector3.Cross(Vector3.up, outward);                        // round the cone
+                    var rot = Quaternion.LookRotation(along, normal) * Quaternion.Euler(R(-8f, 8f), R(-25f, 25f), R(-8f, 8f));
+                    var t = Stone(sz * R(0.88f, 1.12f), rot, flat);
+                    // the stone's foot point on the surface, sunk along the normal by a third of its thickness
+                    t.localPosition = outward * r + Vector3.up * y - normal * sz * 0.22f;
+                }
+            }
+            // chips round the foot, half sunk
+            for (int st = 0; st < 6; st++)
+            {
+                var t = Stone(R(0.15f, 0.35f) * k, Quaternion.Euler(R(0f, 360f), R(0f, 360f), R(0f, 360f)), 1f);
+                t.localPosition = Quaternion.Euler(0f, R(0f, 360f), 0f) * Vector3.forward * R(1.8f, 2.6f) * k + Vector3.down * 0.06f;
+            }
+            var col = vent.gameObject.AddComponent<CapsuleCollider>();
+            col.radius = 1.3f * k;                      // its top (0.55 k) stays under the mouth
+            col.height = 2.6f * k;
+            col.center = Vector3.down * 0.75f * k;
+            return height * 0.95f;
         }
     }
 
@@ -222,6 +283,9 @@ namespace MarsBloom
     {
         ParticleSystem jet;
         float timer, simmer;
+        /// Height of the cone's mouth above the vent's foot (the jet and the bubbles come out there).
+        public float mouth = 0.2f;
+        Vector3 Mouth => transform.position + transform.up * mouth;
         static readonly Color[] Films = { new Color(0.95f, 0.97f, 1f), new Color(0.86f, 0.94f, 1f), new Color(1f, 0.9f, 0.86f), new Color(0.92f, 0.86f, 1f) };
 
         /// How far the terraforming has gone, as the geysers show it (0 = raw Mars, 1 = breathable).
@@ -231,7 +295,7 @@ namespace MarsBloom
         void Start()
         {
             timer = Random.Range(2f, 12f);
-            jet = Art.Particles("Jet", transform, Vector3.up * 0.2f, new Color(0.85f, 0.85f, 0.88f, 0.5f), 0f, 1.4f, 16f, 2.6f, 0.35f);
+            jet = Art.Particles("Jet", transform, Vector3.up * mouth, new Color(0.85f, 0.85f, 0.88f, 0.5f), 0f, 1.4f, 16f, 2.6f, 0.35f);
             jet.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             var sh = jet.shape; sh.angle = 6f; sh.radius = 0.4f;
             var main = jet.main; main.maxParticles = 400;
@@ -247,7 +311,7 @@ namespace MarsBloom
                 while (simmer >= 1f)
                 {
                     simmer -= 1f;
-                    var p = transform.position + Vector3.up * 0.15f + Random.insideUnitSphere * 0.25f;
+                    var p = Mouth + Vector3.up * 0.1f + Random.insideUnitSphere * 0.2f;
                     Bubbles.I.Spawn(p, Vector3.up * Random.Range(0.6f, 1.4f), Random.Range(0.15f, 0.4f), 0f, 0f, Films[Random.Range(0, Films.Length)]);
                 }
             }
@@ -275,7 +339,7 @@ namespace MarsBloom
             for (int i = 0; i < small; i++)
             {
                 var v = Vector3.up * Random.Range(6f, 13f) + Random.insideUnitSphere * 1.6f;
-                Bubbles.I.Spawn(transform.position + Vector3.up * 0.5f + Random.insideUnitSphere * 0.2f, v,
+                Bubbles.I.Spawn(Mouth + Vector3.up * 0.3f + Random.insideUnitSphere * 0.2f, v,
                     Random.Range(0.35f, 0.9f) * Mathf.Lerp(0.85f, 1.3f, f), 0f, 0f, Films[Random.Range(0, Films.Length)]);
                 if (i % 2 == 1) yield return null;               // spread over the burst: a column, not a puff
             }
@@ -284,7 +348,7 @@ namespace MarsBloom
             {
                 yield return new WaitForSeconds(Random.Range(0.15f, 0.4f));
                 var v = Vector3.up * Random.Range(4f, 7f) + Random.insideUnitSphere * 0.8f;
-                Bubbles.I.Launch(transform.position + Vector3.up * 0.6f, v, Random.Range(1.5f, 2.5f) * Mathf.Lerp(0.85f, 1.5f, f), 0f, 0f,
+                Bubbles.I.Launch(Mouth + Vector3.up * 0.5f, v, Random.Range(1.5f, 2.5f) * Mathf.Lerp(0.85f, 1.5f, f), 0f, 0f,
                     Random.Range(6f, 11f), 0.5f, 0.25f);
             }
         }
