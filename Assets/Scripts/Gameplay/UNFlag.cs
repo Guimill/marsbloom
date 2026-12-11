@@ -23,11 +23,12 @@ namespace MarsBloom
 
         // ------------------------------------------------------------------ the cloth's picture
 
-        /// The flag of the ONU (Organisation des Nations Ultra-pétillantes), painted by code in white on its blue, a
-        /// parody of an international emblem: in the middle a soap bubble (a thin rim, a crescent of light, a glint)
-        /// holding Mars seen from its north pole (latitude circles, meridians, the polar cap, four craters); round it,
-        /// instead of olive branches, two wands whose stems carry strings of bubbles shrinking towards the top, and
-        /// three little bubbles escaping between their tips.
+        /// The flag of the ONU (Organisation des Nations Ultra-pétillantes), painted by code in white on its blue: a
+        /// flat, bold emblem in the manner of the real international ones, readable from far off. In the middle, Mars
+        /// seen from its north pole as a solid white disc cut by blue meridians and latitude circles, inside a soap
+        /// bubble drawn as one ring with a single curved glint. Round it, the two olive branches: each a curved stem
+        /// with seven almond leaves, and, the one joke, the stems' lower ends crossing and closing into a bubble wand's
+        /// loop. One small bubble rises between the tips. Nothing else: no strings of beads, no confetti.
         static Texture2D ClothTexture()
         {
             if (clothTex) return clothTex;
@@ -36,29 +37,27 @@ namespace MarsBloom
             var blue = new Color(0.22f, 0.52f, 0.93f);
             var white = new Color(0.97f, 0.97f, 0.95f);
             Vector2 c = new Vector2(W * 0.5f, H * 0.53f);
-            const float R = 92f;                        // the bubble's radius (px)
-            const float Rp = R * 0.62f;                 // Mars, inside it
-            const float Wreath = R + 22f;               // radius of the wands' stems
+            const float R = 84f;                        // the bubble's ring (px)
+            const float Rp = R * 0.72f;                 // Mars, inside it
+            const float Wreath = R + 26f;               // radius of the branches' stems
 
-            // the strings of bubbles along each stem, from under the big bubble up to its shoulders, alternating
-            // each side of the stem, each smaller than the last
-            var beads = new List<(Vector2 p, float r)>();
+            // the leaves: seven a side along the stem, alternately out and in, pointing up the stem, smaller near the tip
+            var leaves = new List<(Vector2 p, float a, float b, float rot)>();
             for (int side = -1; side <= 1; side += 2)
-                for (int i = 0; i < 10; i++)
+                for (int i = 0; i < 7; i++)
                 {
-                    float t = i / 9f;
-                    float ang = Mathf.Lerp(-95f, 70f, t) * Mathf.Deg2Rad;
-                    Vector2 on = c + new Vector2(side * Mathf.Cos(ang) * Wreath, Mathf.Sin(ang) * Wreath);
-                    Vector2 outward = (on - c).normalized;
-                    float rad = Mathf.Lerp(10.5f, 5f, t);
+                    float t = i / 6f;
+                    float ang = Mathf.Lerp(-50f, 68f, t) * Mathf.Deg2Rad;
+                    Vector2 radial = new Vector2(side * Mathf.Cos(ang), Mathf.Sin(ang));
+                    Vector2 tangent = new Vector2(-side * Mathf.Sin(ang), Mathf.Cos(ang));     // up the stem
                     float s = i % 2 == 0 ? 1f : -1f;
-                    beads.Add((on + outward * (rad + 1.5f) * s, rad));
+                    float len = Mathf.Lerp(22f, 13f, t), wid = Mathf.Lerp(7.5f, 5f, t);
+                    Vector2 dir = (tangent + radial * s * 0.6f).normalized;
+                    Vector2 at = c + radial * Wreath + dir * (len * 0.85f);
+                    leaves.Add((at, len, wid, Mathf.Atan2(dir.y, dir.x)));
                 }
-            beads.Add((c + new Vector2(-6f, R + 30f), 6.5f));          // escaping between the tips
-            beads.Add((c + new Vector2(9f, R + 42f), 4.8f));
-            beads.Add((c + new Vector2(-2f, R + 52f), 3.4f));
-            // Mars's craters (offset from the pole, radius)
-            var craters = new[] { (new Vector2(-22f, 14f), 7f), (new Vector2(25f, -18f), 9f), (new Vector2(8f, 34f), 5f), (new Vector2(-30f, -26f), 5.5f) };
+            Vector2 loop = c + new Vector2(0f, -Wreath - 14f);                  // the wand's loop where the stems cross
+            Vector2 rise = c + new Vector2(0f, R + 36f);                        // the one bubble rising between the tips
 
             for (int y = 0; y < H; y++)
                 for (int x = 0; x < W; x++)
@@ -66,37 +65,46 @@ namespace MarsBloom
                     Vector2 p = new Vector2(x + 0.5f, y + 0.5f), d = p - c;
                     float r = d.magnitude;
                     float ink = 0f;
-                    // the bubble: a thin rim, a crescent of light up on the left, a glint beside it
-                    ink = Mathf.Max(ink, Line(Mathf.Abs(r - R), 2f));
+                    // the bubble: one ring, one curved glint up on the left
+                    ink = Mathf.Max(ink, Line(Mathf.Abs(r - R), 2.4f));
                     float deg = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;                 // 0 = right, 90 = up
-                    if (deg > 110f && deg < 165f)
-                        ink = Mathf.Max(ink, Line(Mathf.Abs(r - R * 0.84f), 0.4f + 3.2f * Mathf.Sin((deg - 110f) / 55f * Mathf.PI)));
-                    ink = Mathf.Max(ink, Mathf.Clamp01((4.5f - (d - new Vector2(-R * 0.645f, R * 0.26f)).magnitude) * 0.8f));
-                    // Mars from its north pole: three latitude circles, eight meridians, the cap, the craters
-                    if (r <= Rp + 2f)
+                    if (deg > 115f && deg < 160f)
+                        ink = Mathf.Max(ink, Line(Mathf.Abs(r - (R - 8f)), 0.5f + 2.6f * Mathf.Sin((deg - 115f) / 45f * Mathf.PI)));
+                    // Mars: a white disc, cut in blue by two latitude circles, four meridians and the cap's ring
+                    if (r <= Rp)
                     {
-                        for (int k = 1; k <= 3; k++) ink = Mathf.Max(ink, Line(Mathf.Abs(r - Rp * k / 3f), 1.6f));
-                        if (r > Rp * 0.33f - 1f && r <= Rp)
-                            for (int m = 0; m < 8; m++)
+                        float cut = 0f;
+                        cut = Mathf.Max(cut, Line(Mathf.Abs(r - Rp * 0.36f), 1.3f));
+                        cut = Mathf.Max(cut, Line(Mathf.Abs(r - Rp * 0.7f), 1.3f));
+                        if (r > Rp * 0.36f)
+                            for (int m = 0; m < 4; m++)
                             {
                                 float a = m * Mathf.PI / 4f;
-                                var along = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-                                var n = new Vector2(-along.y, along.x);
-                                if (Vector2.Dot(d, along) > 0f) ink = Mathf.Max(ink, Line(Mathf.Abs(Vector2.Dot(d, n)), 1.3f));
+                                cut = Mathf.Max(cut, Line(Mathf.Abs(Vector2.Dot(d, new Vector2(-Mathf.Sin(a), Mathf.Cos(a)))), 1.2f));
                             }
-                        ink = Mathf.Max(ink, Mathf.Clamp01((Rp * 0.17f - r) * 0.8f));
-                        foreach (var cr in craters) ink = Mathf.Max(ink, Line(Mathf.Abs((d - cr.Item1).magnitude - cr.Item2), 1.2f));
+                        cut = Mathf.Max(cut, Line(Mathf.Abs(r - Rp * 0.14f), 1.1f));
+                        float disc = Mathf.Clamp01((Rp - r) * 0.8f);
+                        ink = Mathf.Max(ink, disc * (1f - cut));
                     }
-                    // the wands' stems, open at the top, crossing under the bubble
-                    if (Mathf.Abs(r - Wreath) < 2.2f && d.y < Wreath * 0.85f && Mathf.Abs(d.x) > 5f) ink = Mathf.Max(ink, 1f);
-                    // the strings of bubbles: each a thin ring with its glint
-                    foreach (var b in beads)
+                    // the stems: arcs open at the top, running down and in to cross over the wand's loop
+                    if (Mathf.Abs(r - Wreath) < 2.6f && d.y > -Wreath * 0.8f && d.y < Wreath * 0.9f) ink = Mathf.Max(ink, 1f);
+                    if (d.y <= -Wreath * 0.8f + 1f)
                     {
-                        Vector2 q = p - b.p;
-                        if (q.sqrMagnitude > (b.r + 4f) * (b.r + 4f)) continue;
-                        ink = Mathf.Max(ink, Line(Mathf.Abs(q.magnitude - b.r), 1.1f));
-                        ink = Mathf.Max(ink, Mathf.Clamp01((b.r * 0.24f - (q - new Vector2(-b.r * 0.4f, b.r * 0.4f)).magnitude) * 1.5f));
+                        // from the arcs' lower ends straight down to the loop, crossing
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            Vector2 a0 = c + new Vector2(side * Wreath * 0.6f, -Wreath * 0.8f), a1 = loop + new Vector2(-side * 7f, 6f);
+                            ink = Mathf.Max(ink, Line(Segment(p, a0, a1), 2.2f));
+                        }
                     }
+                    ink = Mathf.Max(ink, Line(Mathf.Abs((p - loop).magnitude - 8f), 2f));
+                    // the leaves
+                    foreach (var l in leaves)
+                        if ((p - l.p).sqrMagnitude < (l.a + 3f) * (l.a + 3f)) ink = Mathf.Max(ink, Blob(p - l.p, Vector2.zero, l.a, l.b, l.rot));
+                    // the rising bubble: a ring and its glint
+                    float rb = (p - rise).magnitude;
+                    ink = Mathf.Max(ink, Line(Mathf.Abs(rb - 8f), 1.4f));
+                    ink = Mathf.Max(ink, Mathf.Clamp01((2.2f - (p - rise - new Vector2(-3f, 3f)).magnitude) * 1.2f));
                     // a slightly darker hem round the cloth
                     float hem = Mathf.Min(Mathf.Min(x, W - 1 - x), Mathf.Min(y, H - 1 - y));
                     var col = Color.Lerp(blue, white, Mathf.Clamp01(ink));
@@ -107,6 +115,13 @@ namespace MarsBloom
             clothTex.SetPixels32(px);
             clothTex.Apply(true);
             return clothTex;
+        }
+
+        static float Segment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return (p - (a + ab * t)).magnitude;
         }
 
         static float Line(float dist, float halfWidth) => Mathf.Clamp01(halfWidth + 0.7f - dist);
