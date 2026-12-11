@@ -143,7 +143,7 @@ namespace MarsBloom
                 case Objectives.BubbleStep: return Thumbs.ForSlot(ToolBelt.BubbleToy);
                 case Objectives.BubbleStep + 1: return Thumbs.ForSlot(ToolBelt.ScanTool);
                 case 9: return Thumbs.Machine(GameDB.Item("algae"));
-                default: return null;
+                default: { var a = Achievements.ForStep(index); return a != null ? Thumbs.Achievement(a.id) : null; }
             }
         }
     }

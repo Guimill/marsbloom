@@ -124,7 +124,7 @@ namespace MarsBloom
                 if (a.reward > 0) g.Data.subsidies += a.reward;
                 HudCard.Show(L.T("Succès secret", "Secret achievement"), a.name,
                     a.desc + (a.reward > 0 ? L.T($"  ·  +{a.reward} subventions", $"  ·  +{a.reward} grants") : ""),
-                    new Color(0.75f, 0.55f, 1f), a.pic?.Invoke());
+                    new Color(0.75f, 0.55f, 1f), a.pic?.Invoke() ?? Thumbs.Achievement(a.id));
                 g.QuestNotify(L.T($"Succès secret : {a.name}", $"Secret achievement: {a.name}"), new Color(0.75f, 0.55f, 1f));
                 Sfx.Play(Sfx.Coin, 0.6f, 0f);
                 g.RaiseChanged();
